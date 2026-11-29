@@ -383,6 +383,7 @@ public class LoaderTask implements Runnable {
     }
 
     public void run() {
+        PrimeWebDiagnostic.event(mContext, "model-load-start");
         synchronized (this) {
             // Skip fast if we are already stopped.
             if (mStopped) {
