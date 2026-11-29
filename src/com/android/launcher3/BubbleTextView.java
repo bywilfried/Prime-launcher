@@ -1710,9 +1710,17 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                                 : EMPTY;
                     }
                     newString.append(NEW_LINE).append(lastCharacters);
-                    StaticLayout staticLayout = new StaticLayout(newString, paint, limitedWidth,
-                            ALIGN_NORMAL, spacingMultiplier, spacingExtra, false);
-                    if (staticLayout.getHeight() < limitedHeight) {
+                    // Measure the visible two lines, not the entire untruncated title.
+                    // TextView will ellipsize any remaining text on the second line.
+                    StaticLayout staticLayout = StaticLayout.Builder.obtain(
+                                    newString, 0, newString.length(), paint, limitedWidth)
+                            .setAlignment(ALIGN_NORMAL)
+                            .setLineSpacing(spacingExtra, spacingMultiplier)
+                            .setIncludePad(false)
+                            .setMaxLines(2)
+                            .setEllipsize(TextUtils.TruncateAt.END)
+                            .build();
+                    if (staticLayout.getHeight() <= limitedHeight) {
                         return newString.toString();
                     }
                 }
