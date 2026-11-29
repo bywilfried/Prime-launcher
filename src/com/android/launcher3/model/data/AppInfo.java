@@ -150,6 +150,20 @@ public class AppInfo extends ItemInfoWithIcon implements WorkspaceItemFactory {
     public WorkspaceItemInfo makeWorkspaceItem(Context context) {
         WorkspaceItemInfo workspaceItemInfo = new WorkspaceItemInfo(this);
         com.android.launcher3.model.PrimeWebDiagnostic.item(context, "drawer-convert-source", this);
+        // Drawer-only identities are not installed launcher activities.
+        // Preserve the original browser intent, including native pinned shortcut extras.
+        boolean primePinned = com.android.launcher3.model.PrimePinnedDrawerShortcuts
+                .isDrawerEntry(context, this);
+        boolean primeWeb = componentName != null
+                && context.getPackageName().equals(componentName.getPackageName())
+                && componentName.getClassName().startsWith(
+                        context.getPackageName() + ".prime.webapps.Web_");
+        if (primePinned || primeWeb) {
+            workspaceItemInfo.itemType = LauncherSettings.Favorites.ITEM_TYPE_SHORTCUT;
+            com.android.launcher3.model.PrimeWebDiagnostic.item(context,
+                    "drawer-convert-web-shortcut", workspaceItemInfo);
+            return workspaceItemInfo;
+        }
         com.android.launcher3.model.PrimeWebDiagnostic.item(context, "drawer-convert-result", workspaceItemInfo);
 
         if ((runtimeStatusFlags & FLAG_INSTALL_SESSION_ACTIVE) != 0) {
