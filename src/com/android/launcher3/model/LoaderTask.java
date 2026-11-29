@@ -512,7 +512,7 @@ public class LoaderTask implements Runnable {
             mBgDataModel.dataLoadComplete(
                     itemProcessor.finalizeData(mModelDelegate, mModel.getModelDbController()));
             if (PrimeWebDiagnostic.enabled(mContext)) {
-                PrimeWebDiagnostic.event(mContext, "workspace-final count=" + mBgDataModel.itemsIdMap.size());
+                PrimeWebDiagnostic.event(mContext, "workspace-final");
             }
         }
     }
