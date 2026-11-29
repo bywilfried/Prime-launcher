@@ -382,6 +382,7 @@ public class ModelWriter {
             // updated in
             // the background.
             for (ItemInfo item: items) {
+                PrimeWebDiagnostic.item(mContext, "workspace-insert", item);
                 final ContentWriter writer = new ContentWriter(mContext);
                 item.onAddToDatabase(writer);
                 writer.put(Favorites._ID, item.id);
@@ -429,6 +430,7 @@ public class ModelWriter {
         notifyDelete(items);
         enqueueDeleteRunnable(newModelTask(() -> {
             for (ItemInfo item : items) {
+                PrimeWebDiagnostic.item(mContext, "workspace-delete", item);
                 mModel.getModelDbController().delete(itemIdMatch(item.id), null);
             }
             mBgDataModel.removeItem(mContext, items, mOwner);

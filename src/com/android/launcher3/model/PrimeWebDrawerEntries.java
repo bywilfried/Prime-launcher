@@ -60,6 +60,7 @@ public final class PrimeWebDrawerEntries {
                 app.bitmap = makeIcon(context, url, name, identifier);
                 app.sectionName = name.substring(0, 1).toUpperCase(java.util.Locale.getDefault());
                 allApps.data.add(app);
+                PrimeWebDiagnostic.event(context, "drawer-web-added");
                 } catch (Exception error) {
                     Log.w(TAG, "Skipping invalid Web drawer entry", error);
                 }

@@ -40,6 +40,11 @@ fun PrimeDevelopmentOptionsPreference() {
     var searchTraceEnabled by remember { mutableStateOf(app.lawnchair.search.PrimeSearchTrace.enabled) }
     var showPopupDiagnostic by remember { mutableStateOf(false) }
     var popupLog by remember { mutableStateOf("") }
+    var showWebDiagnostic by remember { mutableStateOf(false) }
+    var webLog by remember { mutableStateOf("") }
+    var webEnabled by remember { mutableStateOf(com.android.launcher3.model.PrimeWebDiagnostic.enabled(context)) }
+    val french = context.resources.configuration.locales[0].language == "fr"
+    val webTitle = if (french) "Diagnostic WebApps" else "WebApps diagnostic"
     PreferenceLayout(
         label = stringResource(R.string.prime_development_options),
         backArrowVisible = true,
@@ -74,11 +79,54 @@ fun PrimeDevelopmentOptionsPreference() {
                 onClick = { searchLog = app.lawnchair.search.PrimeSearchTrace.dump(); showSearchDiagnostic = true },
             )
             ClickablePreference(
+                label = webTitle,
+                onClick = { webLog = com.android.launcher3.model.PrimeWebDiagnostic.dump(context); showWebDiagnostic = true },
+            )
+            ClickablePreference(
                 label = stringResource(R.string.prime_diag_swipe),
                 subtitle = stringResource(R.string.prime_diag_swipe_desc),
                 onClick = { showSwipeDiagnostic = true },
             )
         }
+    }
+
+    if (showWebDiagnostic) {
+        AlertDialog(
+            onDismissRequest = { showWebDiagnostic = false },
+            title = { Text(webTitle) },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.material3.Switch(checked = webEnabled, onCheckedChange = {
+                        webEnabled = it
+                        com.android.launcher3.model.PrimeWebDiagnostic.setEnabled(context, it)
+                    })
+                    Text(stringResource(if (webEnabled) R.string.prime_diag_capture_on else R.string.prime_diag_capture_off))
+                    TextButton(onClick = { webLog = com.android.launcher3.model.PrimeWebDiagnostic.dump(context) }) {
+                        Text(stringResource(R.string.prime_diag_refresh))
+                    }
+                    Box(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) { Text(webLog) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                        ClipData.newPlainText("Prime WebApps diagnostic", webLog))
+                }) { Text(stringResource(R.string.prime_diag_copy)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    com.android.launcher3.model.PrimeWebDiagnostic.clear(context)
+                    webLog = ""
+                }) { Text(stringResource(R.string.prime_diag_clear)) }
+                TextButton(onClick = {
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, webLog)
+                    }
+                    context.startActivity(Intent.createChooser(share, webTitle))
+                }) { Text(stringResource(R.string.prime_diag_share)) }
+            },
+        )
     }
 
     if (showPopupDiagnostic) {

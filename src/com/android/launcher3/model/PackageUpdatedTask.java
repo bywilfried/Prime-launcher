@@ -113,6 +113,7 @@ public class PackageUpdatedTask implements ModelUpdateTask {
     public void execute(@NonNull ModelTaskController taskController, @NonNull BgDataModel dataModel,
             @NonNull AllAppsList appsList) {
         final Context context = taskController.getContext();
+        PrimeWebDiagnostic.event(context, "package-event op=" + getOpString() + " count=" + mPackages.length);
         final IconCache iconCache = taskController.getIconCache();
 
         final String[] packages = mPackages;

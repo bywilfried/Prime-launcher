@@ -222,6 +222,7 @@ public class LoaderCursor extends CursorWrapper {
     public WorkspaceItemInfo loadSimpleWorkspaceItem() {
         final WorkspaceItemInfo info = new WorkspaceItemInfo();
         Intent savedIntent = parseIntent();
+        PrimeWebDiagnostic.intent(mContext, "loader-simple", id, itemType, savedIntent);
         info.intent = savedIntent != null ? savedIntent : new Intent();
         // Non-app shortcuts are only supported for current user.
         info.user = user;
@@ -469,6 +470,7 @@ public class LoaderCursor extends CursorWrapper {
      * Marks the current item for removal
      */
     public void markDeleted(String reason, @RestoreError String errorType) {
+        PrimeWebDiagnostic.intent(mContext, "loader-delete error=" + errorType, id, itemType, parseIntent());
         FileLog.e(TAG, reason);
         mItemsToRemove.add(id);
         if (mRestoreEventLogger != null) {
