@@ -383,7 +383,6 @@ public class LoaderTask implements Runnable {
     }
 
     public void run() {
-        PrimeWebDiagnostic.event(mContext, "model-load-start");
         synchronized (this) {
             // Skip fast if we are already stopped.
             if (mStopped) {
@@ -491,10 +490,6 @@ public class LoaderTask implements Runnable {
                 } else {
                     while (!mStopped && c.moveToNext()) {
                         itemProcessor.processItem();
-                        if (PrimeWebDiagnostic.enabled(mContext)) {
-                            PrimeWebDiagnostic.event(mContext, "row-processed id=" + c.id
-                                    + " retained=" + (mBgDataModel.itemsIdMap.get(c.id) != null));
-                        }
                     }
                 }
                 tryLoadWorkspaceIconsInBulk(mWorkspaceIconRequestInfos);
@@ -511,9 +506,6 @@ public class LoaderTask implements Runnable {
             mBgDataModel.stringCache.loadStrings(mContext);
             mBgDataModel.dataLoadComplete(
                     itemProcessor.finalizeData(mModelDelegate, mModel.getModelDbController()));
-            if (PrimeWebDiagnostic.enabled(mContext)) {
-                PrimeWebDiagnostic.event(mContext, "workspace-final");
-            }
         }
     }
 
