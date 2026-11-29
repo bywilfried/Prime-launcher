@@ -149,6 +149,8 @@ public class AppInfo extends ItemInfoWithIcon implements WorkspaceItemFactory {
     @Override
     public WorkspaceItemInfo makeWorkspaceItem(Context context) {
         WorkspaceItemInfo workspaceItemInfo = new WorkspaceItemInfo(this);
+        com.android.launcher3.model.PrimeWebDiagnostic.item(context, "drawer-convert-source", this);
+        com.android.launcher3.model.PrimeWebDiagnostic.item(context, "drawer-convert-result", workspaceItemInfo);
 
         if ((runtimeStatusFlags & FLAG_INSTALL_SESSION_ACTIVE) != 0) {
             // We need to update the component name when the apk is installed

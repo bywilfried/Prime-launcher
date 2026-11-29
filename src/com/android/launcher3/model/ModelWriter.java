@@ -387,6 +387,7 @@ public class ModelWriter {
                 item.onAddToDatabase(writer);
                 writer.put(Favorites._ID, item.id);
                 mModel.getModelDbController().insert(writer.getValues(mContext));
+                PrimeWebDiagnostic.item(mContext, "workspace-insert-returned", item);
             }
 
             synchronized (mBgDataModel) {

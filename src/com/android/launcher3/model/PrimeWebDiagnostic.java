@@ -69,7 +69,9 @@ public final class PrimeWebDiagnostic {
                 && intent.getData() != null && "https".equalsIgnoreCase(intent.getData().getScheme());
         boolean virtual = intent != null && intent.getComponent() != null
                 && intent.getComponent().getClassName().contains(".prime.webapps.Web_");
-        if (web || virtual) event(c, event + " id=" + id + " type=" + type
-                + " https=" + web + " virtual=" + virtual);
+        event(c, event + " id=" + id + " type=" + type
+                + " https=" + web + " virtual=" + virtual
+                + " view=" + (intent != null && Intent.ACTION_VIEW.equals(intent.getAction()))
+                + " component=" + (intent != null && intent.getComponent() != null));
     }
 }

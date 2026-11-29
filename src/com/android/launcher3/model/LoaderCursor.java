@@ -203,6 +203,9 @@ public class LoaderCursor extends CursorWrapper {
             serialNumber = getInt(mProfileIdIndex);
             user = allUsers.get(serialNumber);
             restoreFlag = getInt(mRestoredIndex);
+            if (PrimeWebDiagnostic.enabled(mContext)) {
+                PrimeWebDiagnostic.intent(mContext, "db-row container=" + container + " restore=" + restoreFlag, id, itemType, parseIntent());
+            }
         }
         return result;
     }
