@@ -513,14 +513,17 @@ object PrimeSearchOverlay {
                 }
                 zeroApps.addView(permission, LinearLayout.LayoutParams(-1, -2))
             }
+            val visibleApps = installed.filterNot {
+                app.lawnchair.prime.PrimeSelfAppVisibility.shouldHide(launcher, it.packageName)
+            }
             val ranked = when (selectedTab) {
-                0 -> installed.sortedByDescending {
+                0 -> visibleApps.sortedByDescending {
                     usage[it.packageName]?.totalTimeInForeground ?: 0L
                 }.filter { (usage[it.packageName]?.totalTimeInForeground ?: 0L) > 0L }
-                1 -> installed.sortedByDescending {
+                1 -> visibleApps.sortedByDescending {
                     usage[it.packageName]?.lastTimeUsed ?: 0L
                 }.filter { (usage[it.packageName]?.lastTimeUsed ?: 0L) > 0L }
-                else -> installed.sortedByDescending {
+                else -> visibleApps.sortedByDescending {
                     try { packageManager.getPackageInfo(it.packageName, 0).firstInstallTime }
                     catch (_: Exception) { 0L }
                 }

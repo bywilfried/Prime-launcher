@@ -58,6 +58,7 @@ object ShortcutSearchProvider {
         val seenApps = HashSet<String>()
         val seenShortcuts = HashSet<String>()
         return allApps.asSequence()
+            .filterNot { app.lawnchair.prime.PrimeSelfAppVisibility.shouldHide(context, it) }
             .filter { app -> seenApps.add("${app.user}:${app.targetComponent?.packageName}") }
             .flatMap { app ->
                 val key = "${app.user}:${app.targetComponent?.flattenToString()}"

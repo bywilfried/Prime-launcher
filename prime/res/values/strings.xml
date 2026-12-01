@@ -1203,4 +1203,6 @@
     <string name="gesture_handler_open_prime_settings">Open Prime Launcher settings</string>
     <string name="prime_haptic_gestures_group">Gestures</string>
     <string name="prime_haptic_gestures">Gesture intensity</string>
+    <string name="prime_hide_self_app">Hide Prime Launcher</string>
+    <string name="prime_hide_self_app_description">Hide this version of Prime Launcher from the app drawer, search results and suggestions.</string>
 </resources>

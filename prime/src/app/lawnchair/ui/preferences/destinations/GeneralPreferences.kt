@@ -117,6 +117,13 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 description = stringResource(id = R.string.home_screen_rotation_description),
             )
         }
+        PreferenceGroup {
+            SwitchPreference(
+                adapter = prefs2.hideSelfApp.getAdapter(),
+                label = stringResource(R.string.prime_hide_self_app),
+                description = stringResource(R.string.prime_hide_self_app_description),
+            )
+        }
         // Keep the font section visible even when experimental font selection is off.
         // This switch shares the exact preference with Experimental Features.
         PreferenceGroup(heading = stringResource(R.string.prime_font_experimental_section)) {

@@ -45,7 +45,8 @@ object AppSearchProvider {
         // Merge by component so entries remain searchable without duplicates.
         val stored = PrimePinnedDrawerShortcuts.getEntries(context)
         val modelComponents = allApps.data.mapNotNull { it.componentName }.toHashSet()
-        val searchableApps = allApps.data + stored.filter { it.componentName !in modelComponents }
+        val searchableApps = (allApps.data + stored.filter { it.componentName !in modelComponents })
+            .filterNot { app.lawnchair.prime.PrimeSelfAppVisibility.shouldHide(context, it) }
 
         val appResults = if (strictTypos) {
             strictTypoSearch(searchableApps, queryNormalized, maxAppResults, hiddenApps, hiddenAppsInSearch)

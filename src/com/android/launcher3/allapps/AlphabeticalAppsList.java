@@ -250,6 +250,9 @@ public class AlphabeticalAppsList<T extends Context & ActivityContext> implement
         Stream<AppInfo> appSteam = Stream.of(mAllAppsStore.getApps());
         Stream<AppInfo> privateAppStream = Stream.of(mAllAppsStore.getApps());
 
+        appSteam = appSteam.filter(info -> !app.lawnchair.prime.PrimeSelfAppVisibility.shouldHide(mActivityContext, info));
+        privateAppStream = privateAppStream.filter(info -> !app.lawnchair.prime.PrimeSelfAppVisibility.shouldHide(mActivityContext, info));
+
         if (!hasSearchResults() && mItemFilter != null) {
             appSteam = appSteam.filter(mItemFilter);
             if (mPrivateProviderManager != null) {

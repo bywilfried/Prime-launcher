@@ -350,6 +350,12 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = ColorOption.fromString(context.getString(R.string.config_default_accent_color)),
     )
 
+    val hideSelfApp = preference(
+        key = booleanPreferencesKey(name = "hide_self_app"),
+        defaultValue = true,
+        onSet = { reloadHelper.recreate() },
+    )
+
     val hiddenApps = preference(
         key = stringSetPreferencesKey(name = "hidden_apps"),
         defaultValue = setOf(),

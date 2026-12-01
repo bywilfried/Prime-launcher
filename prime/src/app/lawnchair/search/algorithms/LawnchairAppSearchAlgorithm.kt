@@ -81,8 +81,9 @@ class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(c
         query: String,
     ): ArrayList<BaseAllAppsAdapter.AdapterItem> {
         val existingComponents = apps.mapNotNull { it.componentName }.toHashSet()
-        val searchableApps = apps + PrimePinnedDrawerShortcuts.getEntries(context)
-            .filter { it.componentName !in existingComponents }
+        val searchableApps = (apps + PrimePinnedDrawerShortcuts.getEntries(context)
+            .filter { it.componentName !in existingComponents })
+            .filterNot { app.lawnchair.prime.PrimeSelfAppVisibility.shouldHide(context, it) }
         val appResults = if (enableFuzzySearch) {
             SearchUtils.fuzzySearch(searchableApps, query, maxResultsCount, hiddenApps, hiddenAppsInSearch)
         } else {

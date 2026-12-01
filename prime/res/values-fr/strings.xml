@@ -838,4 +838,6 @@
     <string name="warn_files_permission_content">Autorisez l’accès aux fichiers pour utiliser cette fonctionnalité.</string>
     <string name="gesture_handler_show_volume">Afficher le panneau de volume</string>
     <string name="prime_haptic_gestures_group">Gestes</string>
+    <string name="prime_hide_self_app">Masquer Prime Launcher</string>
+    <string name="prime_hide_self_app_description">Masquer cette version de Prime Launcher du tiroir, des recherches et des suggestions.</string>
 </resources>
