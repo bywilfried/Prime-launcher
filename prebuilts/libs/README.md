@@ -39,9 +39,11 @@ The table above is inherited build documentation, not independent reproduction e
 
 ## Experimental Maven framework migration
 
-On feature/fdroid-support the five Android 10–12 and 14–15 framework JARs are replaced by pinned org.robolectric:android-all artifacts from Maven Central (versions in root build.gradle). They remain compile-only, non-transitive inputs and retain first position in Java/Kotlin compilation classpaths. These are candidate replacements, not byte-identical AOSP turbine stubs. Compilation and runtime compatibility must be validated; no F-Droid acceptance is claimed. Android 16 is temporarily restored from the original Git blob after run 46029438085 exposed missing internal APIs in the Maven candidate. Android 13 is likewise restored from its original Git blob after run 46032987667 exposed an incompatible getTaskSnapshot signature in the Robolectric Android 13 candidate. Both remain scanner blockers. The four Android 16 JARs remain pending separate resolution. The historical table above documents the original inputs.
+On `feature/fdroid-support`, the Android 10–15 framework inputs are resolved from Maven Central using pinned `org.robolectric:android-all` versions in root `build.gradle`. They are compile-only, non-transitive inputs and remain first on the Java and Kotlin compilation classpaths.
 
-## Provenance of the remaining local JARs
+The initial Android 13 candidate exposed only the two-argument `getTaskSnapshot` method. The retry resolves the three-argument QPR method at runtime and falls back to the existing two-argument implementation when needed. Runtime validation on Android 13 and F-Droid acceptance are pending. Android 16 still uses the original Git blob because the Maven candidate was missing internal APIs in run 46029438085.
+
+## Provenance of the local framework inputs
 
 ### Android 16
 
@@ -66,4 +68,4 @@ The hashes identify the existing prebuilts. An independent rebuild, comparison a
 
 ### Android 13
 
-The current binary first appeared as `android.jar` in [Lawnchair commit `b199bfe`](https://github.com/LawnchairLauncher/lawnchair/commit/b199bfe8ba423786d43209b0732b61d4b1c6c1b6). [Commit `61d9ab5`](https://github.com/LawnchairLauncher/lawnchair/commit/61d9ab51ca97bf53d3e4cd04e1de39511053ffe2) reused the same blob as `framework-13.jar`. Its Git blob ID is `0e9085a68705bb508ca62507ced7ac66769c9c35` and its SHA-256 is `0fbec7abf23ffacbfbde192f9fe2d83e05d0b1420864e43a8355f34d60e579ac`. The embedded manifest declares Android 13 (`versionCode 33`). The original AOSP revision and build configuration remain unverified.
+The former local Android 13 binary first appeared as `android.jar` in [Lawnchair commit `b199bfe`](https://github.com/LawnchairLauncher/lawnchair/commit/b199bfe8ba423786d43209b0732b61d4b1c6c1b6). [Commit `61d9ab5`](https://github.com/LawnchairLauncher/lawnchair/commit/61d9ab51ca97bf53d3e4cd04e1de39511053ffe2) reused the same blob as `framework-13.jar`. Its Git blob ID is `0e9085a68705bb508ca62507ced7ac66769c9c35` and its SHA-256 is `0fbec7abf23ffacbfbde192f9fe2d83e05d0b1420864e43a8355f34d60e579ac`. The embedded manifest declares Android 13 (`versionCode 33`). The original AOSP revision and build configuration remain unverified.
