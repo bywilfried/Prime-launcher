@@ -1205,4 +1205,13 @@
     <string name="prime_haptic_gestures">Gesture intensity</string>
     <string name="prime_hide_self_app">Hide Prime Launcher</string>
     <string name="prime_hide_self_app_description">Hide this version of Prime Launcher from the app drawer, search results and suggestions.</string>
+    <string name="edit_mode_add_page">Add a page</string>
+    <string name="edit_mode_move_page">Move page</string>
+    <string name="edit_mode_move_page_left">Move page left</string>
+    <string name="edit_mode_move_page_right">Move page right</string>
+    <string name="edit_mode_move_page_done">Done</string>
+    <string name="edit_mode_delete_page">Delete page</string>
+    <string name="edit_mode_delete_page_confirm">Delete this home screen page?</string>
+    <string name="edit_mode_delete_page_with_items">Delete this page? Its apps, shortcuts, folders, and widgets will be removed from the home screen. Installed apps will stay on your device.</string>
+    <string name="edit_mode_last_page">You must keep at least one home screen page.</string>
 </resources>

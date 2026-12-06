@@ -259,7 +259,7 @@ import com.android.launcher3.util.WallpaperThemeManager;
 import com.android.launcher3.views.FloatingIconView;
 import com.android.launcher3.views.FloatingSurfaceView;
 import com.android.launcher3.views.OptionsPopupView;
-import app.lawnchair.views.EditModePageStrip;
+import app.lawnchair.views.EditModePageControls;
 import com.android.launcher3.views.ScrimView;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.launcher3.widget.LauncherAppWidgetProviderInfo;
@@ -374,7 +374,7 @@ public class Launcher extends StatefulActivity<LauncherState>
 
     // UI and state for the overview panel
     private View mOverviewPanel;
-    private EditModePageStrip mEditModePageStrip;
+    private EditModePageControls mEditModePageControls;
 
     // Used to notify when an activity launch has been deferred because launcher is not yet resumed
     // TODO: See if we can remove this later
@@ -1374,24 +1374,20 @@ public class Launcher extends StatefulActivity<LauncherState>
         mDragLayer = findViewById(R.id.drag_layer);
         mFocusHandler = mDragLayer.getFocusIndicatorHelper();
         mWorkspace = mDragLayer.findViewById(R.id.workspace);
-        mEditModePageStrip = mDragLayer.findViewById(R.id.edit_mode_page_strip);
-        if (mEditModePageStrip != null) {
+        mEditModePageControls = mDragLayer.findViewById(R.id.edit_mode_page_controls);
+        if (mEditModePageControls != null) {
             mStateManager.addStateListener(new StateManager.StateListener<LauncherState>() {
                 @Override
                 public void onStateTransitionStart(LauncherState toState) {
-                    if (toState == EDIT_MODE) {
-                        long duration = EDIT_MODE.getTransitionDuration(Launcher.this, true);
-                        mEditModePageStrip.showForEditMode(mWorkspace, duration);
-                    } else if (mStateManager.getCurrentStableState() == EDIT_MODE) {
-                        long duration = EDIT_MODE.getTransitionDuration(Launcher.this, false);
-                        mEditModePageStrip.hideForEditMode(duration);
+                    if (toState != EDIT_MODE) {
+                        mEditModePageControls.hideForEditMode();
                     }
                 }
 
                 @Override
                 public void onStateTransitionComplete(LauncherState finalState) {
                     if (finalState == EDIT_MODE) {
-                        mEditModePageStrip.maybeShowEducationTip(Launcher.this);
+                        mEditModePageControls.showForEditMode(mWorkspace);
                     }
                 }
             });
@@ -2805,6 +2801,10 @@ public class Launcher extends StatefulActivity<LauncherState>
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         Boolean result = mKeyboardShortcutsDelegate.onKeyUp(keyCode, event);
         return result != null ? result : super.onKeyUp(keyCode, event);
+    }
+
+    public boolean showEditModePageMenu(float x, float y) {
+        return mEditModePageControls != null && mEditModePageControls.showPageMenu(x, y);
     }
 
     /**

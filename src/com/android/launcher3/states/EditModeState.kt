@@ -22,7 +22,6 @@ import com.android.launcher3.LauncherState
 import com.android.launcher3.R
 import com.android.launcher3.logging.StatsLogManager
 import com.android.launcher3.views.ActivityContext
-import kotlin.math.min
 
 /** Definition for Edit Mode state used for home gardening multi-select */
 class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_HOME, STATE_FLAGS) {
@@ -37,26 +36,22 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
                 FLAG_WORKSPACE_ICONS_CAN_BE_DRAGGED or
                 FLAG_WORKSPACE_HAS_BACKGROUNDS)
 
-        private fun getEditModePageStripHeightPx(launcher: Launcher): Int =
-            launcher.resources.getDimensionPixelSize(R.dimen.edit_mode_page_strip_height)
-
         private fun getEditModeWorkspaceVerticalBounds(launcher: Launcher): Pair<Float, Float> {
             val grid = launcher.deviceProfile
-            val top = (grid.getInsets().top + grid.workspacePadding.top).toFloat()
-
-            val stripHeightPx = getEditModePageStripHeightPx(launcher)
+            val controlsHeight = launcher.resources.getDimensionPixelSize(R.dimen.edit_mode_page_control_size)
+            val top = (grid.getInsets().top + grid.workspacePadding.top + controlsHeight).toFloat()
             val bottomGap =
                 launcher.resources.getDimensionPixelSize(
                     R.dimen.edit_mode_workspace_bottom_gap,
                 )
             val hotseat = launcher.hotseat
-            val bottom =
-                if (hotseat.top > 0) {
-                    hotseat.top + hotseat.translationY - bottomGap
+            val dockTop =
+                if (!grid.isVerticalBarLayout && hotseat.top > 0) {
+                    hotseat.top.toFloat()
                 } else {
-                    grid.getCellLayoutSpringLoadShrunkBottom(launcher) - stripHeightPx
+                    grid.getCellLayoutSpringLoadShrunkBottom(launcher)
                 }
-            return top to bottom
+            return top to (dockTop - bottomGap - controlsHeight)
         }
 
         private fun getEditModeWorkspaceScale(
@@ -66,7 +61,7 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
         ): Float {
             val grid = launcher.deviceProfile
             var scale = (bottom - top) / grid.cellLayoutHeight.toFloat()
-            scale = min(scale, 1f)
+            scale = scale.coerceIn(0.1f, 1f)
 
             val workspaceWidth = grid.deviceProperties.availableWidthPx
             val scaledWorkspaceWidth = workspaceWidth * scale
@@ -109,11 +104,6 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
 
     override fun getWorkspaceScaleAndTranslation(launcher: Launcher): ScaleAndTranslation =
         getEditModeWorkspaceScaleAndTranslation(launcher)
-
-    override fun getHotseatScaleAndTranslation(launcher: Launcher): ScaleAndTranslation {
-        val offset = getEditModePageStripHeightPx(launcher).toFloat()
-        return ScaleAndTranslation(1f, 0f, -offset)
-    }
 
     override fun getWorkspaceBackgroundAlpha(launcher: Launcher): Float {
         return 0.2f

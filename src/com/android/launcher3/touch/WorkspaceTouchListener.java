@@ -24,6 +24,7 @@ import static android.view.MotionEvent.ACTION_POINTER_UP;
 import static android.view.MotionEvent.ACTION_UP;
 
 import static com.android.launcher3.LauncherState.ALL_APPS;
+import static com.android.launcher3.LauncherState.EDIT_MODE;
 import static com.android.launcher3.LauncherState.NORMAL;
 import static com.android.launcher3.Utilities.shouldEnableMouseInteractionChanges;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_ALLAPPS_CLOSE_TAP_OUTSIDE;
@@ -119,7 +120,7 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
             // Check if we can handle long press.
             boolean handleLongPress = canHandleLongPress();
 
-            if (handleLongPress) {
+            if (handleLongPress && !mLauncher.isInState(EDIT_MODE)) {
                 // Check if the event is not near the edges
                 DeviceProfile dp = mLauncher.getDeviceProfile();
                 DragLayer dl = mLauncher.getDragLayer();
@@ -223,7 +224,7 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
 
     private boolean canHandleLongPress() {
         return AbstractFloatingView.getTopOpenView(mLauncher) == null
-                && mLauncher.isInState(NORMAL);
+                && (mLauncher.isInState(NORMAL) || mLauncher.isInState(EDIT_MODE));
     }
 
     private void cancelLongPress() {
@@ -243,7 +244,16 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
     private void maybeShowMenu() {
         if (mLongPressState == STATE_REQUESTED) {
             TestLogging.recordEvent(TestProtocol.SEQUENCE_MAIN, "Workspace.longPress");
-            if (canHandleLongPress()) {
+            if (mLauncher.isInState(EDIT_MODE)) {
+                if (canHandleLongPress() && mLauncher.showEditModePageMenu(
+                        mTouchDownPoint.x, mTouchDownPoint.y)) {
+                    mLongPressState = STATE_PENDING_PARENT_INFORM;
+                    mWorkspace.getParent().requestDisallowInterceptTouchEvent(true);
+                    mWorkspace.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                } else {
+                    cancelLongPress();
+                }
+            } else if (canHandleLongPress()) {
                 mLongPressState = STATE_PENDING_PARENT_INFORM;
                 mWorkspace.getParent().requestDisallowInterceptTouchEvent(true);
 

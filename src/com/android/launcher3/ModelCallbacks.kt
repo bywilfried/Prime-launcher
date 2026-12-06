@@ -12,7 +12,6 @@ import com.android.launcher3.LauncherConstants.TraceEvents.DISPLAY_WORKSPACE_TRA
 import com.android.launcher3.LauncherConstants.TraceEvents.SINGLE_TRACE_COOKIE
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_DESKTOP
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_HOTSEAT
-import com.android.launcher3.WorkspaceLayoutManager.FIRST_SCREEN_ID
 import com.android.launcher3.allapps.AllAppsStore
 import com.android.launcher3.config.FeatureFlags
 import com.android.launcher3.model.BgDataModel
@@ -141,9 +140,12 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
         workspaceLoading = false
         launcher.processActivityResult()
         val currentPage =
-            if (pagesBoundFirst != null && !pagesBoundFirst.isEmpty)
+            if (pagesBoundFirst != null && !pagesBoundFirst.isEmpty) {
                 launcher.workspace.getPageIndexForScreenId(pagesBoundFirst.array[0])
-            else PagedView.INVALID_PAGE
+                    .takeIf { it != PagedView.INVALID_PAGE } ?: launcher.workspace.defaultPage
+            } else {
+                launcher.workspace.defaultPage
+            }
         // When undoing the removal of the last item on a page, return to that page.
         // Since we are just resetting the current page without user interaction,
         // override the previous page so we don't log the page switch.
@@ -294,12 +296,9 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
         if (orderedScreenIds.isEmpty) {
             // If there are no screens, we need to have an empty screen
             launcher.workspace.addExtraEmptyScreens()
-        } else if (orderedScreenIds.indexOf(FIRST_SCREEN_ID) < 0) {
-            // Keep persisted order stable; only add FIRST_SCREEN_ID if missing.
-            orderedScreenIds.add(0, FIRST_SCREEN_ID)
         }
-        bindAddScreens(orderedScreenIds)
-        launcher.workspace.reorderBoundWorkspaceScreens(orderedScreenIds)
+        val boundScreenIds = bindAddScreens(orderedScreenIds)
+        launcher.workspace.reorderBoundWorkspaceScreens(boundScreenIds)
 
         // After we have added all the screens, if the wallpaper was locked to the default state,
         // then notify to indicate that it can be released and a proper wallpaper offset can be
@@ -345,44 +344,26 @@ class ModelCallbacks(private var launcher: Launcher) : BgDataModel.Callbacks {
         launcher.workspace.removeExtraEmptyScreen(false)
     }
 
-    private fun bindAddScreens(orderedScreenIdsArg: LIntArray) {
+    private fun bindAddScreens(orderedScreenIdsArg: LIntArray): LIntArray {
         var orderedScreenIds = orderedScreenIdsArg
         if (launcher.deviceProfile.deviceProperties.isTwoPanels) {
-            if (FeatureFlags.FOLDABLE_SINGLE_PAGE.get()) {
-                orderedScreenIds = filterTwoPanelScreenIds(orderedScreenIds)
-            } else {
-                // Some empty pages might have been removed while the phone was in a single panel
-                // mode, so we want to add those empty pages back.
-                val screenIds = LIntSet.wrap(orderedScreenIds)
-                orderedScreenIds.forEach { screenId: Int ->
-                    screenIds.add(launcher.workspace.getScreenPair(screenId))
+            orderedScreenIds = LIntArray()
+            orderedScreenIdsArg.forEach { screenId ->
+                val firstPanel = screenId - screenId % 2
+                if (!orderedScreenIds.contains(firstPanel)) {
+                    orderedScreenIds.add(firstPanel)
+                    if (!FeatureFlags.FOLDABLE_SINGLE_PAGE.get()) {
+                        orderedScreenIds.add(firstPanel + 1)
+                    }
                 }
-                orderedScreenIds = screenIds.array
             }
         }
         orderedScreenIds
-            .filter { screenId -> screenId != FIRST_SCREEN_ID }
+            .filter { screenId -> !launcher.workspace.containsScreenId(screenId) }
             .forEach { screenId ->
                 launcher.workspace.insertNewWorkspaceScreenBeforeEmptyScreen(screenId)
             }
-    }
-
-    /**
-     * Remove odd number because they are already included when isTwoPanels and add the pair screen
-     * if not present.
-     */
-    private fun filterTwoPanelScreenIds(orderedScreenIds: LIntArray): LIntArray {
-        val screenIds = LIntSet.wrap(orderedScreenIds)
-        orderedScreenIds
-            .filter { screenId -> screenId % 2 == 1 }
-            .forEach { screenId ->
-                screenIds.remove(screenId)
-                // In case the pair is not added, add it
-                if (!launcher.workspace.containsScreenId(screenId - 1)) {
-                    screenIds.add(screenId - 1)
-                }
-            }
-        return screenIds.array
+        return orderedScreenIds
     }
 
     override fun bindStringCache(cache: StringCache) {

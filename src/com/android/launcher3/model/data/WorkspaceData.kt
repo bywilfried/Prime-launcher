@@ -22,6 +22,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.core.util.putAll
 import androidx.core.util.valueIterator
 import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
 import com.android.launcher3.BuildConfig
 import com.android.launcher3.BuildConfigs
 import com.android.launcher3.LauncherPrefs
@@ -33,7 +34,6 @@ import com.android.launcher3.model.data.WorkspaceChangeEvent.UpdateEvent
 import com.android.launcher3.util.IntArray
 import com.android.launcher3.util.IntSet
 import com.android.launcher3.util.ItemInfoMatcher
-import app.lawnchair.preferences2.firstCached
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.stream.Stream
 import java.util.stream.StreamSupport
@@ -47,16 +47,16 @@ sealed class WorkspaceData : Iterable<ItemInfo> {
     /** Creates an array of valid workspace screens based on current items in the model. */
     // LC-Note: Add context to replace QSB_ON_FIRST_SCREEN config
     fun collectWorkspaceScreens(context: Context): IntArray {
-        val prefs2 = PreferenceManager2.INSTANCE.get(context)
-        val smartspaceEnabled = prefs2.enableSmartspace.firstCached()
-
         val screenSet = IntSet()
         forEach { if (it.container == CONTAINER_DESKTOP) screenSet.add(it.screenId) }
-        if (smartspaceEnabled || screenSet.isEmpty) {
+        val persistedOrder = LauncherPrefs.get(context).get(LauncherPrefs.WORKSPACE_SCREEN_ORDER)
+        // Preserve the legacy first page for workspaces without a saved order.
+        if (persistedOrder.isBlank() && PreferenceManager2.INSTANCE.get(context).enableSmartspace.firstCached()) {
             screenSet.add(Workspace.FIRST_SCREEN_ID)
         }
-        val persistedOrder = LauncherPrefs.get(context).get(LauncherPrefs.WORKSPACE_SCREEN_ORDER)
-        return mergeWorkspaceScreens(screenSet.array, persistedOrder)
+        val screens = mergeWorkspaceScreens(screenSet.array, persistedOrder)
+        if (screens.isEmpty) screens.add(Workspace.FIRST_SCREEN_ID)
+        return screens
     }
 
     /** Returns the [ItemInfo] associated with the [id] or null */
