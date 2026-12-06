@@ -97,7 +97,9 @@ fun Preferences(
     val blacklistedRoute = startingRoute::class in twoPaneBlacklist
     val useTwoPane = !blacklistedRoute && isExpandedScreen
 
-    var currentTopRoute by remember { mutableStateOf(defaultStartingRoute) }
+    var currentTopRoute by remember(startingRoute) {
+        mutableStateOf(startingRoute as? PreferenceRootRoute ?: defaultStartingRoute)
+    }
 
     Providers {
         Surface(

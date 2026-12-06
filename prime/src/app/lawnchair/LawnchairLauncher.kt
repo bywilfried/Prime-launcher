@@ -31,6 +31,7 @@ import android.view.ViewTreeObserver
 import android.window.SplashScreen
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.LawnchairApp.Companion.showQuickstepWarningIfNecessary
 import app.lawnchair.compat.LawnchairQuickstepCompat
@@ -56,6 +57,8 @@ import app.lawnchair.theme.ThemeColorInvalidation
 import app.lawnchair.ui.popup.LauncherOptionsPopup
 import app.lawnchair.ui.popup.toLauncherOptions
 import app.lawnchair.ui.popup.LawnchairShortcut
+import app.lawnchair.ui.preferences.PreferenceActivity
+import app.lawnchair.ui.preferences.navigation.HomeScreen
 import app.lawnchair.util.getThemedIconPacksInstalled
 import app.lawnchair.util.unsafeLazy
 import app.lawnchair.views.LawnchairFloatingSurfaceView
@@ -179,6 +182,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     private lateinit var colorScheme: ColorScheme
     private var hasBackGesture = false
+    private var returnToHomeScreenSettings = false
     private var lastPrimeNightMode = Configuration.UI_MODE_NIGHT_UNDEFINED
 
     val gestureController by unsafeLazy { GestureController(this) }
@@ -186,6 +190,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     override fun onCreate(savedInstanceState: Bundle?) {
         layoutInflater.factory2 = LawnchairLayoutFactory(this)
         super.onCreate(savedInstanceState)
+        openHomeScreenEditorFromSettings(intent)
         lastPrimeNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
 
         // Warm app-search matching keys after startup, without blocking first draw.
@@ -327,9 +332,25 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
 
         super.onNewIntent(intent)
+        openHomeScreenEditorFromSettings(intent)
         // The Home callback runs synchronously from Launcher.onNewIntent.
         // Do not suppress an unrelated Home press if that callback was skipped.
         suppressNextPrimeSearchHomeTap = false
+    }
+
+    private fun openHomeScreenEditorFromSettings(request: Intent?) {
+        if (request?.action != ACTION_EDIT_HOME_SCREEN_FROM_SETTINGS) return
+        // Consume the request so recreating the launcher does not reopen the editor.
+        request.action = null
+        dragLayer.doOnPreDraw {
+            if (isFinishing || isDestroyed) return@doOnPreDraw
+            if (preferenceManager2.lockHomeScreen.firstCached()) {
+                startActivity(PreferenceActivity.createIntent(this, HomeScreen))
+                return@doOnPreDraw
+            }
+            returnToHomeScreenSettings = true
+            stateManager.goToState(LauncherState.EDIT_MODE)
+        }
     }
 
     override fun collectStateHandlers(out: MutableList<StateHandler<LauncherState>>) {
@@ -610,6 +631,12 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     override fun onStateSetEnd(state: LauncherState) {
         super.onStateSetEnd(state)
+        if (returnToHomeScreenSettings && state != LauncherState.EDIT_MODE) {
+            returnToHomeScreenSettings = false
+            if (state == LauncherState.NORMAL && hasBeenResumed()) {
+                startActivity(PreferenceActivity.createIntent(this, HomeScreen))
+            }
+        }
         refreshPredictionContainersFromModel()
     }
 
@@ -671,6 +698,11 @@ class LawnchairLauncher : QuickstepLauncher() {
     companion object {
         private const val FLAG_RECREATE = 1 shl 0
         private const val FLAG_RESTART = 1 shl 1
+        private const val ACTION_EDIT_HOME_SCREEN_FROM_SETTINGS =
+            "app.lawnchair.action.EDIT_HOME_SCREEN_FROM_SETTINGS"
+
+        fun createHomeScreenEditorIntent(context: Context): Intent =
+            Intent(context, LawnchairLauncher::class.java).setAction(ACTION_EDIT_HOME_SCREEN_FROM_SETTINGS)
 
         var sRestartFlags = 0
 

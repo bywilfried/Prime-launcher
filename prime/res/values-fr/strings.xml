@@ -546,6 +546,7 @@
     <string name="home_screen_grid">Grille de l\'écran d\'accueil</string>
     <string name="home_screen_lock">Verrouiller l\'écran d\'accueil</string>
     <string name="home_screen_unlock">Déverrouiller l\'écran d\'accueil</string>
+    <string name="edit_home_screen_settings_description">Ajoutez, déplacez ou supprimez des pages et choisissez la page d’accueil principale.</string>
     <string name="home_screen_locked">L\'écran d\'accueil est verrouillé</string>
     <string name="home_screen_lock_description">Empêcher les changements d\'agencement de l\'écran d\'accueil</string>
     <string name="horizontal_padding_label">Marges horizontales</string>

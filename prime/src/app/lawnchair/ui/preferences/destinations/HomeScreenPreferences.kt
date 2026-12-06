@@ -16,6 +16,7 @@
 
 package app.lawnchair.ui.preferences.destinations
 
+import android.app.Activity
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.runtime.Composable
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.lawnchair.LawnchairApp
+import app.lawnchair.LawnchairLauncher
 import app.lawnchair.nexuslauncher.OverlayCallbackImpl
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
@@ -33,7 +35,6 @@ import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.theme.color.ColorMode
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.FeedPreference
-import app.lawnchair.ui.preferences.components.GestureHandlerPreference
 import app.lawnchair.ui.preferences.components.HomeLayoutSettings
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.OverlayHandlerPreference
@@ -89,10 +90,6 @@ fun HomeScreenPreferences(
                     enabled = lockHomeScreenAdapter.state.value.not(),
                 )
             }
-            GestureHandlerPreference(
-                adapter = prefs2.doubleTapGestureHandler.getAdapter(),
-                label = stringResource(id = R.string.gesture_double_tap),
-            )
             SwitchPreference(
                 prefs.infiniteScrolling.getAdapter(),
                 label = stringResource(id = R.string.infinite_scrolling_label),
@@ -103,6 +100,20 @@ fun HomeScreenPreferences(
                 label = stringResource(id = R.string.return_to_main_home_page_label),
                 description = stringResource(id = R.string.return_to_main_home_page_description),
             )
+            val locked = lockHomeScreenAdapter.state.value
+            ClickablePreference(
+                label = stringResource(R.string.edit_home_screen),
+                subtitle = stringResource(
+                    if (locked) R.string.home_screen_locked else R.string.edit_home_screen_settings_description,
+                ),
+            ) {
+                if (locked) {
+                    Toast.makeText(context, R.string.home_screen_locked, Toast.LENGTH_SHORT).show()
+                } else {
+                    context.startActivity(LawnchairLauncher.createHomeScreenEditorIntent(context))
+                    (context as? Activity)?.finish()
+                }
+            }
         }
         val feedAvailable = OverlayCallbackImpl.minusOneAvailable(LocalContext.current)
         val enableFeedAdapter = prefs2.enableFeed.getAdapter()
