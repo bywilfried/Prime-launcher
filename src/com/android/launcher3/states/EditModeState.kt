@@ -39,11 +39,8 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
         private fun getEditModeWorkspaceVerticalBounds(launcher: Launcher): Pair<Float, Float> {
             val grid = launcher.deviceProfile
             val controlsHeight = launcher.resources.getDimensionPixelSize(R.dimen.edit_mode_page_control_size)
-            val top = (grid.getInsets().top + grid.workspacePadding.top + controlsHeight).toFloat()
-            val bottomGap =
-                launcher.resources.getDimensionPixelSize(
-                    R.dimen.edit_mode_workspace_bottom_gap,
-                )
+            val gap = launcher.resources.getDimensionPixelSize(R.dimen.edit_mode_workspace_bottom_gap)
+            val top = (grid.getInsets().top + controlsHeight + gap).toFloat()
             val hotseat = launcher.hotseat
             val dockTop =
                 if (!grid.isVerticalBarLayout && hotseat.top > 0) {
@@ -51,7 +48,7 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
                 } else {
                     grid.getCellLayoutSpringLoadShrunkBottom(launcher)
                 }
-            return top to (dockTop - bottomGap - controlsHeight)
+            return top to (dockTop - gap)
         }
 
         private fun getEditModeWorkspaceScale(
@@ -60,7 +57,7 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
             bottom: Float,
         ): Float {
             val grid = launcher.deviceProfile
-            var scale = (bottom - top) / grid.cellLayoutHeight.toFloat()
+            var scale = (bottom - top) / launcher.workspace.getChildAt(0).height.toFloat()
             scale = scale.coerceIn(0.1f, 1f)
 
             val workspaceWidth = grid.deviceProperties.availableWidthPx
@@ -77,18 +74,17 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
             launcher: Launcher,
         ): ScaleAndTranslation {
             val ws = launcher.workspace
-            if (ws.childCount == 0) {
+            val page = ws.getChildAt(0)
+            if (page == null || page.height == 0) {
                 return ScaleAndTranslation(1f, 0f, 0f)
             }
 
             val (top, bottom) = getEditModeWorkspaceVerticalBounds(launcher)
             val scale = getEditModeWorkspaceScale(launcher, top, bottom)
 
-            val halfHeight = ws.height / 2f
-            val myCenter = ws.top + halfHeight
-            val cellTopFromCenter = halfHeight - ws.getChildAt(0).top
-            val actualCellTop = myCenter - cellTopFromCenter * scale
-            return ScaleAndTranslation(scale, 0f, top - actualCellTop)
+            val untransformedCenter = page.top + page.height / 2f
+            val scaledCenter = ws.top + ws.pivotY + (untransformedCenter - ws.pivotY) * scale
+            return ScaleAndTranslation(scale, 0f, (top + bottom) / 2f - scaledCenter)
         }
     }
 
@@ -104,6 +100,9 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
 
     override fun getWorkspaceScaleAndTranslation(launcher: Launcher): ScaleAndTranslation =
         getEditModeWorkspaceScaleAndTranslation(launcher)
+
+    override fun getHotseatScaleAndTranslation(launcher: Launcher): ScaleAndTranslation =
+        ScaleAndTranslation(1f, 0f, 0f)
 
     override fun getWorkspaceBackgroundAlpha(launcher: Launcher): Float {
         return 0.2f

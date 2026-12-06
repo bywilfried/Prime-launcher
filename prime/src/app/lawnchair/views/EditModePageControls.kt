@@ -197,8 +197,15 @@ class EditModePageControls(context: Context, attrs: AttributeSet?) : FrameLayout
                     if (selected) R.string.edit_mode_page_strip_home_selected else R.string.edit_mode_page_strip_set_home,
                 )
             }
+            button.isEnabled = canEdit
+            button.alpha = if (canEdit) 1f else 0.6f
             getGroupBounds(ws, starts[index])
-            place(button, pageBounds.exactCenterX(), pageBounds.top - buttonSize / 2f - dp(4), canEdit)
+            val centerY = if (pageBounds.top - top >= buttonSize + dp(4)) {
+                pageBounds.top - buttonSize / 2f - dp(4)
+            } else {
+                maxOf(pageBounds.top, top) + buttonSize / 2f + dp(4)
+            }
+            place(button, pageBounds.exactCenterX(), centerY, !pageBounds.isEmpty)
         }
 
         val addIndex = ws.editModeAddPageIndex
@@ -209,7 +216,7 @@ class EditModePageControls(context: Context, attrs: AttributeSet?) : FrameLayout
             addButton.visibility = INVISIBLE
         }
 
-        val movingIndex = pages.indexOf(movingPage)
+        val movingIndex = movingPage?.let(pages::indexOf) ?: -1
         if (!canEdit || movingIndex < 0) {
             if (movingIndex < 0) movingPage = null
             leftButton.visibility = INVISIBLE
@@ -225,7 +232,8 @@ class EditModePageControls(context: Context, attrs: AttributeSet?) : FrameLayout
         val rightX = pageBounds.right.toFloat().coerceAtMost(right - half)
         place(leftButton, leftX, centerY, if (rtl) movingIndex < pages.lastIndex else movingIndex > 0)
         place(rightButton, rightX, centerY, if (rtl) movingIndex > 0 else movingIndex < pages.lastIndex)
-        place(doneButton, left + width / 2f, pageBounds.bottom + half + dp(4), true)
+        // The confirmation control only needs space inside the preview while moving a page.
+        place(doneButton, left + width / 2f, pageBounds.bottom - half - dp(8), true)
     }
 
     private fun createHomeButton(page: View): ImageButton =
