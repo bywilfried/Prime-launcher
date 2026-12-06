@@ -23,7 +23,7 @@ import com.android.launcher3.R
 import com.android.launcher3.logging.StatsLogManager
 import com.android.launcher3.views.ActivityContext
 
-/** Definition for Edit Mode state used for home gardening multi-select */
+/** Edit state for managing the workspace pages. */
 class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_HOME, STATE_FLAGS) {
 
     companion object {
@@ -33,7 +33,6 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
             (FLAG_MULTI_PAGE or
                 FLAG_WORKSPACE_INACCESSIBLE or
                 FLAG_DISABLE_RESTORE or
-                FLAG_WORKSPACE_ICONS_CAN_BE_DRAGGED or
                 FLAG_WORKSPACE_HAS_BACKGROUNDS)
 
         private fun getEditModeWorkspaceVerticalBounds(launcher: Launcher): Pair<Float, Float> {
@@ -48,7 +47,14 @@ class EditModeState(id: Int) : LauncherState(id, StatsLogManager.LAUNCHER_STATE_
                 } else {
                     grid.getCellLayoutSpringLoadShrunkBottom(launcher)
                 }
-            return top to (dockTop - gap)
+            val indicator = launcher.workspace.pageIndicator
+            val controlsBottom =
+                if (indicator != null && indicator.isShown && indicator.top > top) {
+                    minOf(dockTop, indicator.top.toFloat())
+                } else {
+                    dockTop
+                }
+            return top to (controlsBottom - controlsHeight - gap)
         }
 
         private fun getEditModeWorkspaceScale(

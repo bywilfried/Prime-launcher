@@ -232,8 +232,7 @@ class EditModePageControls(context: Context, attrs: AttributeSet?) : FrameLayout
         val rightX = pageBounds.right.toFloat().coerceAtMost(right - half)
         place(leftButton, leftX, centerY, if (rtl) movingIndex < pages.lastIndex else movingIndex > 0)
         place(rightButton, rightX, centerY, if (rtl) movingIndex > 0 else movingIndex < pages.lastIndex)
-        // The confirmation control only needs space inside the preview while moving a page.
-        place(doneButton, left + width / 2f, pageBounds.bottom - half - dp(8), true)
+        place(doneButton, left + width / 2f, pageBounds.bottom + half + dp(4), true)
     }
 
     private fun createHomeButton(page: View): ImageButton =

@@ -283,6 +283,9 @@ public class WorkspaceTouchListener extends GestureDetector.SimpleOnGestureListe
 
     @Override
     public boolean onDoubleTap(MotionEvent event) {
+        if (mLauncher.isInState(EDIT_MODE)) {
+            return false;
+        }
         mDoubleTapPending = true;
         Context context = mWorkspace.getContext();
         LawnchairLauncher launcher = Launcher.fromContext(context);
