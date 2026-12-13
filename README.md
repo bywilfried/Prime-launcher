@@ -8,6 +8,9 @@
 
 **An open-source Android launcher built for personalisation, control, and a home screen that feels like yours.**
 
+[![Latest release](https://img.shields.io/github/v/release/bywilfried/Prime-launcher?label=Latest%20release)](https://github.com/bywilfried/Prime-launcher/releases/latest)
+[![Download APK](https://img.shields.io/badge/Download-APK-blue)](https://github.com/bywilfried/Prime-launcher/releases/latest)
+
 [Explore the source](https://github.com/bywilfried/Prime-launcher/tree/main) · [Releases](https://github.com/bywilfried/Prime-launcher/releases) · [Report an issue](https://github.com/bywilfried/Prime-launcher/issues) · [☕ Support development](https://buymeacoffee.com/bywilfried)
 
 </div>
@@ -18,13 +21,29 @@ Prime Launcher is a customisable Android home screen experience, built on **Laun
 
 Prime takes that foundation in its own direction: a distinctive visual identity, detailed appearance controls, category-based app organisation, and more freedom to fine-tune everyday interactions. From the colour of a category tab to the spacing around a widget, the aim is to make your launcher feel deliberately yours.
 
+## Screenshots
+
+<div align="center">
+
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01.png" alt="Prime Launcher screenshot 1" width="19%" />
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02.png" alt="Prime Launcher screenshot 2" width="19%" />
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03.png" alt="Prime Launcher screenshot 3" width="19%" />
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04.png" alt="Prime Launcher screenshot 4" width="19%" />
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/05.png" alt="Prime Launcher screenshot 5" width="19%" />
+
+</div>
+
 ## Features
 
 ### 🔎 Prime Search
 
 Search across **apps, contacts, files, calendar events, tasks, and notifications** from a unified, customisable interface. Prime Search supports a floating search mode, typo-tolerant matching, and configurable search categories.
 
-Choose and reorder **web search sources** and use suggestions or shortcuts to continue searches with your preferred providers. Prime Search and app drawer search have independent settings, and Prime Search can also be launched through a gesture.
+Choose and reorder **web search sources** and use suggestions or shortcuts to continue searches with your preferred providers. Prime Search and app drawer search have independent settings, and Prime Search can also be launched through a gesture. App drawer search offers category-based result cards and expandable results. Online search suggestions are opt-in.
+
+### 🌐 WebApps and browser shortcuts
+
+Keep supported browser-created web shortcuts in your app drawer, find them through search, and customise their names and icons. Manage saved WebApps and repair unavailable shortcuts where supported.
 
 ### 🎨 Make every colour yours
 
@@ -54,7 +73,7 @@ Adjust Prime Launcher's **haptic feedback** with vibration presets and individua
 
 ### 🏠 Control home screen navigation
 
-Optionally **always return to the main home screen page**, including when coming back from another app. Customise how gestures interact with the home screen and app drawer.
+Optionally **always return to the main home screen page**, including when coming back from another app. Customise how gestures interact with the home screen and app drawer, including pinch and two-finger gestures. Manage home screen pages directly from edit-mode previews.
 
 ### 🛠️ Built with iteration in mind
 
@@ -64,15 +83,11 @@ Prime Launcher is actively developed. Debug builds and diagnostic log export hel
 
 The official Prime Launcher logo is preserved as an editable vector at [`docs/prime/prime-logo.svg`](docs/prime/prime-logo.svg). It features the original roof-and-P motif, including its four square windows, on a dark blue One UI-style background.
 
-### Screenshots
-
-Screenshots of the home screen, category drawer, and customisation settings will be added here as the presentation assets are prepared.
-
 ## Get Prime Launcher
 
 Browse [GitHub Releases](https://github.com/bywilfried/Prime-launcher/releases) for published builds. The [main branch](https://github.com/bywilfried/Prime-launcher/tree/main) contains the current Prime Launcher source code.
 
-**The 0.9.0 update introduces Prime Search and expanded customisation features.** Check GitHub Releases for the latest published version; development builds may contain experimental changes.
+Check GitHub Releases for the latest published version; development builds may contain experimental changes. Screenshots and feature descriptions may reflect the current development branch.
 
 ## Verify an APK
 
