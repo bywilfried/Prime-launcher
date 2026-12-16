@@ -40,6 +40,11 @@ fun PrimeDevelopmentOptionsPreference() {
     var searchTraceEnabled by remember { mutableStateOf(app.lawnchair.search.PrimeSearchTrace.enabled) }
     var showPopupDiagnostic by remember { mutableStateOf(false) }
     var popupLog by remember { mutableStateOf("") }
+    var showHomeDiagnostic by remember { mutableStateOf(false) }
+    var homeTraceEnabled by remember { mutableStateOf(app.lawnchair.HomeScreenDiagnostics.enabled(context)) }
+    var homeLog by remember { mutableStateOf("") }
+    val french = java.util.Locale.getDefault().language == "fr"
+    val homeTitle = if (french) "Diagnostic de l’écran d’accueil" else "Home screen diagnostics"
     PreferenceLayout(
         label = stringResource(R.string.prime_development_options),
         backArrowVisible = true,
@@ -74,11 +79,65 @@ fun PrimeDevelopmentOptionsPreference() {
                 onClick = { searchLog = app.lawnchair.search.PrimeSearchTrace.dump(); showSearchDiagnostic = true },
             )
             ClickablePreference(
+                label = homeTitle,
+                subtitle = if (french) "Tracer les lenteurs du retour à l’accueil" else "Trace slow home screen returns",
+                onClick = {
+                    homeTraceEnabled = app.lawnchair.HomeScreenDiagnostics.enabled(context)
+                    homeLog = app.lawnchair.HomeScreenDiagnostics.report(context)
+                    showHomeDiagnostic = true
+                },
+            )
+            ClickablePreference(
                 label = stringResource(R.string.prime_diag_swipe),
                 subtitle = stringResource(R.string.prime_diag_swipe_desc),
                 onClick = { showSwipeDiagnostic = true },
             )
         }
+    }
+
+    if (showHomeDiagnostic) {
+        AlertDialog(
+            onDismissRequest = { showHomeDiagnostic = false },
+            title = { Text(homeTitle) },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.material3.Switch(
+                        checked = homeTraceEnabled,
+                        onCheckedChange = {
+                            homeTraceEnabled = it
+                            app.lawnchair.HomeScreenDiagnostics.setEnabled(context, it)
+                            homeLog = app.lawnchair.HomeScreenDiagnostics.report(context)
+                        },
+                    )
+                    Text(if (homeTraceEnabled) stringResource(R.string.prime_diag_capture_on) else stringResource(R.string.prime_diag_capture_off))
+                    TextButton(onClick = { homeLog = app.lawnchair.HomeScreenDiagnostics.report(context) }) {
+                        Text(stringResource(R.string.prime_diag_refresh))
+                    }
+                    Box(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                        Text(homeLog)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    context.getSystemService(ClipboardManager::class.java)
+                        ?.setPrimaryClip(ClipData.newPlainText("Prime home diagnostic", homeLog))
+                }) { Text(stringResource(R.string.prime_diag_copy)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    app.lawnchair.HomeScreenDiagnostics.clear(context)
+                    homeLog = app.lawnchair.HomeScreenDiagnostics.report(context)
+                }) { Text(stringResource(R.string.prime_diag_clear)) }
+                TextButton(onClick = {
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, homeLog)
+                    }
+                    context.startActivity(Intent.createChooser(share, context.getString(R.string.prime_diag_share_title)))
+                }) { Text(stringResource(R.string.prime_diag_share)) }
+            },
+        )
     }
 
     if (showPopupDiagnostic) {
