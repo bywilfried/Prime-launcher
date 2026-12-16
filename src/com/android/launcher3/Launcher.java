@@ -2459,7 +2459,9 @@ public class Launcher extends StatefulActivity<LauncherState>
     }
 
     /** Called when a new LauncherModel data binding is starting */
-    public void startBinding() { }
+    public void startBinding() {
+        app.lawnchair.HomeScreenDiagnostics.event(this, "binding.start");
+    }
 
     /**
      * Call back when ModelCallbacks finish binding the Launcher data.
@@ -2482,6 +2484,7 @@ public class Launcher extends StatefulActivity<LauncherState>
      * Implementation of the method from LauncherModel.Callbacks.
      */
     public void finishBindingItems(IntSet pagesBoundFirst) {
+        app.lawnchair.HomeScreenDiagnostics.event(this, "binding.finish");
         TestEventEmitter.sendEvent(TestEvent.WORKSPACE_FINISH_LOADING);
     }
 

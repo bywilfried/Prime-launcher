@@ -7,6 +7,8 @@ import android.util.Log
 import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.datastore.preferences.core.Preferences
@@ -111,6 +113,48 @@ fun DebugMenuPreferences(
                             liveInfoManager.dismissedAnnouncementIds.set(emptySet())
                         }
                     },
+                )
+            }
+
+            var homeAuditEnabled by androidx.compose.runtime.remember {
+                androidx.compose.runtime.mutableStateOf(app.lawnchair.HomeScreenDiagnostics.enabled(context))
+            }
+            PreferenceGroup(heading = "Home screen diagnostics") {
+                ClickablePreference(
+                    label = if (homeAuditEnabled) "Disable home screen audit" else "Enable home screen audit",
+                    subtitle = "Record lifecycle, binding and visibility locally",
+                    onClick = {
+                        homeAuditEnabled = !homeAuditEnabled
+                        app.lawnchair.HomeScreenDiagnostics.setEnabled(context, homeAuditEnabled)
+                    },
+                )
+                ClickablePreference(
+                    label = "View home screen logs",
+                    onClick = {
+                        val report = app.lawnchair.HomeScreenDiagnostics.report(context)
+                        android.app.AlertDialog.Builder(context)
+                            .setTitle("Home screen diagnostics")
+                            .setMessage(report)
+                            .setPositiveButton("Copy") { _, _ ->
+                                val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                                clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("Home screen diagnostics", report))
+                            }
+                            .setNegativeButton("Close", null)
+                            .show()
+                    },
+                )
+                ClickablePreference(
+                    label = "Share home screen logs",
+                    onClick = {
+                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, app.lawnchair.HomeScreenDiagnostics.report(context))
+                        }, "Share diagnostics"))
+                    },
+                )
+                ClickablePreference(
+                    label = "Clear home screen logs",
+                    onClick = { app.lawnchair.HomeScreenDiagnostics.clear(context) },
                 )
             }
 

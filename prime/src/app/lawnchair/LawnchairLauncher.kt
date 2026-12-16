@@ -188,6 +188,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     val gestureController by unsafeLazy { GestureController(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        HomeScreenDiagnostics.event(this, "activity.create restored=${savedInstanceState != null}")
         layoutInflater.factory2 = LawnchairLayoutFactory(this)
         super.onCreate(savedInstanceState)
         openHomeScreenEditorFromSettings(intent)
@@ -313,6 +314,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     private var suppressNextPrimeSearchHomeTap = false
 
     override fun onNewIntent(intent: Intent?) {
+        HomeScreenDiagnostics.event(this, "activity.newIntent home=${intent?.hasCategory(Intent.CATEGORY_HOME)}")
         // A second Home press should return to the workspace, not just hide
         // the keyboard while leaving the Prime Search dialog visible.
         if (intent?.action == Intent.ACTION_MAIN &&
@@ -596,6 +598,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onPause() {
+        HomeScreenDiagnostics.pause(this)
         // Snapshot workspace page count before the settings activity takes focus.
         getSharedPreferences("prime_workspace_gestures", Context.MODE_PRIVATE)
             .edit()
@@ -605,9 +608,11 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onResume() {
+        HomeScreenDiagnostics.resume(this)
         super.onResume()
         restartIfPending()
         refreshPredictionContainersFromModel()
+        HomeScreenDiagnostics.observe(this)
 
         dragLayer.viewTreeObserver.addOnDrawListener(
             object : ViewTreeObserver.OnDrawListener {
@@ -641,6 +646,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onDestroy() {
+        HomeScreenDiagnostics.event(this, "activity.destroy changingConfig=$isChangingConfigurations")
         super.onDestroy()
         // Only actually closes if required, safe to call if not enabled
         SmartspacerClient.close()
