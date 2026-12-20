@@ -36,7 +36,12 @@ final class PrimeLegacyIconAnalysis {
                 for (int c : palette) if (nearColor(color, c, 32)) return true;
                 return false;
             }
-            return nearColor(color, colorAt(x, y), 35);
+            int expected = colorAt(x, y);
+            if (nearColor(color, expected, 35)) return true;
+            // Pre-rounded legacy tiles may include a shallow, same-hue edge shadow.
+            // Never use this exception for interior artwork or for another hue.
+            return !nested && (x <= .10f || x >= .90f || y <= .10f || y >= .90f)
+                    && subtleEdgeShadow(color, expected);
         }
     }
 
@@ -114,7 +119,11 @@ final class PrimeLegacyIconAnalysis {
             for (int x = 0; x < size; x++) {
                 if (x >= left && x < right && y >= top && y < bottom) continue;
                 int p = pixels[y * size + x];
-                if ((p >>> 24) >= 224 && !neutralShadow(p)) return reject(trace, "nested outside artwork at " + x + "," + y + " color=" + Integer.toHexString(p));
+                if ((p >>> 24) >= 224 && !neutralShadow(p)
+                        && !nestedFringe(pixels, size, x, y, left, top, right, bottom)) {
+                    return reject(trace, "nested outside artwork at " + x + "," + y
+                            + " color=" + Integer.toHexString(p));
+                }
             }
         }
         return analyze(pixels, size, left, top, right, bottom, true, trace);
@@ -167,7 +176,18 @@ final class PrimeLegacyIconAnalysis {
         }
         log(trace, "gradient matches=" + matches + "/" + total);
         Tile tile = gradient;
-        if (matches < total * .95) {
+        // An embedded tile with four consistent edge medians may have lettering
+        // close to an edge. Ignore a small number of samples, not the artwork itself:
+        // the final mask check still guards every pixel that would be clipped.
+        boolean consistentNestedEdges = nested && nearColor(top, right, 20)
+                && nearColor(top, bottom, 20) && nearColor(top, left, 20)
+                && nearColor(right, bottom, 20) && nearColor(right, left, 20)
+                && nearColor(bottom, left, 20);
+        double minimumMatch = consistentNestedEdges ? .92 : .95;
+        if (consistentNestedEdges && matches >= total * minimumMatch && matches < total * .95) {
+            log(trace, "accepted minor nested edge outliers");
+        }
+        if (matches < total * minimumMatch) {
             // Only a positively identified inner tile may use two-tone backgrounds.
             // Never interpret arbitrary multicoloured outer edges as a legacy background.
             if (!nested) return reject(trace, "legacy gradient mismatch");
@@ -281,6 +301,53 @@ final class PrimeLegacyIconAnalysis {
     private static boolean chromatic(int color) {
         int r = (color >> 16) & 255, g = (color >> 8) & 255, b = color & 255;
         return (color >>> 24) >= 224 && Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) >= 40;
+    }
+
+    /** A shallow darkening of the same chromatic paint, not a second foreground colour. */
+    private static boolean subtleEdgeShadow(int color, int expected) {
+        if (!chromatic(expected) || !chromatic(color)) return false;
+        int dot = 0, norm = 0;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            int a = (color >> shift) & 255, b = (expected >> shift) & 255;
+            dot += a * b;
+            norm += b * b;
+        }
+        float factor = dot / (float) norm;
+        if (factor < .80f || factor > 1f) return false;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            if (Math.abs(((color >> shift) & 255)
+                    - ((expected >> shift) & 255) * factor) > 10) return false;
+        }
+        return true;
+    }
+
+    /** Accept only faint, local blends between a tile edge and its neutral matte. */
+    private static boolean nestedFringe(int[] pixels, int size, int x, int y,
+            int l, int t, int r, int b) {
+        int p = pixels[y * size + x];
+        int pr = (p >> 16) & 255, pg = (p >> 8) & 255, pb = p & 255;
+        if (chromatic(p) || Math.min(pr, Math.min(pg, pb)) < 120) return false;
+        int cx = Math.max(l, Math.min(r - 1, x));
+        int cy = Math.max(t, Math.min(b - 1, y));
+        int radius = Math.max(1, size / 64);
+        if (Math.max(Math.abs(x - cx), Math.abs(y - cy)) > radius) return false;
+        // A genuine antialias fringe shares the local tile colour's channel
+        // differences, reduced by mixing with a light neutral background.
+        for (int yy = Math.max(t, cy - radius); yy <= Math.min(b - 1, cy + radius); yy++) {
+            for (int xx = Math.max(l, cx - radius); xx <= Math.min(r - 1, cx + radius); xx++) {
+                int q = pixels[yy * size + xx];
+                if (!chromatic(q)) continue;
+                int qr = (q >> 16) & 255, qg = (q >> 8) & 255, qb = q & 255;
+                int dr = qr - qb, dg = qg - qb;
+                float mix = ((pr - pb) * dr + (pg - pb) * dg) / (float) (dr * dr + dg * dg);
+                if (mix < .05f || mix > .85f) continue;
+                float matte = (pb - mix * qb) / (1 - mix);
+                if (matte < 175 || matte > 265) continue;
+                if (Math.abs(pr - (mix * qr + (1 - mix) * matte)) <= 10
+                        && Math.abs(pg - (mix * qg + (1 - mix) * matte)) <= 10) return true;
+            }
+        }
+        return false;
     }
 
     private static boolean lightNeutral(int color) {

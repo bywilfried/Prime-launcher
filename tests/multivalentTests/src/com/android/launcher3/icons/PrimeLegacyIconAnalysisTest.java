@@ -155,6 +155,66 @@ public class PrimeLegacyIconAnalysisTest {
         assertTrue(trace.stream().anyMatch(line -> line.contains("reject:")));
     }
 
+    @Test
+    public void cameraEdgeShadowDoesNotCountAsClippedArtwork() {
+        int[] pixels = new int[SIZE * SIZE];
+        Arrays.fill(pixels, 0xffef2056);
+        rect(pixels, 30, 30, 70, 70, LOGO);
+        PrimeLegacyIconAnalysis.Tile tile = PrimeLegacyIconAnalysis.detect(pixels, SIZE);
+        assertNotNull(tile);
+        // Colours from the Samsung Camera audit (the old tolerance rejected by 1).
+        assertTrue(tile.isBackground(0xffcb1b49, 0f, .62f));
+        assertTrue(!tile.isBackground(0xffcb1b49, .5f, .5f));
+        assertTrue(!tile.isBackground(0xff78102b, 0f, .62f));
+        assertTrue(!tile.isBackground(LOGO, 0f, .62f));
+        assertTrue(!tile.isBackground(0xffcb4960, 0f, .62f));
+    }
+
+    @Test
+    public void tealNestedTileAcceptsOnlyLocalAntialiasFringe() {
+        int[] pixels = new int[SIZE * SIZE];
+        Arrays.fill(pixels, LOGO);
+        rect(pixels, 22, 22, 78, 78, 0xff005765);
+        // Exact fringe colours reported by the Sumeria audit.
+        pixels[40 * SIZE + 78] = 0xff8fa8ad;
+        pixels[21 * SIZE + 40] = 0xff97b9bc;
+        PrimeLegacyIconAnalysis.Tile tile = PrimeLegacyIconAnalysis.detectNested(pixels, SIZE);
+        assertNotNull(tile);
+        assertEquals(78, tile.right());
+        pixels[40 * SIZE + 81] = 0xff8fa8ad;
+        assertNull(PrimeLegacyIconAnalysis.detectNested(pixels, SIZE));
+        pixels[40 * SIZE + 81] = LOGO;
+        pixels[40 * SIZE + 78] = 0xff202020;
+        assertNull(PrimeLegacyIconAnalysis.detectNested(pixels, SIZE));
+        pixels[40 * SIZE + 78] = 0xffbc9797;
+        assertNull(PrimeLegacyIconAnalysis.detectNested(pixels, SIZE));
+    }
+
+    @Test
+    public void consistentNestedGreenEdgesAllowMinorLogoOutliers() {
+        int[] pixels = new int[SIZE * SIZE];
+        Arrays.fill(pixels, LOGO);
+        int green = 0xff6ba617;
+        rect(pixels, 20, 20, 80, 80, green);
+        rect(pixels, 30, 40, 70, 57, LOGO);
+        // Simulate the small number of coloured edge samples affected by MGEN lettering.
+        for (int i = 30; i <= 50; i += 2) {
+            pixels[(20 + 59 * 4 / 100) * SIZE + 20 + 59 * i / 100] =
+                    i % 4 == 0 ? 0xffd0d050 : 0xffc7ea76;
+        }
+        var trace = new ArrayList<String>();
+        PrimeLegacyIconAnalysis.Tile tile = PrimeLegacyIconAnalysis.detectNested(pixels, SIZE, trace::add);
+        assertNotNull(tile);
+        assertTrue(trace.contains("accepted minor nested edge outliers"));
+        assertTrue(!tile.isBackground(LOGO, .1f, .1f));
+        // Larger edge inconsistencies must still be rejected.
+        for (int i = 30; i <= 70; i += 2) {
+            pixels[(20 + 59 * 8 / 100) * SIZE + 20 + 59 * i / 100] =
+                    i % 4 == 0 ? 0xffe05505 : 0xff0529d0;
+        }
+        assertNull(PrimeLegacyIconAnalysis.detectNested(pixels, SIZE));
+    }
+
     private static void rect(int[] pixels, int left, int top, int right, int bottom, int color) {
         for (int y = top; y < bottom; y++) {
             Arrays.fill(pixels, y * SIZE + left, y * SIZE + right, color);
