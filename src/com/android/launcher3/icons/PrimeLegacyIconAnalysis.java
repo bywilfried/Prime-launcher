@@ -40,7 +40,7 @@ final class PrimeLegacyIconAnalysis {
             if (nearColor(color, expected, 35)) return true;
             // Pre-rounded legacy tiles may include a shallow, same-hue edge shadow.
             // Never use this exception for interior artwork or for another hue.
-            return !nested && (x <= .10f || x >= .90f || y <= .10f || y >= .90f)
+            return !nested && (x <= .20f || x >= .80f || y <= .20f || y >= .80f)
                     && subtleEdgeShadow(color, expected);
         }
     }
@@ -115,17 +115,21 @@ final class PrimeLegacyIconAnalysis {
                     || !lightNeutral(pixels[y * size + right + gap - 1])) return reject(trace, "nested non-white margin at " + i);
         }
         // Do not discard black text or any other meaningful artwork outside the inner tile.
+        int outsideCount = 0;
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
                 if (x >= left && x < right && y >= top && y < bottom) continue;
                 int p = pixels[y * size + x];
                 if ((p >>> 24) >= 224 && !neutralShadow(p)
                         && !nestedFringe(pixels, size, x, y, left, top, right, bottom)) {
-                    return reject(trace, "nested outside artwork at " + x + "," + y
+                    if (trace == null) return null;
+                    if (outsideCount < 8) log(trace, "nested outside artwork at " + x + "," + y
                             + " color=" + Integer.toHexString(p));
+                    outsideCount++;
                 }
             }
         }
+        if (outsideCount > 0) return reject(trace, "nested outside artwork pixels=" + outsideCount);
         return analyze(pixels, size, left, top, right, bottom, true, trace);
     }
 
@@ -232,7 +236,8 @@ final class PrimeLegacyIconAnalysis {
     }
 
     /**
-     * Remove only neutral pixels connected to the outside of an embedded tile, keeping
+     * Remove only neutral matte and its blended edge pixels connected to the
+     * outside corners of an embedded tile, keeping
      * interior white lettering untouched. The caller fills transparent corners from the
      * detected background model before applying the selected mask.
      */
@@ -247,7 +252,7 @@ final class PrimeLegacyIconAnalysis {
                 if (x != 0 && y != 0 && x != w - 1 && y != h - 1) continue;
                 if (!inCorner(x, y, w, h)) continue;
                 int i = y * w + x;
-                if (neutralShadow(pixels[(tile.top() + y) * size + tile.left() + x])) {
+                if (cornerMatte(pixels[(tile.top() + y) * size + tile.left() + x], tile, x, y, w, h)) {
                     queue[tail++] = i;
                     visited[i] = true;
                 }
@@ -260,11 +265,19 @@ final class PrimeLegacyIconAnalysis {
                     y > 0 ? i - w : -1, y < h - 1 ? i + w : -1}) {
                 if (j < 0 || visited[j] || !inCorner(j % w, j / w, w, h)) continue;
                 visited[j] = true;
-                if (neutralShadow(pixels[(tile.top() + j / w) * size + tile.left() + j % w])) {
+                if (cornerMatte(pixels[(tile.top() + j / w) * size + tile.left() + j % w],
+                        tile, j % w, j / w, w, h)) {
                     queue[tail++] = j;
                 }
             }
         }
+    }
+
+    private static boolean cornerMatte(int color, Tile tile, int x, int y, int w, int h) {
+        if (neutralShadow(color)) return true;
+        int expected = tile.colorAt(x / (float) Math.max(1, w - 1),
+                y / (float) Math.max(1, h - 1));
+        return !nearColor(color, expected, 35) && matteBlend(color, expected, 190);
     }
 
     private static boolean inCorner(int x, int y, int w, int h) {
@@ -325,8 +338,9 @@ final class PrimeLegacyIconAnalysis {
     private static boolean nestedFringe(int[] pixels, int size, int x, int y,
             int l, int t, int r, int b) {
         int p = pixels[y * size + x];
-        int pr = (p >> 16) & 255, pg = (p >> 8) & 255, pb = p & 255;
-        if (chromatic(p) || Math.min(pr, Math.min(pg, pb)) < 120) return false;
+        // A darkened white matte can be below an arbitrary RGB brightness cutoff.
+        // Instead require a local colour blend with a genuinely light neutral matte.
+        if (chromatic(p)) return false;
         int cx = Math.max(l, Math.min(r - 1, x));
         int cy = Math.max(t, Math.min(b - 1, y));
         int radius = Math.max(1, size / 64);
@@ -335,19 +349,24 @@ final class PrimeLegacyIconAnalysis {
         // differences, reduced by mixing with a light neutral background.
         for (int yy = Math.max(t, cy - radius); yy <= Math.min(b - 1, cy + radius); yy++) {
             for (int xx = Math.max(l, cx - radius); xx <= Math.min(r - 1, cx + radius); xx++) {
-                int q = pixels[yy * size + xx];
-                if (!chromatic(q)) continue;
-                int qr = (q >> 16) & 255, qg = (q >> 8) & 255, qb = q & 255;
-                int dr = qr - qb, dg = qg - qb;
-                float mix = ((pr - pb) * dr + (pg - pb) * dg) / (float) (dr * dr + dg * dg);
-                if (mix < .05f || mix > .85f) continue;
-                float matte = (pb - mix * qb) / (1 - mix);
-                if (matte < 175 || matte > 265) continue;
-                if (Math.abs(pr - (mix * qr + (1 - mix) * matte)) <= 10
-                        && Math.abs(pg - (mix * qg + (1 - mix) * matte)) <= 10) return true;
+                if (matteBlend(p, pixels[yy * size + xx], 155)) return true;
             }
         }
         return false;
+    }
+
+    /** Solve for the mixture of the tile colour with a light, neutral matte. */
+    private static boolean matteBlend(int p, int q, int minimumMatte) {
+        if (!chromatic(q)) return false;
+        int pr = (p >> 16) & 255, pg = (p >> 8) & 255, pb = p & 255;
+        int qr = (q >> 16) & 255, qg = (q >> 8) & 255, qb = q & 255;
+        int dr = qr - qb, dg = qg - qb;
+        float mix = ((pr - pb) * dr + (pg - pb) * dg) / (float) (dr * dr + dg * dg);
+        if (mix < .05f || mix > .85f) return false;
+        float matte = (pb - mix * qb) / (1 - mix);
+        if (matte < minimumMatte || matte > 265) return false;
+        return Math.abs(pr - (mix * qr + (1 - mix) * matte)) <= 10
+                && Math.abs(pg - (mix * qg + (1 - mix) * matte)) <= 10;
     }
 
     private static boolean lightNeutral(int color) {

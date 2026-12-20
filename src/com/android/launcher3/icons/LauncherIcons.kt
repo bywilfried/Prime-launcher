@@ -183,48 +183,63 @@ internal constructor(
 
             PrimeLegacyIconAnalysis.removeOuterMatte(pixels, size, tile)
             if (tile.nested()) bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
-            val result = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
             val source = Rect(tile.left(), tile.top(), tile.right(), tile.bottom())
-            val scale = size.toFloat() / maxOf(source.width(), source.height())
-            val destWidth = source.width() * scale
-            val destHeight = source.height() * scale
-            val dest = RectF(
-                (size - destWidth) / 2, (size - destHeight) / 2,
-                (size + destWidth) / 2, (size + destHeight) / 2,
-            )
-            // Extend the estimated background into transparent or removed corners,
-            // including smooth gradients, without changing the existing artwork.
-            for (y in 0 until size) {
-                for (x in 0 until size) {
-                    pixels[y * size + x] = tile.colorAt(
-                        ((x - dest.left) / dest.width()).coerceIn(0f, 1f),
-                        ((y - dest.top) / dest.height()).coerceIn(0f, 1f),
-                    )
-                }
-            }
-            result.setPixels(pixels, 0, size, 0, 0, size, size)
-            Canvas(result).drawBitmap(bitmap, source, dest, Paint(Paint.FILTER_BITMAP_FLAG))
-            val adaptive = createShapedAdaptiveIcon(result)
-            adaptive.setBounds(0, 0, size, size)
-            val mask = Region().apply {
-                setPath(getShapePath(adaptive, Rect(0, 0, size, size)), Region(0, 0, size, size))
-            }
-            // Only detected background may be lost to masking. Fall back if actual artwork
-            // would touch the edge of the current shape, including user-defined shapes.
-            result.getPixels(pixels, 0, size, 0, 0, size, size)
-            for (y in 0 until size) {
-                for (x in 0 until size) {
-                    if (!mask.contains(x, y) &&
-                        !tile.isBackground(
-                            pixels[y * size + x],
+            // First try full bleed. A slight inset can preserve a real logo close to
+            // the mask edge while the detected background still fills the entire shape.
+            // Do not extrapolate a discontinuous two-tone background at a new seam.
+            val scales = if (tile.palette() == null) floatArrayOf(1f, .94f, .88f) else floatArrayOf(1f)
+            for (inset in scales) {
+                val result = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+                val scale = size.toFloat() / maxOf(source.width(), source.height()) * inset
+                val destWidth = source.width() * scale
+                val destHeight = source.height() * scale
+                val dest = RectF(
+                    (size - destWidth) / 2, (size - destHeight) / 2,
+                    (size + destWidth) / 2, (size + destHeight) / 2,
+                )
+                // Extend the estimated background into transparent or removed corners,
+                // including smooth gradients, without changing the existing artwork.
+                for (y in 0 until size) {
+                    for (x in 0 until size) {
+                        pixels[y * size + x] = tile.colorAt(
                             ((x - dest.left) / dest.width()).coerceIn(0f, 1f),
                             ((y - dest.top) / dest.height()).coerceIn(0f, 1f),
                         )
-                    ) return reject("mask would clip artwork x=$x y=$y color=${pixels[y * size + x].toUInt().toString(16)}")
+                    }
                 }
+                result.setPixels(pixels, 0, size, 0, 0, size, size)
+                Canvas(result).drawBitmap(bitmap, source, dest, Paint(Paint.FILTER_BITMAP_FLAG))
+                val adaptive = createShapedAdaptiveIcon(result)
+                adaptive.setBounds(0, 0, size, size)
+                val mask = Region().apply {
+                    setPath(getShapePath(adaptive, Rect(0, 0, size, size)), Region(0, 0, size, size))
+                }
+                // Every attempt must pass the same clipping protection.
+                result.getPixels(pixels, 0, size, 0, 0, size, size)
+                var clippedArtwork = 0
+                pixelLoop@ for (y in 0 until size) {
+                    for (x in 0 until size) {
+                        if (!mask.contains(x, y) &&
+                            !tile.isBackground(
+                                pixels[y * size + x],
+                                ((x - dest.left) / dest.width()).coerceIn(0f, 1f),
+                                ((y - dest.top) / dest.height()).coerceIn(0f, 1f),
+                            )
+                        ) {
+                            clippedArtwork++
+                            if (trace == null) break@pixelLoop
+                            if (clippedArtwork <= 8) trace.invoke("mask would clip artwork x=$x y=$y color=${pixels[y * size + x].toUInt().toString(16)}")
+                        }
+                    }
+                }
+                if (clippedArtwork == 0) {
+                    trace?.invoke("mask accepted scale=$inset")
+                    PrimeDebugLog.d("PrimeIconSizing", "smart tile nested=${tile.nested()} nativeAdaptive=$nativeAdaptive shape=${shape?.key} scale=$inset")
+                    return@runCatching adaptive
+                }
+                trace?.invoke("mask rejected scale=$inset artwork pixels=$clippedArtwork")
             }
-            PrimeDebugLog.d("PrimeIconSizing", "smart tile nested=${tile.nested()} nativeAdaptive=$nativeAdaptive shape=${shape?.key}")
-            adaptive
+            reject("mask would clip artwork at all permitted scales")
         }.onFailure { trace?.invoke("exception=${it.javaClass.simpleName}: ${it.message}") }.getOrNull()
     }
 

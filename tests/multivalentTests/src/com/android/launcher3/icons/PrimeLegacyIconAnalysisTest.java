@@ -164,6 +164,7 @@ public class PrimeLegacyIconAnalysisTest {
         assertNotNull(tile);
         // Colours from the Samsung Camera audit (the old tolerance rejected by 1).
         assertTrue(tile.isBackground(0xffcb1b49, 0f, .62f));
+        assertTrue(tile.isBackground(0xffcb1b49, 230f / 256, 224f / 256));
         assertTrue(!tile.isBackground(0xffcb1b49, .5f, .5f));
         assertTrue(!tile.isBackground(0xff78102b, 0f, .62f));
         assertTrue(!tile.isBackground(LOGO, 0f, .62f));
@@ -178,6 +179,8 @@ public class PrimeLegacyIconAnalysisTest {
         // Exact fringe colours reported by the Sumeria audit.
         pixels[40 * SIZE + 78] = 0xff8fa8ad;
         pixels[21 * SIZE + 40] = 0xff97b9bc;
+        pixels[60 * SIZE + 78] = 0xff779599;
+        pixels[65 * SIZE + 78] = 0xff779498;
         PrimeLegacyIconAnalysis.Tile tile = PrimeLegacyIconAnalysis.detectNested(pixels, SIZE);
         assertNotNull(tile);
         assertEquals(78, tile.right());
@@ -213,6 +216,29 @@ public class PrimeLegacyIconAnalysisTest {
                     i % 4 == 0 ? 0xffe05505 : 0xff0529d0;
         }
         assertNull(PrimeLegacyIconAnalysis.detectNested(pixels, SIZE));
+    }
+
+    @Test
+    public void nestedGreenMatteRemovesBlendedCornerButNotLetters() {
+        int[] pixels = new int[SIZE * SIZE];
+        Arrays.fill(pixels, LOGO);
+        int green = 0xff6ba617;
+        rect(pixels, 20, 20, 80, 80, green);
+        pixels[20 * SIZE + 20] = 0xffd3e3be;
+        pixels[20 * SIZE + 21] = 0xffdeebcd;
+        pixels[21 * SIZE + 20] = 0xffd3e3be;
+        // The same colours in the artwork must not be erased.
+        pixels[50 * SIZE + 50] = 0xffd3e3be;
+        pixels[50 * SIZE + 20] = LOGO;
+        PrimeLegacyIconAnalysis.Tile tile = PrimeLegacyIconAnalysis.detectNested(pixels, SIZE);
+        assertNotNull(tile);
+        PrimeLegacyIconAnalysis.removeOuterMatte(pixels, SIZE, tile);
+        assertEquals(0, pixels[20 * SIZE + 20]);
+        assertEquals(0, pixels[20 * SIZE + 21]);
+        assertEquals(0, pixels[21 * SIZE + 20]);
+        assertEquals(0xffd3e3be, pixels[50 * SIZE + 50]);
+        assertEquals(LOGO, pixels[50 * SIZE + 20]);
+        assertEquals(green, pixels[20 * SIZE + 22]);
     }
 
     private static void rect(int[] pixels, int left, int top, int right, int bottom, int color) {
