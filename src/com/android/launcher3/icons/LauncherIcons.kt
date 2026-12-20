@@ -184,6 +184,8 @@ internal constructor(
             val cleaned = PrimeLegacyIconAnalysis.cleanNestedEdgeMatte(pixels, size, tile)
             if (tile.nested()) trace?.invoke("nested edge matte pixels=$cleaned")
             PrimeLegacyIconAnalysis.removeOuterMatte(pixels, size, tile)
+            val offset = PrimeLegacyIconAnalysis.foregroundCenterOffset(pixels, size, tile)
+            if (tile.nested()) trace?.invoke("foreground center offset=${offset[0]},${offset[1]}")
             if (tile.nested()) bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
             val cropped = if (tile.nested()) {
                 // Isolate the source rectangle before filtering, so neighbouring
@@ -196,16 +198,24 @@ internal constructor(
             // First try full bleed. A slight inset can preserve a real logo close to
             // the mask edge while the detected background still fills the entire shape.
             // Do not extrapolate a discontinuous two-tone background at a new seam.
-            val scales = if (tile.palette() == null) floatArrayOf(1f, .94f, .88f) else floatArrayOf(1f)
+            val recenter = kotlin.math.abs(offset[0]) > .015f || kotlin.math.abs(offset[1]) > .015f
+            val scales = when {
+                tile.textured() -> floatArrayOf(.88f, .82f, .76f, .70f, .64f)
+                tile.palette() != null -> floatArrayOf(1f)
+                tile.nested() && recenter -> floatArrayOf(.94f, .88f, .82f, .76f, .70f, .64f)
+                tile.nested() -> floatArrayOf(1f, .94f, .88f, .82f, .76f, .70f, .64f)
+                else -> floatArrayOf(1f, .94f, .88f)
+            }
             for (inset in scales) {
                 val result = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
                 val scale = size.toFloat() / maxOf(source.width(), source.height()) * inset
                 val destWidth = source.width() * scale
                 val destHeight = source.height() * scale
-                val dest = RectF(
-                    (size - destWidth) / 2, (size - destHeight) / 2,
-                    (size + destWidth) / 2, (size + destHeight) / 2,
-                )
+                val dx = ((size - destWidth) / 2 + offset[0] * destWidth)
+                    .coerceIn(0f, maxOf(0f, size - destWidth))
+                val dy = ((size - destHeight) / 2 + offset[1] * destHeight)
+                    .coerceIn(0f, maxOf(0f, size - destHeight))
+                val dest = RectF(dx, dy, dx + destWidth, dy + destHeight)
                 // Extend the estimated background into transparent or removed corners,
                 // including smooth gradients, without changing the existing artwork.
                 for (y in 0 until size) {
@@ -228,12 +238,17 @@ internal constructor(
                 var clippedArtwork = 0
                 pixelLoop@ for (y in 0 until size) {
                     for (x in 0 until size) {
+                        // A textured square has no disposable foreground pixels.
+                        // Require its whole rectangle (including filter margin) to fit.
+                        val texturedArtwork = tile.textured() &&
+                            x + 1 >= dest.left && x - 1 < dest.right &&
+                            y + 1 >= dest.top && y - 1 < dest.bottom
                         if (!mask.contains(x, y) &&
-                            !tile.isBackground(
+                            (texturedArtwork || !tile.isBackground(
                                 pixels[y * size + x],
                                 ((x - dest.left) / dest.width()).coerceIn(0f, 1f),
                                 ((y - dest.top) / dest.height()).coerceIn(0f, 1f),
-                            )
+                            ))
                         ) {
                             clippedArtwork++
                             if (trace == null) break@pixelLoop
@@ -518,7 +533,7 @@ internal constructor(
     }
 
     companion object {
-        const val SMART_ICON_CACHE_VERSION = 5
+        const val SMART_ICON_CACHE_VERSION = 6
         private val comparisonCount = AtomicInteger(0)
 
         private fun bitmapFingerprint(output: Bitmap): String {

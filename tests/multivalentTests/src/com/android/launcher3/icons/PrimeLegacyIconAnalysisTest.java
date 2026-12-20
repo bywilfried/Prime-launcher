@@ -264,6 +264,63 @@ public class PrimeLegacyIconAnalysisTest {
         assertEquals(0xff98b9bc, pixels[50 * SIZE + 50]);
     }
 
+    @Test
+    public void opaqueDarkTexturedTilePreservesDecorativeArtwork() {
+        int[] pixels = new int[SIZE * SIZE];
+        Arrays.fill(pixels, 0xff292a23);
+        rect(pixels, 30, 30, 70, 70, LOGO);
+        for (int i = 30; i <= 44; i += 2) {
+            for (int depth : new int[]{4, 8}) {
+                int a = 99 * i / 100, d = 99 * depth / 100;
+                pixels[d * SIZE + a] = 0xffb5b5a8;
+                pixels[(99 - d) * SIZE + a] = 0xffb5b5a8;
+                pixels[a * SIZE + d] = 0xffb5b5a8;
+                pixels[a * SIZE + 99 - d] = 0xffb5b5a8;
+            }
+        }
+        PrimeLegacyIconAnalysis.Tile tile = PrimeLegacyIconAnalysis.detect(pixels, SIZE);
+        assertNotNull(tile);
+        assertTrue(tile.textured());
+        assertTrue(tile.isBackground(0xff292a23, .5f, .5f));
+        rect(pixels, 0, 0, 15, 15, 0);
+        assertNull(PrimeLegacyIconAnalysis.detect(pixels, SIZE));
+    }
+
+    @Test
+    public void lightMotifTouchingNestedEdgeCanBeCentered() {
+        int[] pixels = new int[SIZE * SIZE];
+        Arrays.fill(pixels, LOGO);
+        rect(pixels, 20, 20, 80, 80, 0xff6ba617);
+        rect(pixels, 20, 46, 22, 53, LOGO);
+        rect(pixels, 26, 43, 65, 58, LOGO);
+        PrimeLegacyIconAnalysis.Tile tile = PrimeLegacyIconAnalysis.detectNested(pixels, SIZE);
+        assertNotNull(tile);
+        float[] offset = PrimeLegacyIconAnalysis.foregroundCenterOffset(pixels, SIZE, tile);
+        assertTrue(offset[0] > .03f && offset[0] <= .06f);
+        assertTrue(Math.abs(offset[1]) < .02f);
+        rect(pixels, 20, 46, 22, 53, 0xff6ba617);
+        offset = PrimeLegacyIconAnalysis.foregroundCenterOffset(pixels, SIZE, tile);
+        assertTrue(offset[0] == 0f && offset[1] == 0f);
+    }
+
+    @Test
+    public void gradientCornerMatteUsesDirectColorProjection() {
+        int[] pixels = new int[SIZE * SIZE];
+        Arrays.fill(pixels, LOGO);
+        rect(pixels, 20, 20, 80, 80, 0xff145962);
+        pixels[20 * SIZE + 20] = 0xff5f9198;
+        pixels[20 * SIZE + 21] = 0xff598e95;
+        pixels[21 * SIZE + 20] = 0xff428188;
+        pixels[50 * SIZE + 50] = 0xff5f9198;
+        PrimeLegacyIconAnalysis.Tile tile = PrimeLegacyIconAnalysis.detectNested(pixels, SIZE);
+        assertNotNull(tile);
+        PrimeLegacyIconAnalysis.removeOuterMatte(pixels, SIZE, tile);
+        assertEquals(0, pixels[20 * SIZE + 20]);
+        assertEquals(0, pixels[20 * SIZE + 21]);
+        assertEquals(0, pixels[21 * SIZE + 20]);
+        assertEquals(0xff5f9198, pixels[50 * SIZE + 50]);
+    }
+
     private static void rect(int[] pixels, int left, int top, int right, int bottom, int color) {
         for (int y = top; y < bottom; y++) {
             Arrays.fill(pixels, y * SIZE + left, y * SIZE + right, color);

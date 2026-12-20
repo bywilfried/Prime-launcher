@@ -11,7 +11,7 @@ final class PrimeLegacyIconAnalysis {
 
     record Tile(int left, int top, int right, int bottom, int background,
             int topColor, int rightColor, int bottomColor, int leftColor,
-            int[] palette, int[] corners, boolean nested) {
+            int[] palette, int[] corners, boolean nested, boolean textured) {
         int colorAt(float x, float y) {
             if (palette != null) {
                 return corners[(y >= .5f ? 2 : 0) + (x >= .5f ? 1 : 0)];
@@ -149,7 +149,7 @@ final class PrimeLegacyIconAnalysis {
             sample(pixels, size, l, t, w, h, 86, 86)
         };
         Tile gradient = new Tile(l, t, r, b, top | 0xff000000,
-                top, right, bottom, left, null, corners, nested);
+                top, right, bottom, left, null, corners, nested, false);
         List<Integer> edges = new ArrayList<>();
         int matches = 0, total = 0;
         for (int side = 0; side < 4; side++) {
@@ -194,7 +194,22 @@ final class PrimeLegacyIconAnalysis {
         if (matches < total * minimumMatch) {
             // Only a positively identified inner tile may use two-tone backgrounds.
             // Never interpret arbitrary multicoloured outer edges as a legacy background.
-            if (!nested) return reject(trace, "legacy gradient mismatch");
+            if (!nested) {
+                // Dark, fully opaque square artwork may contain a decorative frame
+                // or texture. Preserve the entire square on a matching dark backing
+                // rather than treating its border as disposable background.
+                if (matches >= total * .55 && w >= size * .98 && h >= size * .98
+                        && darkNeutral(top) && darkNeutral(right) && darkNeutral(bottom)
+                        && darkNeutral(left) && nearColor(top, right, 45)
+                        && nearColor(top, bottom, 45) && nearColor(top, left, 45)
+                        && fullyOpaque(pixels, size, l, t, r, b)) {
+                    int backing = gradient.colorAt(.5f, .5f);
+                    log(trace, "candidate accepted opaque dark textured tile; preserve full artwork");
+                    return new Tile(l, t, r, b, backing, backing, backing, backing, backing,
+                            null, corners, false, true);
+                }
+                return reject(trace, "legacy gradient mismatch");
+            }
             List<Integer> palette = new ArrayList<>();
             for (int p : edges) {
                 if (palette.stream().noneMatch(c -> nearColor(c, p, 30))) palette.add(p);
@@ -202,7 +217,7 @@ final class PrimeLegacyIconAnalysis {
             }
             if (palette.size() != 2) return reject(trace, "nested invalid palette size");
             tile = new Tile(l, t, r, b, top | 0xff000000, top, right, bottom, left,
-                    palette.stream().mapToInt(Integer::intValue).toArray(), corners, true);
+                    palette.stream().mapToInt(Integer::intValue).toArray(), corners, true, false);
             for (int i = 0; i < corners.length; i++) {
                 if (!tile.isBackground(corners[i], 0, 0)) return reject(trace, "nested corner outside palette " + i);
             }
@@ -224,6 +239,50 @@ final class PrimeLegacyIconAnalysis {
         }
         log(trace, "candidate accepted nested=" + nested + " twoTone=" + (tile.palette() != null));
         return tile;
+    }
+
+    private static boolean darkNeutral(int p) {
+        int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255;
+        int max = Math.max(r, Math.max(g, b)), min = Math.min(r, Math.min(g, b));
+        return max <= 90 && max - min <= 40;
+    }
+
+    private static boolean fullyOpaque(int[] pixels, int size, int l, int t, int r, int b) {
+        int opaque = 0;
+        for (int y = t; y < b; y++) for (int x = l; x < r; x++) {
+            if ((pixels[y * size + x] >>> 24) >= 240) opaque++;
+        }
+        return opaque >= (r - l) * (b - t) * .99;
+    }
+
+    /**
+     * A high-contrast light motif that reaches the edge of a uniform nested tile
+     * can be centered within its solid backing. Preserve intentional compositions
+     * that do not touch an edge and reject ambiguous multi-colour backgrounds.
+     */
+    static float[] foregroundCenterOffset(int[] pixels, int size, Tile tile) {
+        float[] offset = {0f, 0f};
+        if (!tile.nested() || tile.palette() != null
+                || !chromatic(tile.background())
+                || !nearColor(tile.topColor(), tile.rightColor(), 12)
+                || !nearColor(tile.topColor(), tile.bottomColor(), 12)
+                || !nearColor(tile.topColor(), tile.leftColor(), 12)) return offset;
+        int w = tile.right() - tile.left(), h = tile.bottom() - tile.top();
+        int l = w, t = h, r = 0, b = 0, count = 0;
+        for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
+            if (inCorner(x, y, w, h)) continue;
+            int p = pixels[(tile.top() + y) * size + tile.left() + x];
+            if (!lightNeutral(p) || nearColor(p, tile.background(), 65)) continue;
+            l = Math.min(l, x); t = Math.min(t, y);
+            r = Math.max(r, x + 1); b = Math.max(b, y + 1);
+            count++;
+        }
+        if (count < w * h * .01 || count > w * h * .35
+                || r - l < w * .2 || b - t < h * .12) return offset;
+        if (l > w * .03 && r < w * .97 && t > h * .03 && b < h * .97) return offset;
+        offset[0] = Math.max(-.06f, Math.min(.06f, .5f - (l + r) / (2f * w)));
+        offset[1] = Math.max(-.06f, Math.min(.06f, .5f - (t + b) / (2f * h)));
+        return offset;
     }
 
     private static void log(Consumer<String> trace, String message) {
@@ -344,7 +403,8 @@ final class PrimeLegacyIconAnalysis {
         if (neutralShadow(color)) return true;
         int expected = tile.colorAt(x / (float) Math.max(1, w - 1),
                 y / (float) Math.max(1, h - 1));
-        return !nearColor(color, expected, 35) && matteBlend(color, expected, 190);
+        return !nearColor(color, expected, 35)
+                && (matteBlend(color, expected, 155) || projectedMatteBlend(color, expected));
     }
 
     private static boolean inCorner(int x, int y, int w, int h) {
@@ -434,6 +494,25 @@ final class PrimeLegacyIconAnalysis {
         if (matte < minimumMatte || matte > 265) return false;
         return Math.abs(pr - (mix * qr + (1 - mix) * matte)) <= 10
                 && Math.abs(pg - (mix * qg + (1 - mix) * matte)) <= 10;
+    }
+
+    /** Fit the RGB vector directly to a neutral-matte blend, avoiding unstable
+     * channel-difference ratios when the local background is a gradient. */
+    private static boolean projectedMatteBlend(int p, int q) {
+        if (!chromatic(q)) return false;
+        int pr = (p >> 16) & 255, pg = (p >> 8) & 255, pb = p & 255;
+        int qr = (q >> 16) & 255, qg = (q >> 8) & 255, qb = q & 255;
+        for (int matte = 155; matte <= 255; matte += 10) {
+            int dr = matte - qr, dg = matte - qg, db = matte - qb;
+            int norm = dr * dr + dg * dg + db * db;
+            if (norm == 0) continue;
+            float amount = ((pr - qr) * dr + (pg - qg) * dg + (pb - qb) * db) / (float) norm;
+            if (amount < .15f || amount > .90f) continue;
+            if (Math.abs(pr - qr - amount * dr) <= 10
+                    && Math.abs(pg - qg - amount * dg) <= 10
+                    && Math.abs(pb - qb - amount * db) <= 10) return true;
+        }
+        return false;
     }
 
     private static boolean lightNeutral(int color) {
