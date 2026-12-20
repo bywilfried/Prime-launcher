@@ -42,6 +42,7 @@ import com.android.launcher3.util.UserIconInfo
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
+import java.util.function.Consumer
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
@@ -101,26 +102,67 @@ internal constructor(
      * adaptive artwork, dynamic/themed icons, icon packs and uncertain candidates.
      */
     protected override fun normalizeAndWrapToAdaptiveIcon(icon: Drawable?, outScale: FloatArray): Drawable? {
-        val adapted = icon?.let(::smartLegacyAdaptiveIcon)
+        val adapted = icon?.let { smartLegacyAdaptiveIcon(it) }
         return super.normalizeAndWrapToAdaptiveIcon(adapted ?: icon, outScale)
     }
 
     override fun wrapToAdaptiveIcon(icon: Drawable): AdaptiveIconDrawable =
         smartLegacyAdaptiveIcon(icon) ?: super.wrapToAdaptiveIcon(icon)
 
-    private fun smartLegacyAdaptiveIcon(icon: Drawable): AdaptiveIconDrawable? {
-        if ((icon as? ExtendedBitmapDrawable)?.isFromIconPack == true) return null
+    /** Runs the exact detector for a selected source without touching the launcher cache. */
+    fun inspectSmartIcon(icon: Drawable, shape: IconShape, user: UserHandle): String = withPrimeIconShape(shape) {
+        buildString {
+            val result = smartLegacyAdaptiveIcon(icon) { appendLine(it) }
+            appendLine("decision=" + if (result != null) "adapted" else "standard")
+            // Reproduce the per-surface render as well: a positive detector decision
+            // with a white rendered edge points to a downstream normalization issue.
+            runCatching {
+                val prepared = preparePrimeIconForShape(icon, shape)
+                val output = createPrimeIconBitmap(prepared, user, shape).icon
+                val readable = if (output.config == Bitmap.Config.HARDWARE) {
+                    output.copy(Bitmap.Config.ARGB_8888, false)
+                } else output
+                if (readable != null) {
+                    try {
+                        val x = (readable.width * .15f).toInt().coerceIn(0, readable.width - 1)
+                        val y = (readable.height * .15f).toInt().coerceIn(0, readable.height - 1)
+                        val edges = listOf(
+                            readable.getPixel(x, readable.height / 2),
+                            readable.getPixel(readable.width - 1 - x, readable.height / 2),
+                            readable.getPixel(readable.width / 2, y),
+                            readable.getPixel(readable.width / 2, readable.height - 1 - y),
+                        ).joinToString(",") { it.toUInt().toString(16) }
+                        appendLine("rendered=${readable.width}x${readable.height} edges=$edges")
+                    } finally {
+                        if (readable !== output) readable.recycle()
+                    }
+                }
+            }.onFailure { appendLine("render error: ${it.javaClass.simpleName}: ${it.message}") }
+        }
+    }
+
+    private fun smartLegacyAdaptiveIcon(icon: Drawable, trace: ((String) -> Unit)? = null): AdaptiveIconDrawable? {
+        fun reject(reason: String): AdaptiveIconDrawable? {
+            trace?.invoke("reject: " + reason)
+            return null
+        }
+        trace?.invoke("drawable=${icon.javaClass.name} intrinsic=${icon.intrinsicWidth}x${icon.intrinsicHeight}")
+        if (icon is AdaptiveIconDrawable) {
+            trace?.invoke("background=${icon.background?.javaClass?.name} foreground=${icon.foreground?.javaClass?.name}")
+        }
+        if ((icon as? ExtendedBitmapDrawable)?.isFromIconPack == true) return reject("icon pack")
         // Dynamic/themed adaptive subclasses and user icon packs must remain untouched.
         val nativeAdaptive = icon is AdaptiveIconDrawable
-        if (nativeAdaptive && (icon.javaClass != AdaptiveIconDrawable::class.java || mThemeController != null)) return null
+        if (nativeAdaptive && (icon.javaClass != AdaptiveIconDrawable::class.java || mThemeController != null)) return reject("adaptive subclass/themed controller=" + (mThemeController != null))
         val prefs = PreferenceManager.getInstance(mContext)
-        if (!prefs.wrapAdaptiveIcons.get() || !prefs.smartLegacyIcons.get() || prefs.transparentIconBackground.get()) return null
+        trace?.invoke("auto=${prefs.wrapAdaptiveIcons.get()} smart=${prefs.smartLegacyIcons.get()} transparent=${prefs.transparentIconBackground.get()}")
+        if (!prefs.wrapAdaptiveIcons.get() || !prefs.smartLegacyIcons.get() || prefs.transparentIconBackground.get()) return reject("disabled by preferences")
         val shape = primeIconShape ?: (themeManager.iconShape as? PathShapeDelegate)?.iconShape
         // Prime's diamond-specific foreground clearance must stay independent of this conversion.
-        if (shape?.key == "diamond") return null
+        if (shape?.key == "diamond") return reject("diamond")
         val width = icon.intrinsicWidth
         val height = icon.intrinsicHeight
-        if (width <= 0 || height <= 0 || minOf(width, height) < maxOf(width, height) * .94f) return null
+        if (width <= 0 || height <= 0 || minOf(width, height) < maxOf(width, height) * .94f) return reject("intrinsic dimensions")
 
         return runCatching {
             val size = 256
@@ -134,9 +176,10 @@ internal constructor(
             }
             val pixels = IntArray(size * size)
             bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
-            val tile = PrimeLegacyIconAnalysis.detectNested(pixels, size)
-                ?: (if (nativeAdaptive) null else PrimeLegacyIconAnalysis.detect(pixels, size))
-                ?: return null
+            val observer = trace?.let { callback -> Consumer<String> { callback(it) } }
+            val tile = PrimeLegacyIconAnalysis.detectNested(pixels, size, observer)
+                ?: (if (nativeAdaptive) null else PrimeLegacyIconAnalysis.detect(pixels, size, observer))
+                ?: return reject("no candidate")
 
             PrimeLegacyIconAnalysis.removeOuterMatte(pixels, size, tile)
             if (tile.nested()) bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
@@ -177,12 +220,12 @@ internal constructor(
                             ((x - dest.left) / dest.width()).coerceIn(0f, 1f),
                             ((y - dest.top) / dest.height()).coerceIn(0f, 1f),
                         )
-                    ) return null
+                    ) return reject("mask would clip artwork x=$x y=$y color=${pixels[y * size + x].toUInt().toString(16)}")
                 }
             }
             PrimeDebugLog.d("PrimeIconSizing", "smart tile nested=${tile.nested()} nativeAdaptive=$nativeAdaptive shape=${shape?.key}")
             adaptive
-        }.getOrNull()
+        }.onFailure { trace?.invoke("exception=${it.javaClass.simpleName}: ${it.message}") }.getOrNull()
     }
 
     /** Runs icon creation with a view-local Prime mask without changing the global theme shape. */

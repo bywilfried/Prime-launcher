@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
+import java.util.ArrayList;
 
 import org.junit.Test;
 
@@ -142,6 +143,16 @@ public class PrimeLegacyIconAnalysisTest {
         PrimeLegacyIconAnalysis.removeOuterMatte(pixels, SIZE, tile);
         assertEquals(0, pixels[20 * SIZE + 20]);
         assertEquals(LOGO, pixels[50 * SIZE + 50]);
+    }
+
+    @Test
+    public void auditReportsRejectionWithoutChangingDecision() {
+        int[] pixels = new int[SIZE * SIZE];
+        rect(pixels, 10, 40, 90, 60, LOGO);
+        var trace = new ArrayList<String>();
+        assertNull(PrimeLegacyIconAnalysis.detect(pixels, SIZE, trace::add));
+        assertTrue(trace.stream().anyMatch(line -> line.contains("legacy bounds=")));
+        assertTrue(trace.stream().anyMatch(line -> line.contains("reject:")));
     }
 
     private static void rect(int[] pixels, int left, int top, int right, int bottom, int color) {

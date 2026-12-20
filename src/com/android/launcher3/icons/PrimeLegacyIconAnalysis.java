@@ -3,6 +3,7 @@ package com.android.launcher3.icons;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 /** Conservative detection of full-bleed tiles, including tiles embedded in a white icon. */
 final class PrimeLegacyIconAnalysis {
@@ -40,6 +41,10 @@ final class PrimeLegacyIconAnalysis {
     }
 
     static Tile detect(int[] pixels, int size) {
+        return detect(pixels, size, null);
+    }
+
+    static Tile detect(int[] pixels, int size, Consumer<String> trace) {
         int left = size, top = size, right = 0, bottom = 0, opaque = 0;
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
@@ -52,14 +57,20 @@ final class PrimeLegacyIconAnalysis {
             }
         }
         int width = right - left, height = bottom - top;
+        log(trace, "legacy bounds=" + left + "," + top + "-" + right + "," + bottom
+                + " opaque=" + opaque + "/" + (width * height));
         if (width < size * .72 || height < size * .72
                 || Math.min(width, height) < Math.max(width, height) * .94
-                || opaque < width * height * .83) return null;
-        return analyze(pixels, size, left, top, right, bottom, false);
+                || opaque < width * height * .83) return reject(trace, "legacy geometry/coverage");
+        return analyze(pixels, size, left, top, right, bottom, false, trace);
     }
 
     /** Find a distinct, centred, coloured square/squircle on an otherwise neutral white tile. */
     static Tile detectNested(int[] pixels, int size) {
+        return detectNested(pixels, size, null);
+    }
+
+    static Tile detectNested(int[] pixels, int size, Consumer<String> trace) {
         int left = size, top = size, right = 0, bottom = 0, colored = 0;
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
@@ -72,49 +83,52 @@ final class PrimeLegacyIconAnalysis {
             }
         }
         int width = right - left, height = bottom - top;
+        log(trace, "nested bounds=" + left + "," + top + "-" + right + "," + bottom
+                + " colored=" + colored + "/" + (width * height));
         if (width < size * .43 || height < size * .43
                 || width > size * .78 || height > size * .78
                 || Math.min(width, height) < Math.max(width, height) * .91
                 || Math.abs(left + right - size) > size * .10
                 || Math.abs(top + bottom - size) > size * .10
-                || colored < width * height * .68) return null;
+                || colored < width * height * .68) return reject(trace, "nested geometry/coverage");
 
         // A circle (e.g. Google or Spotify) is not an embedded tile. Require all corner
         // samples to be coloured, plus a clean, light outside border on all four sides.
         for (int yy : new int[]{14, 86}) {
             for (int xx : new int[]{14, 86}) {
-                if (!chromatic(sample(pixels, size, left, top, width, height, xx, yy))) return null;
+                if (!chromatic(sample(pixels, size, left, top, width, height, xx, yy))) return reject(trace, "nested non-coloured corner " + xx + "," + yy);
             }
         }
         int gap = Math.max(2, size / 30);
-        if (left < gap || top < gap || right + gap > size || bottom + gap > size) return null;
+        if (left < gap || top < gap || right + gap > size || bottom + gap > size) return reject(trace, "nested missing margin");
         for (int i = 30; i <= 70; i += 5) {
             int x = left + width * i / 100;
             int y = top + height * i / 100;
             if (!lightNeutral(pixels[(top - gap) * size + x])
                     || !lightNeutral(pixels[(bottom + gap - 1) * size + x])
                     || !lightNeutral(pixels[y * size + left - gap])
-                    || !lightNeutral(pixels[y * size + right + gap - 1])) return null;
+                    || !lightNeutral(pixels[y * size + right + gap - 1])) return reject(trace, "nested non-white margin at " + i);
         }
         // Do not discard black text or any other meaningful artwork outside the inner tile.
         for (int y = 0; y < size; y++) {
             for (int x = 0; x < size; x++) {
                 if (x >= left && x < right && y >= top && y < bottom) continue;
                 int p = pixels[y * size + x];
-                if ((p >>> 24) >= 224 && !neutralShadow(p)) return null;
+                if ((p >>> 24) >= 224 && !neutralShadow(p)) return reject(trace, "nested outside artwork at " + x + "," + y + " color=" + Integer.toHexString(p));
             }
         }
-        return analyze(pixels, size, left, top, right, bottom, true);
+        return analyze(pixels, size, left, top, right, bottom, true, trace);
     }
 
     private static Tile analyze(int[] pixels, int size, int l, int t, int r, int b,
-            boolean nested) {
+            boolean nested, Consumer<String> trace) {
         int w = r - l, h = b - t;
         int top = edgeMedian(pixels, size, l, t, w, h, 0, nested);
         int right = edgeMedian(pixels, size, l, t, w, h, 1, nested);
         int bottom = edgeMedian(pixels, size, l, t, w, h, 2, nested);
         int left = edgeMedian(pixels, size, l, t, w, h, 3, nested);
-        if (top == 0 || right == 0 || bottom == 0 || left == 0) return null;
+        if (top == 0 || right == 0 || bottom == 0 || left == 0) return reject(trace, "invalid edge medians");
+        log(trace, "edge colors=" + Integer.toHexString(top) + "," + Integer.toHexString(right) + "," + Integer.toHexString(bottom) + "," + Integer.toHexString(left));
         int[] corners = {
             sample(pixels, size, l, t, w, h, 14, 14),
             sample(pixels, size, l, t, w, h, 86, 14),
@@ -147,25 +161,26 @@ final class PrimeLegacyIconAnalysis {
                     if (nearColor(p, gradient.colorAt(x / 100f, y / 100f), 30)) sideMatches++;
                 }
             }
-            if (valid < sideTotal * (nested ? .70 : .95)) return null;
+            if (valid < sideTotal * (nested ? .70 : .95)) return reject(trace, "edge coverage side=" + side + " valid=" + valid + "/" + sideTotal);
             matches += sideMatches;
             total += valid;
         }
+        log(trace, "gradient matches=" + matches + "/" + total);
         Tile tile = gradient;
         if (matches < total * .95) {
             // Only a positively identified inner tile may use two-tone backgrounds.
             // Never interpret arbitrary multicoloured outer edges as a legacy background.
-            if (!nested) return null;
+            if (!nested) return reject(trace, "legacy gradient mismatch");
             List<Integer> palette = new ArrayList<>();
             for (int p : edges) {
                 if (palette.stream().noneMatch(c -> nearColor(c, p, 30))) palette.add(p);
-                if (palette.size() > 2) return null;
+                if (palette.size() > 2) return reject(trace, "nested more than two edge colors");
             }
-            if (palette.size() != 2) return null;
+            if (palette.size() != 2) return reject(trace, "nested invalid palette size");
             tile = new Tile(l, t, r, b, top | 0xff000000, top, right, bottom, left,
                     palette.stream().mapToInt(Integer::intValue).toArray(), corners, true);
             for (int i = 0; i < corners.length; i++) {
-                if (!tile.isBackground(corners[i], 0, 0)) return null;
+                if (!tile.isBackground(corners[i], 0, 0)) return reject(trace, "nested corner outside palette " + i);
             }
         }
 
@@ -181,9 +196,19 @@ final class PrimeLegacyIconAnalysis {
                     }
                 }
             }
-            if (contrast < w * h * .012) return null;
+            if (contrast < w * h * .012) return reject(trace, "legacy contrast=" + contrast);
         }
+        log(trace, "candidate accepted nested=" + nested + " twoTone=" + (tile.palette() != null));
         return tile;
+    }
+
+    private static void log(Consumer<String> trace, String message) {
+        if (trace != null) trace.accept(message);
+    }
+
+    private static Tile reject(Consumer<String> trace, String reason) {
+        log(trace, "reject: " + reason);
+        return null;
     }
 
     /**

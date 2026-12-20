@@ -21,4 +21,8 @@
     <string name="prime_diag_capture_on">Capture activée</string>
     <string name="prime_diag_capture_off">Capture désactivée</string>
     <string name="prime_diag_prime_swipe">Diagnostic swipe Prime</string>
+    <string name="prime_icon_audit_title">Audit des icônes intelligentes</string>
+    <string name="prime_icon_audit_query">Noms des applications (séparés par des virgules)</string>
+    <string name="prime_icon_audit_run">Analyser</string>
+    <string name="prime_icon_audit_running">Analyse…</string>
 </resources>
