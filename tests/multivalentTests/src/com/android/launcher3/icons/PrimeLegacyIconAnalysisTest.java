@@ -241,6 +241,29 @@ public class PrimeLegacyIconAnalysisTest {
         assertEquals(green, pixels[20 * SIZE + 22]);
     }
 
+    @Test
+    public void nestedTealMatteBandIsCleanedWithoutTouchingShortArtwork() {
+        int[] pixels = new int[SIZE * SIZE];
+        Arrays.fill(pixels, LOGO);
+        int teal = 0xff1d6570;
+        rect(pixels, 20, 20, 80, 80, teal);
+        // Long, pale edge bands from the Sumeria audit.
+        rect(pixels, 25, 20, 45, 21, 0xff4b7f85);
+        rect(pixels, 45, 20, 65, 21, 0xff98b9bc);
+        // A short mark and a white letter touching the edge must survive.
+        rect(pixels, 70, 20, 72, 21, 0xff4b7f85);
+        rect(pixels, 20, 46, 25, 52, LOGO);
+        pixels[50 * SIZE + 50] = 0xff98b9bc;
+        PrimeLegacyIconAnalysis.Tile tile = PrimeLegacyIconAnalysis.detectNested(pixels, SIZE);
+        assertNotNull(tile);
+        assertEquals(40, PrimeLegacyIconAnalysis.cleanNestedEdgeMatte(pixels, SIZE, tile));
+        assertEquals(teal, pixels[20 * SIZE + 32]);
+        assertEquals(teal, pixels[20 * SIZE + 55]);
+        assertEquals(0xff4b7f85, pixels[20 * SIZE + 70]);
+        assertEquals(LOGO, pixels[49 * SIZE + 20]);
+        assertEquals(0xff98b9bc, pixels[50 * SIZE + 50]);
+    }
+
     private static void rect(int[] pixels, int left, int top, int right, int bottom, int color) {
         for (int y = top; y < bottom; y++) {
             Arrays.fill(pixels, y * SIZE + left, y * SIZE + right, color);

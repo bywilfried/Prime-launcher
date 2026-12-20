@@ -273,6 +273,73 @@ final class PrimeLegacyIconAnalysis {
         }
     }
 
+    /**
+     * Remove long, light-matte antialias bands at the boundary of an embedded tile.
+     * A short run (for example a letter touching an edge) is not sufficient evidence.
+     * Compare against actual nearby interior paint, not a global colour assumption.
+     */
+    static int cleanNestedEdgeMatte(int[] pixels, int size, Tile tile) {
+        if (!tile.nested()) return 0;
+        int w = tile.right() - tile.left(), h = tile.bottom() - tile.top();
+        int band = Math.max(1, Math.min(w, h) / 64);
+        int[] original = pixels.clone();
+        int cleaned = 0;
+        for (int side = 0; side < 4; side++) {
+            boolean horizontal = side == 0 || side == 2;
+            int length = horizontal ? w : h;
+            int cross = horizontal ? h : w;
+            int step = Math.max(3, band * 3);
+            int minRun = Math.max(6, length / 12);
+            for (int depth = 0; depth < band; depth++) {
+                int runStart = -1;
+                int[] replacements = new int[length];
+                for (int i = 0; i <= length; i++) {
+                    if (i < length) {
+                        int at = tileEdgeIndex(tile, size, side, i, depth);
+                        int reference = tileEdgeIndex(tile, size, side, i,
+                                Math.min(cross - 1, depth + step));
+                        int p = original[at], q = original[reference];
+                        int x = horizontal ? i : side == 1 ? w - 1 - depth : depth;
+                        int y = horizontal ? side == 2 ? h - 1 - depth : depth : i;
+                        int expected = tile.colorAt(x / (float) Math.max(1, w - 1),
+                                y / (float) Math.max(1, h - 1));
+                        if ((p >>> 24) >= 224 && nearColor(q, expected, 40)
+                                && !nearColor(p, q, 20) && matteBlend(p, q, 155)) {
+                            replacements[i] = q;
+                            if (runStart < 0) runStart = i;
+                            continue;
+                        }
+                    }
+                    if (runStart >= 0 && i - runStart >= minRun) {
+                        for (int j = runStart; j < i; j++) {
+                            int at = tileEdgeIndex(tile, size, side, j, depth);
+                            if (pixels[at] == original[at]) {
+                                pixels[at] = replacements[j];
+                                cleaned++;
+                            }
+                        }
+                    }
+                    runStart = -1;
+                }
+            }
+        }
+        return cleaned;
+    }
+
+    private static int tileEdgeIndex(Tile tile, int size, int side, int along, int depth) {
+        int x = switch (side) {
+            case 0, 2 -> tile.left() + along;
+            case 1 -> tile.right() - 1 - depth;
+            default -> tile.left() + depth;
+        };
+        int y = switch (side) {
+            case 0 -> tile.top() + depth;
+            case 2 -> tile.bottom() - 1 - depth;
+            default -> tile.top() + along;
+        };
+        return y * size + x;
+    }
+
     private static boolean cornerMatte(int color, Tile tile, int x, int y, int w, int h) {
         if (neutralShadow(color)) return true;
         int expected = tile.colorAt(x / (float) Math.max(1, w - 1),

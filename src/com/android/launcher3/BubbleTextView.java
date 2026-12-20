@@ -305,7 +305,8 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                         Drawable providerIcon = LauncherAppState.getInstance(launcher)
                                 .getIconCache().getIconProvider().getIcon(
                                         activityInfo,
-                                        launcher.getResources().getDisplayMetrics().densityDpi);
+                                        LauncherAppState.getInstance(launcher)
+                                                .getInvariantDeviceProfile().fillResIconDpi);
                         if (providerIcon != null) {
                             source = providerIcon;
                             PrimeDebugLog.d("PrimeIconCompare",

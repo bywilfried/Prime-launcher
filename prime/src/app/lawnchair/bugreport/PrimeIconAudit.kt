@@ -28,7 +28,8 @@ object PrimeIconAudit {
         val provider = LauncherAppState.getInstance(context).iconProvider
         LauncherIcons.obtain(context).use { factory ->
             val dpi = factory.fullResIconDpi
-            appendLine("DPI: $dpi (maximum 20 matches)")
+            appendLine("DPI: $dpi (display=${context.resources.displayMetrics.densityDpi}, maximum 20 matches)")
+            appendLine("Smart icon cache version: ${LauncherIcons.SMART_ICON_CACHE_VERSION}")
             for (app in apps.take(20)) {
                 appendLine()
                 appendLine("=== ${app.label} | ${app.componentName.flattenToShortString()} ===")

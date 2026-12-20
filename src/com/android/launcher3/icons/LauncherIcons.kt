@@ -181,9 +181,18 @@ internal constructor(
                 ?: (if (nativeAdaptive) null else PrimeLegacyIconAnalysis.detect(pixels, size, observer))
                 ?: return reject("no candidate")
 
+            val cleaned = PrimeLegacyIconAnalysis.cleanNestedEdgeMatte(pixels, size, tile)
+            if (tile.nested()) trace?.invoke("nested edge matte pixels=$cleaned")
             PrimeLegacyIconAnalysis.removeOuterMatte(pixels, size, tile)
             if (tile.nested()) bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
-            val source = Rect(tile.left(), tile.top(), tile.right(), tile.bottom())
+            val cropped = if (tile.nested()) {
+                // Isolate the source rectangle before filtering, so neighbouring
+                // white matte pixels cannot bleed back into the resized tile.
+                Bitmap.createBitmap(bitmap, tile.left(), tile.top(),
+                    tile.right() - tile.left(), tile.bottom() - tile.top())
+            } else bitmap
+            val source = if (tile.nested()) Rect(0, 0, cropped.width, cropped.height)
+                else Rect(tile.left(), tile.top(), tile.right(), tile.bottom())
             // First try full bleed. A slight inset can preserve a real logo close to
             // the mask edge while the detected background still fills the entire shape.
             // Do not extrapolate a discontinuous two-tone background at a new seam.
@@ -208,7 +217,7 @@ internal constructor(
                     }
                 }
                 result.setPixels(pixels, 0, size, 0, 0, size, size)
-                Canvas(result).drawBitmap(bitmap, source, dest, Paint(Paint.FILTER_BITMAP_FLAG))
+                Canvas(result).drawBitmap(cropped, source, dest, Paint(Paint.FILTER_BITMAP_FLAG))
                 val adaptive = createShapedAdaptiveIcon(result)
                 adaptive.setBounds(0, 0, size, size)
                 val mask = Region().apply {
@@ -509,6 +518,7 @@ internal constructor(
     }
 
     companion object {
+        const val SMART_ICON_CACHE_VERSION = 5
         private val comparisonCount = AtomicInteger(0)
 
         private fun bitmapFingerprint(output: Bitmap): String {
