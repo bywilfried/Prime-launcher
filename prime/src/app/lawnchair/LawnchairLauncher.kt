@@ -188,6 +188,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     val gestureController by unsafeLazy { GestureController(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        HomeScreenDiagnostics.initialize(this)
         HomeScreenDiagnostics.event(this, "activity.create restored=${savedInstanceState != null}")
         layoutInflater.factory2 = LawnchairLayoutFactory(this)
         super.onCreate(savedInstanceState)
@@ -307,6 +308,7 @@ class LawnchairLauncher : QuickstepLauncher() {
             // light/dark variant. Refresh IDP before recreating the activity.
             com.android.launcher3.InvariantDeviceProfile.INSTANCE.get(this)
                 .onConfigChanged(applicationContext)
+            HomeScreenDiagnostics.event(this, "activity.recreate.request source=theme.variant")
             recreate()
         }
     }
@@ -381,6 +383,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     fun updateTheme() {
         ThemeColorInvalidation.invalidate()
         if (themeProvider.colorScheme != colorScheme) {
+            HomeScreenDiagnostics.event(this, "activity.recreate.request source=theme.update")
             recreate()
         } else {
             mWallpaperThemeManager.updateTheme()
@@ -597,6 +600,12 @@ class LawnchairLauncher : QuickstepLauncher() {
         return ActivityOptionsWrapper(options, callback)
     }
 
+    override fun onStop() {
+        HomeScreenDiagnostics.event(this, "activity.stop finishing=$isFinishing changingConfig=$isChangingConfigurations")
+        HomeScreenDiagnostics.memory(this, "stop", true)
+        super.onStop()
+    }
+
     override fun onPause() {
         HomeScreenDiagnostics.pause(this)
         // Snapshot workspace page count before the settings activity takes focus.
@@ -646,7 +655,8 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onDestroy() {
-        HomeScreenDiagnostics.event(this, "activity.destroy changingConfig=$isChangingConfigurations")
+        HomeScreenDiagnostics.event(this, "activity.destroy changingConfig=$isChangingConfigurations finishing=$isFinishing taskId=$taskId")
+        HomeScreenDiagnostics.memory(this, "destroy", true)
         super.onDestroy()
         // Only actually closes if required, safe to call if not enabled
         SmartspacerClient.close()
@@ -656,6 +666,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     fun recreateIfNotScheduled() {
         if (sRestartFlags == 0) {
+            HomeScreenDiagnostics.event(this, "activity.recreate.request source=recreateIfNotScheduled")
             recreate()
         }
     }
@@ -666,6 +677,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
             sRestartFlags and FLAG_RECREATE != 0 -> {
                 sRestartFlags = 0
+                HomeScreenDiagnostics.event(this, "activity.recreate.request source=restart.pending")
                 recreate()
             }
         }
