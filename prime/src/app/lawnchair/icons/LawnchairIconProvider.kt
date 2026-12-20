@@ -41,6 +41,7 @@ import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.graphics.ThemeManager
 import com.android.launcher3.icons.ClockDrawableWrapper
 import com.android.launcher3.icons.LauncherIconProvider
+import com.android.launcher3.icons.LauncherIcons
 import com.android.launcher3.icons.mono.ThemedIconDrawable
 import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.SafeCloseable
@@ -228,6 +229,10 @@ class LawnchairIconProvider @Inject constructor(
             "dti=${prefs.drawerThemedIcons.get()}," +
             "fm=${prefs.forceIconMonochrome.get()}," +
             "tb=${prefs.tintIconPackBackgrounds.get()}," +
+            // Explicitly invalidate persisted app bitmaps even if the package
+            // and icon shape did not change between launcher builds.
+            "smart=${LauncherIcons.SMART_ICON_CACHE_VERSION}:${prefs.smartLegacyIcons.get()}:" +
+            "${prefs.wrapAdaptiveIcons.get()}:${prefs.transparentIconBackground.get()}," +
             "ov=$overrideState"
     }
 

@@ -79,6 +79,7 @@ import app.lawnchair.ui.preferences.destinations.PrimeDrawerFolderAdvancedPrefer
 import app.lawnchair.ui.preferences.destinations.PrimeHomeFolderAdvancedPreference
 import app.lawnchair.ui.preferences.destinations.PrimeDevelopmentOptionsPreference
 import app.lawnchair.ui.preferences.destinations.PrimeDiagnosticLogsPreference
+import app.lawnchair.ui.preferences.destinations.PrimeIconAuditPreference
 import app.lawnchair.ui.preferences.destinations.PrimeHapticTuningPreference
 import app.lawnchair.ui.preferences.destinations.PrimeDrawerCategoryFoldersPreference
 import app.lawnchair.ui.preferences.destinations.PrimeDrawerFolderAppsPreference
@@ -714,6 +715,7 @@ fun PreferenceNavigation(
 
         composable<PrimeDevelopmentOptions> { PrimeDevelopmentOptionsPreference() }
         composable<PrimeDiagnosticLogs> { PrimeDiagnosticLogsPreference() }
+        composable<PrimeIconAuditRoute> { PrimeIconAuditPreference() }
         composable<PrimeHapticTuning> { PrimeHapticTuningPreference() }
         composable<About>(
             deepLinks = getDeepLink(About),

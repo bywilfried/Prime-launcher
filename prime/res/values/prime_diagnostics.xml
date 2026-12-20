@@ -21,4 +21,11 @@
     <string name="prime_diag_capture_on">Capture enabled</string>
     <string name="prime_diag_capture_off">Capture disabled</string>
     <string name="prime_diag_prime_swipe">Prime swipe diagnostics</string>
+    <string name="prime_icon_audit_title">Smart icon audit</string>
+    <string name="prime_icon_audit_query">App names or packages (comma separated)</string>
+    <string name="prime_icon_audit_run">Analyze icons</string>
+    <string name="prime_icon_audit_running">Analyzing…</string>
+    <string name="prime_icon_audit_description">Analyze selected app icons and copy or share the report without ADB.</string>
+    <string name="prime_home_diagnostics_title">Home screen diagnostics</string>
+    <string name="prime_home_diagnostics_description">Trace slow home screen returns.</string>
 </resources>

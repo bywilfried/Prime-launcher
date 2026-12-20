@@ -22,6 +22,7 @@ import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.navigation.PrimeDiagnosticLogs
+import app.lawnchair.ui.preferences.navigation.PrimeIconAuditRoute
 import app.lawnchair.util.restartLauncher
 import com.android.launcher3.R
 import com.android.launcher3.allapps.ActivityAllAppsContainerView
@@ -43,8 +44,7 @@ fun PrimeDevelopmentOptionsPreference() {
     var showHomeDiagnostic by remember { mutableStateOf(false) }
     var homeTraceEnabled by remember { mutableStateOf(app.lawnchair.HomeScreenDiagnostics.enabled(context)) }
     var homeLog by remember { mutableStateOf("") }
-    val french = java.util.Locale.getDefault().language == "fr"
-    val homeTitle = if (french) "Diagnostic de l’écran d’accueil" else "Home screen diagnostics"
+    val homeTitle = stringResource(R.string.prime_home_diagnostics_title)
     PreferenceLayout(
         label = stringResource(R.string.prime_development_options),
         backArrowVisible = true,
@@ -58,6 +58,11 @@ fun PrimeDevelopmentOptionsPreference() {
                 label = stringResource(R.string.prime_diagnostic_logs),
                 subtitle = stringResource(R.string.prime_diagnostic_logs_description),
                 onClick = { navController.navigate(PrimeDiagnosticLogs) },
+            )
+            ClickablePreference(
+                label = stringResource(R.string.prime_icon_audit_title),
+                subtitle = stringResource(R.string.prime_icon_audit_description),
+                onClick = { navController.navigate(PrimeIconAuditRoute) },
             )
             ClickablePreference(
                 label = stringResource(R.string.prime_diag_export),
@@ -80,7 +85,7 @@ fun PrimeDevelopmentOptionsPreference() {
             )
             ClickablePreference(
                 label = homeTitle,
-                subtitle = if (french) "Tracer les lenteurs du retour à l’accueil" else "Trace slow home screen returns",
+                subtitle = stringResource(R.string.prime_home_diagnostics_description),
                 onClick = {
                     homeTraceEnabled = app.lawnchair.HomeScreenDiagnostics.enabled(context)
                     homeLog = app.lawnchair.HomeScreenDiagnostics.report(context)

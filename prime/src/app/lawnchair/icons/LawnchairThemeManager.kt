@@ -13,6 +13,7 @@ import com.android.launcher3.concurrent.annotations.Ui
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.graphics.ThemeManager
+import com.android.launcher3.icons.LauncherIcons
 import com.android.launcher3.icons.mono.MonoIconThemeController
 import com.android.launcher3.util.DaggerSingletonTracker
 import com.android.launcher3.util.LooperExecutor
@@ -45,6 +46,7 @@ constructor(
 ) {
     private val statePrefs1 = listOf(
         prefs1.wrapAdaptiveIcons,
+        prefs1.smartLegacyIcons,
         prefs1.transparentIconBackground,
         prefs1.shadowBGIcons,
         prefs1.coloredBackgroundLightness,
@@ -83,7 +85,7 @@ constructor(
         listeners.forEach { it.onThemeChanged() }
     }
 
-    private fun prefs1State(): String = statePrefs1.joinToString(",") { it.get().toString() }
+    private fun prefs1State(): String = "smart-icons-v${LauncherIcons.SMART_ICON_CACHE_VERSION}:" + statePrefs1.joinToString(",") { it.get().toString() }
 
     private fun parseIconStateV2(oldState: IconState?): IconState {
         val currentAppShape: IconShape = try {
