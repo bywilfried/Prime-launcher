@@ -189,6 +189,13 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 label = stringResource(id = R.string.auto_adaptive_icons_label),
                 description = stringResource(id = R.string.auto_adaptive_icons_description),
             )
+            ExpandAndShrink(visible = wrapAdaptiveIcons.state.value) {
+                SwitchPreference(
+                    adapter = prefs.smartLegacyIcons.getAdapter(),
+                    label = stringResource(R.string.prime_smart_legacy_icons),
+                    description = stringResource(R.string.prime_smart_legacy_icons_description),
+                )
+            }
             SwitchPreference(
                 adapter = prefs.shadowBGIcons.getAdapter(),
                 label = stringResource(id = R.string.shadow_bg_icons_label),

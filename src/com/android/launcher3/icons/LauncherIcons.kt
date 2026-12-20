@@ -26,6 +26,7 @@ import android.graphics.Matrix
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Region
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
@@ -44,7 +45,10 @@ import dagger.assisted.AssistedInject
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
+import app.lawnchair.icons.ExtendedBitmapDrawable
 import app.lawnchair.icons.shape.IconShape
+import app.lawnchair.icons.shape.PathShapeDelegate
+import app.lawnchair.preferences.PreferenceManager
 
 /**
  * Wrapper class to provide access to [BaseIconFactory] and also to provide pool of this class that
@@ -92,6 +96,74 @@ internal constructor(
         return themeManager.iconShape.getPath(iconBounds)
     }
 
+    /**
+     * Keep native adaptive icons and icon packs untouched. For legacy tiles with a reliable
+     * existing background, fill the mask instead of adding a second, smaller background.
+     * Every other drawable follows the original Launcher3 normalization.
+     */
+    protected override fun normalizeAndWrapToAdaptiveIcon(icon: Drawable?, outScale: FloatArray): Drawable? {
+        val adapted = icon?.let(::smartLegacyAdaptiveIcon)
+        return super.normalizeAndWrapToAdaptiveIcon(adapted ?: icon, outScale)
+    }
+
+    override fun wrapToAdaptiveIcon(icon: Drawable): AdaptiveIconDrawable =
+        smartLegacyAdaptiveIcon(icon) ?: super.wrapToAdaptiveIcon(icon)
+
+    private fun smartLegacyAdaptiveIcon(icon: Drawable): AdaptiveIconDrawable? {
+        if (icon is AdaptiveIconDrawable || (icon as? ExtendedBitmapDrawable)?.isFromIconPack == true) return null
+        val prefs = PreferenceManager.getInstance(mContext)
+        if (!prefs.wrapAdaptiveIcons.get() || !prefs.smartLegacyIcons.get() || prefs.transparentIconBackground.get()) return null
+        val shape = primeIconShape ?: (themeManager.iconShape as? PathShapeDelegate)?.iconShape
+        // Prime's diamond-specific foreground clearance must stay independent of this conversion.
+        if (shape?.key == "diamond") return null
+        val width = icon.intrinsicWidth
+        val height = icon.intrinsicHeight
+        if (width <= 0 || height <= 0 || minOf(width, height) < maxOf(width, height) * .94f) return null
+
+        return runCatching {
+            val size = 256
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val oldBounds = Rect(icon.bounds)
+            try {
+                icon.setBounds(0, 0, size, size)
+                icon.draw(Canvas(bitmap))
+            } finally {
+                icon.setBounds(oldBounds)
+            }
+            val pixels = IntArray(size * size)
+            bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
+            val tile = PrimeLegacyIconAnalysis.detect(pixels, size) ?: return null
+
+            val result = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            result.eraseColor(tile.background())
+            val source = Rect(tile.left(), tile.top(), tile.right(), tile.bottom())
+            val scale = size.toFloat() / maxOf(source.width(), source.height())
+            val destWidth = source.width() * scale
+            val destHeight = source.height() * scale
+            val dest = RectF(
+                (size - destWidth) / 2, (size - destHeight) / 2,
+                (size + destWidth) / 2, (size + destHeight) / 2,
+            )
+            Canvas(result).drawBitmap(bitmap, source, dest, Paint(Paint.FILTER_BITMAP_FLAG))
+            val adaptive = createShapedAdaptiveIcon(result)
+            adaptive.setBounds(0, 0, size, size)
+            val mask = Region().apply {
+                setPath(getShapePath(adaptive, Rect(0, 0, size, size)), Region(0, 0, size, size))
+            }
+            // Only solid background may be lost to masking. Fall back if actual artwork
+            // would touch the edge of the current shape, including user-defined shapes.
+            result.getPixels(pixels, 0, size, 0, 0, size, size)
+            for (y in 0 until size) {
+                for (x in 0 until size) {
+                    if (!mask.contains(x, y) &&
+                        !PrimeLegacyIconAnalysis.nearColor(pixels[y * size + x], tile.background(), 35)
+                    ) return null
+                }
+            }
+            adaptive
+        }.getOrNull()
+    }
+
     /** Runs icon creation with a view-local Prime mask without changing the global theme shape. */
     fun <T> withPrimeIconShape(shape: IconShape, block: LauncherIcons.() -> T): T {
         primeIconShape = shape
@@ -102,6 +174,15 @@ internal constructor(
         }
     }
 
+    /** Prepares an icon for a specific surface, without fitting it to the global mask first. */
+    fun preparePrimeIconForShape(drawable: Drawable, shape: IconShape): Drawable =
+        withPrimeIconShape(shape) {
+            val prefs = PreferenceManager.getInstance(mContext)
+            if (drawable is AdaptiveIconDrawable || !prefs.wrapAdaptiveIcons.get() ||
+                (drawable as? ExtendedBitmapDrawable)?.isFromIconPack == true
+            ) drawable else wrapToAdaptiveIcon(drawable)
+        }
+
     /** Rasterizes an adaptive icon with the Prime mask replacing the system/Lawnchair mask. */
     fun createPrimeIconBitmap(drawable: Drawable, user: UserHandle, shape: IconShape): BitmapInfo =
         withPrimeIconShape(shape) {
@@ -110,7 +191,13 @@ internal constructor(
             // geometry. Cropping to measured alpha percentiles clipped circular
             // logos and changed the composition of ordinary app icons.
             // The Prime mask is applied independently by getShapePath().
-            val isolated = drawable.constantState?.newDrawable()?.mutate() ?: drawable
+            // ExtendedBitmapDrawable carries the icon-pack marker; its constant state
+            // can otherwise unwrap it into a plain BitmapDrawable.
+            val isolated = if (drawable is ExtendedBitmapDrawable && drawable.isFromIconPack) {
+                drawable
+            } else {
+                drawable.constantState?.newDrawable()?.mutate() ?: drawable
+            }
             // Only the diamond needs extra foreground clearance. Inset the
             // *entire* foreground layer uniformly (80% width/height), never
             // crop its alpha bounds or scale the adaptive background.

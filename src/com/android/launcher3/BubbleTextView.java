@@ -349,10 +349,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
 
             final BitmapInfo primeBitmap;
             try (LauncherIcons launcherIcons = LauncherIcons.obtain(launcher)) {
-                if (!(source instanceof AdaptiveIconDrawable)) {
-                    source = launcherIcons.wrapToAdaptiveIcon(source);
-                }
-                if (source == null) return null;
+                source = launcherIcons.preparePrimeIconForShape(source, shape);
                 primeBitmap = launcherIcons.createPrimeIconBitmap(
                         source, info.user, shape);
             }

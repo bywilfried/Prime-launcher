@@ -45,6 +45,7 @@ constructor(
 ) {
     private val statePrefs1 = listOf(
         prefs1.wrapAdaptiveIcons,
+        prefs1.smartLegacyIcons,
         prefs1.transparentIconBackground,
         prefs1.shadowBGIcons,
         prefs1.coloredBackgroundLightness,
