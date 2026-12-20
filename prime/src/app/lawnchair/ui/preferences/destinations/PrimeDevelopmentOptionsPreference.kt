@@ -22,6 +22,7 @@ import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.navigation.PrimeDiagnosticLogs
+import app.lawnchair.ui.preferences.navigation.PrimeIconAuditRoute
 import app.lawnchair.util.restartLauncher
 import com.android.launcher3.R
 import com.android.launcher3.allapps.ActivityAllAppsContainerView
@@ -40,6 +41,10 @@ fun PrimeDevelopmentOptionsPreference() {
     var searchTraceEnabled by remember { mutableStateOf(app.lawnchair.search.PrimeSearchTrace.enabled) }
     var showPopupDiagnostic by remember { mutableStateOf(false) }
     var popupLog by remember { mutableStateOf("") }
+    var showHomeDiagnostic by remember { mutableStateOf(false) }
+    var homeTraceEnabled by remember { mutableStateOf(app.lawnchair.HomeScreenDiagnostics.enabled(context)) }
+    var homeLog by remember { mutableStateOf("") }
+    val homeTitle = stringResource(R.string.prime_home_diagnostics_title)
     PreferenceLayout(
         label = stringResource(R.string.prime_development_options),
         backArrowVisible = true,
@@ -53,6 +58,11 @@ fun PrimeDevelopmentOptionsPreference() {
                 label = stringResource(R.string.prime_diagnostic_logs),
                 subtitle = stringResource(R.string.prime_diagnostic_logs_description),
                 onClick = { navController.navigate(PrimeDiagnosticLogs) },
+            )
+            ClickablePreference(
+                label = stringResource(R.string.prime_icon_audit_title),
+                subtitle = stringResource(R.string.prime_icon_audit_description),
+                onClick = { navController.navigate(PrimeIconAuditRoute) },
             )
             ClickablePreference(
                 label = stringResource(R.string.prime_diag_export),
@@ -74,11 +84,65 @@ fun PrimeDevelopmentOptionsPreference() {
                 onClick = { searchLog = app.lawnchair.search.PrimeSearchTrace.dump(); showSearchDiagnostic = true },
             )
             ClickablePreference(
+                label = homeTitle,
+                subtitle = stringResource(R.string.prime_home_diagnostics_description),
+                onClick = {
+                    homeTraceEnabled = app.lawnchair.HomeScreenDiagnostics.enabled(context)
+                    homeLog = app.lawnchair.HomeScreenDiagnostics.report(context)
+                    showHomeDiagnostic = true
+                },
+            )
+            ClickablePreference(
                 label = stringResource(R.string.prime_diag_swipe),
                 subtitle = stringResource(R.string.prime_diag_swipe_desc),
                 onClick = { showSwipeDiagnostic = true },
             )
         }
+    }
+
+    if (showHomeDiagnostic) {
+        AlertDialog(
+            onDismissRequest = { showHomeDiagnostic = false },
+            title = { Text(homeTitle) },
+            text = {
+                androidx.compose.foundation.layout.Column {
+                    androidx.compose.material3.Switch(
+                        checked = homeTraceEnabled,
+                        onCheckedChange = {
+                            homeTraceEnabled = it
+                            app.lawnchair.HomeScreenDiagnostics.setEnabled(context, it)
+                            homeLog = app.lawnchair.HomeScreenDiagnostics.report(context)
+                        },
+                    )
+                    Text(if (homeTraceEnabled) stringResource(R.string.prime_diag_capture_on) else stringResource(R.string.prime_diag_capture_off))
+                    TextButton(onClick = { homeLog = app.lawnchair.HomeScreenDiagnostics.report(context) }) {
+                        Text(stringResource(R.string.prime_diag_refresh))
+                    }
+                    Box(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) {
+                        Text(homeLog)
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    context.getSystemService(ClipboardManager::class.java)
+                        ?.setPrimaryClip(ClipData.newPlainText("Prime home diagnostic", homeLog))
+                }) { Text(stringResource(R.string.prime_diag_copy)) }
+            },
+            dismissButton = {
+                TextButton(onClick = {
+                    app.lawnchair.HomeScreenDiagnostics.clear(context)
+                    homeLog = app.lawnchair.HomeScreenDiagnostics.report(context)
+                }) { Text(stringResource(R.string.prime_diag_clear)) }
+                TextButton(onClick = {
+                    val share = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, homeLog)
+                    }
+                    context.startActivity(Intent.createChooser(share, context.getString(R.string.prime_diag_share_title)))
+                }) { Text(stringResource(R.string.prime_diag_share)) }
+            },
+        )
     }
 
     if (showPopupDiagnostic) {

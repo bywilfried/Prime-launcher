@@ -25,4 +25,7 @@
     <string name="prime_icon_audit_query">Noms des applications (séparés par des virgules)</string>
     <string name="prime_icon_audit_run">Analyser</string>
     <string name="prime_icon_audit_running">Analyse…</string>
+    <string name="prime_icon_audit_description">Analyser les icônes de certaines applications et copier ou partager le rapport sans ADB.</string>
+    <string name="prime_home_diagnostics_title">Diagnostic de l’écran d’accueil</string>
+    <string name="prime_home_diagnostics_description">Tracer les lenteurs du retour à l’accueil.</string>
 </resources>

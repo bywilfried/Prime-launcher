@@ -112,6 +112,9 @@ data object PrimeHapticTuning : PreferenceRootRoute
 data object PrimeDiagnosticLogs : PreferenceRoute
 
 @Serializable
+data object PrimeIconAuditRoute : PreferenceRoute
+
+@Serializable
 data object About : PreferenceRootRoute, PreferenceDeepLink {
     override val deepLink = "$URI/about"
 }
