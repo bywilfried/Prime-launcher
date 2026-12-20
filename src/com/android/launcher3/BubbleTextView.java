@@ -199,16 +199,20 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         }
 
         @Nullable
-        static String key(ItemInfoWithIcon info, IconShape shape, int iconSize, boolean useTheme) {
+        static String key(Context context, ItemInfoWithIcon info, IconShape shape, int iconSize, boolean useTheme) {
             Object stableId = info.getStableId();
             if (stableId == null || shape == null) return null;
-            return stableId + "|" + shape + "|" + iconSize + "|" + useTheme;
+            PreferenceManager prefs = PreferenceManager.getInstance(context);
+            return stableId + "|" + shape + "|" + iconSize + "|" + useTheme
+                    + "|" + prefs.getSmartLegacyIcons().get()
+                    + "|" + prefs.getWrapAdaptiveIcons().get()
+                    + "|" + prefs.getTransparentIconBackground().get();
         }
 
         @Nullable
-        static BitmapInfo get(ItemInfoWithIcon info, IconShape shape, int iconSize,
+        static BitmapInfo get(Context context, ItemInfoWithIcon info, IconShape shape, int iconSize,
                 boolean useTheme) {
-            String key = key(info, shape, iconSize, useTheme);
+            String key = key(context, info, shape, iconSize, useTheme);
             PrimeIconCacheEntry cached;
             synchronized (CACHE) {
                 cached = key == null ? null : CACHE.get(key);
@@ -271,7 +275,8 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         @Nullable
         static BitmapInfo renderAndCache(Launcher launcher, ItemInfoWithIcon info,
                 IconShape shape, int iconSize, boolean useTheme) {
-            BitmapInfo cached = get(info, shape, iconSize, useTheme);
+            String renderKey = key(launcher, info, shape, iconSize, useTheme);
+            BitmapInfo cached = get(launcher, info, shape, iconSize, useTheme);
             if (cached != null) {
                 traceIcon(info, shape, "cache-hit", cached, null);
                 return cached;
@@ -353,10 +358,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                 primeBitmap = launcherIcons.createPrimeIconBitmap(
                         source, info.user, shape);
             }
-            String key = key(info, shape, iconSize, useTheme);
-            if (key != null) {
+            // Do not put an in-flight render into a different preference mode's cache.
+            if (renderKey != null && renderKey.equals(key(launcher, info, shape, iconSize, useTheme))) {
                 synchronized (CACHE) {
-                    CACHE.put(key, new PrimeIconCacheEntry(info.bitmap.icon, primeBitmap));
+                    CACHE.put(renderKey, new PrimeIconCacheEntry(info.bitmap.icon, primeBitmap));
                 }
             }
             traceIcon(info, shape, "rendered", primeBitmap, source);
@@ -808,7 +813,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         }
         boolean useTheme = shouldUseTheme();
         BitmapInfo cached = PrimeIconRenderCache.get(
-                info, mPrimeIconShape, mIconSize, useTheme);
+                getContext(), info, mPrimeIconShape, mIconSize, useTheme);
         if (cached == null) return false;
         ActivityContext activityContext = ActivityContext.lookupContextNoThrow(getContext());
         if (!(activityContext instanceof Launcher launcher)) return false;
@@ -2097,7 +2102,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         if (mSkipUserBadge) creationFlags |= FLAG_SKIP_USER_BADGE;
         final int flags = creationFlags;
 
-        BitmapInfo cached = PrimeIconRenderCache.get(info, shape, iconSize, useTheme);
+        BitmapInfo cached = PrimeIconRenderCache.get(launcher, info, shape, iconSize, useTheme);
         if (cached != null) {
             FastBitmapDrawable drawable = cached.newIcon(launcher, flags);
             if (isPrivateSpaceIcon) drawable.setAnimationEnabled(false);

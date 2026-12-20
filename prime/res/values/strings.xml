@@ -1216,5 +1216,5 @@
     <string name="edit_mode_delete_page_with_items">Delete this page? Its apps, shortcuts, folders, and widgets will be removed from the home screen. Installed apps will stay on your device.</string>
     <string name="edit_mode_last_page">You must keep at least one home screen page.</string>
     <string name="prime_smart_legacy_icons">Smart icon adaptation</string>
-    <string name="prime_smart_legacy_icons_description">Fill the selected shape when a non-adaptive icon already has a solid background. Keep a safe margin around standalone logos.</string>
+    <string name="prime_smart_legacy_icons_description">Fill the selected shape for icons with an existing background, including gradients and clearly embedded tiles. Keep standalone logos safe.</string>
 </resources>

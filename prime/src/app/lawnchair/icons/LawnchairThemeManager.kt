@@ -84,7 +84,7 @@ constructor(
         listeners.forEach { it.onThemeChanged() }
     }
 
-    private fun prefs1State(): String = statePrefs1.joinToString(",") { it.get().toString() }
+    private fun prefs1State(): String = "smart-icons-v2:" + statePrefs1.joinToString(",") { it.get().toString() }
 
     private fun parseIconStateV2(oldState: IconState?): IconState {
         val currentAppShape: IconShape = try {

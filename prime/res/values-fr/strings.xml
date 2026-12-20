@@ -851,5 +851,5 @@
     <string name="edit_mode_delete_page_with_items">Supprimer cette page ? Les applications, raccourcis, dossiers et widgets qu’elle contient seront retirés de l’écran d’accueil. Les applications resteront installées.</string>
     <string name="edit_mode_last_page">L’écran d’accueil doit conserver au moins une page.</string>
     <string name="prime_smart_legacy_icons">Adaptation intelligente des icônes</string>
-    <string name="prime_smart_legacy_icons_description">Remplit la forme choisie si une icône non adaptative possède déjà un fond uni. Conserve une marge de sécurité autour des logos seuls.</string>
+    <string name="prime_smart_legacy_icons_description">Remplit la forme choisie pour les icônes avec un fond intégré, y compris les dégradés et les formes imbriquées identifiables. Protège les logos seuls.</string>
 </resources>

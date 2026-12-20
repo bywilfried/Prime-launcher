@@ -97,9 +97,8 @@ internal constructor(
     }
 
     /**
-     * Keep native adaptive icons and icon packs untouched. For legacy tiles with a reliable
-     * existing background, fill the mask instead of adding a second, smaller background.
-     * Every other drawable follows the original Launcher3 normalization.
+     * Fill the mask for confidently detected legacy or embedded tiles. Preserve ordinary
+     * adaptive artwork, dynamic/themed icons, icon packs and uncertain candidates.
      */
     protected override fun normalizeAndWrapToAdaptiveIcon(icon: Drawable?, outScale: FloatArray): Drawable? {
         val adapted = icon?.let(::smartLegacyAdaptiveIcon)
@@ -110,7 +109,10 @@ internal constructor(
         smartLegacyAdaptiveIcon(icon) ?: super.wrapToAdaptiveIcon(icon)
 
     private fun smartLegacyAdaptiveIcon(icon: Drawable): AdaptiveIconDrawable? {
-        if (icon is AdaptiveIconDrawable || (icon as? ExtendedBitmapDrawable)?.isFromIconPack == true) return null
+        if ((icon as? ExtendedBitmapDrawable)?.isFromIconPack == true) return null
+        // Dynamic/themed adaptive subclasses and user icon packs must remain untouched.
+        val nativeAdaptive = icon is AdaptiveIconDrawable
+        if (nativeAdaptive && (icon.javaClass != AdaptiveIconDrawable::class.java || mThemeController != null)) return null
         val prefs = PreferenceManager.getInstance(mContext)
         if (!prefs.wrapAdaptiveIcons.get() || !prefs.smartLegacyIcons.get() || prefs.transparentIconBackground.get()) return null
         val shape = primeIconShape ?: (themeManager.iconShape as? PathShapeDelegate)?.iconShape
@@ -132,10 +134,13 @@ internal constructor(
             }
             val pixels = IntArray(size * size)
             bitmap.getPixels(pixels, 0, size, 0, 0, size, size)
-            val tile = PrimeLegacyIconAnalysis.detect(pixels, size) ?: return null
+            val tile = PrimeLegacyIconAnalysis.detectNested(pixels, size)
+                ?: (if (nativeAdaptive) null else PrimeLegacyIconAnalysis.detect(pixels, size))
+                ?: return null
 
+            PrimeLegacyIconAnalysis.removeOuterMatte(pixels, size, tile)
+            if (tile.nested()) bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
             val result = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            result.eraseColor(tile.background())
             val source = Rect(tile.left(), tile.top(), tile.right(), tile.bottom())
             val scale = size.toFloat() / maxOf(source.width(), source.height())
             val destWidth = source.width() * scale
@@ -144,43 +149,59 @@ internal constructor(
                 (size - destWidth) / 2, (size - destHeight) / 2,
                 (size + destWidth) / 2, (size + destHeight) / 2,
             )
+            // Extend the estimated background into transparent or removed corners,
+            // including smooth gradients, without changing the existing artwork.
+            for (y in 0 until size) {
+                for (x in 0 until size) {
+                    pixels[y * size + x] = tile.colorAt(
+                        ((x - dest.left) / dest.width()).coerceIn(0f, 1f),
+                        ((y - dest.top) / dest.height()).coerceIn(0f, 1f),
+                    )
+                }
+            }
+            result.setPixels(pixels, 0, size, 0, 0, size, size)
             Canvas(result).drawBitmap(bitmap, source, dest, Paint(Paint.FILTER_BITMAP_FLAG))
             val adaptive = createShapedAdaptiveIcon(result)
             adaptive.setBounds(0, 0, size, size)
             val mask = Region().apply {
                 setPath(getShapePath(adaptive, Rect(0, 0, size, size)), Region(0, 0, size, size))
             }
-            // Only solid background may be lost to masking. Fall back if actual artwork
+            // Only detected background may be lost to masking. Fall back if actual artwork
             // would touch the edge of the current shape, including user-defined shapes.
             result.getPixels(pixels, 0, size, 0, 0, size, size)
             for (y in 0 until size) {
                 for (x in 0 until size) {
                     if (!mask.contains(x, y) &&
-                        !PrimeLegacyIconAnalysis.nearColor(pixels[y * size + x], tile.background(), 35)
+                        !tile.isBackground(
+                            pixels[y * size + x],
+                            ((x - dest.left) / dest.width()).coerceIn(0f, 1f),
+                            ((y - dest.top) / dest.height()).coerceIn(0f, 1f),
+                        )
                     ) return null
                 }
             }
+            PrimeDebugLog.d("PrimeIconSizing", "smart tile nested=${tile.nested()} nativeAdaptive=$nativeAdaptive shape=${shape?.key}")
             adaptive
         }.getOrNull()
     }
 
     /** Runs icon creation with a view-local Prime mask without changing the global theme shape. */
     fun <T> withPrimeIconShape(shape: IconShape, block: LauncherIcons.() -> T): T {
+        val previous = primeIconShape
         primeIconShape = shape
         return try {
             block()
         } finally {
-            primeIconShape = null
+            primeIconShape = previous
         }
     }
 
     /** Prepares an icon for a specific surface, without fitting it to the global mask first. */
     fun preparePrimeIconForShape(drawable: Drawable, shape: IconShape): Drawable =
         withPrimeIconShape(shape) {
-            val prefs = PreferenceManager.getInstance(mContext)
-            if (drawable is AdaptiveIconDrawable || !prefs.wrapAdaptiveIcons.get() ||
-                (drawable as? ExtendedBitmapDrawable)?.isFromIconPack == true
-            ) drawable else wrapToAdaptiveIcon(drawable)
+            // Match the original per-view renderer when smart adaptation is disabled.
+            // The common normalizer still honours the existing automatic-adaptive preference.
+            if (drawable is AdaptiveIconDrawable) drawable else wrapToAdaptiveIcon(drawable)
         }
 
     /** Rasterizes an adaptive icon with the Prime mask replacing the system/Lawnchair mask. */

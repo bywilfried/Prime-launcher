@@ -3,6 +3,7 @@ package com.android.launcher3.icons;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import java.util.Arrays;
 
@@ -61,6 +62,86 @@ public class PrimeLegacyIconAnalysisTest {
         }
         rect(pixels, 30, 30, 70, 70, LOGO);
         assertNull(PrimeLegacyIconAnalysis.detect(pixels, SIZE));
+    }
+
+    @Test
+    public void gradientTileIsDetected() {
+        int[] pixels = new int[SIZE * SIZE];
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                pixels[y * SIZE + x] = 0xffb00055 | ((20 + y) << 8);
+            }
+        }
+        rect(pixels, 30, 30, 70, 70, LOGO);
+        PrimeLegacyIconAnalysis.Tile tile = PrimeLegacyIconAnalysis.detect(pixels, SIZE);
+        assertNotNull(tile);
+        assertTrue(tile.isBackground(pixels[3 * SIZE + 2], .02f, .03f));
+        assertTrue(!tile.isBackground(LOGO, .1f, .1f));
+    }
+
+    @Test
+    public void nestedSquareIsDetectedWithoutRemovingWhiteLettering() {
+        int[] pixels = new int[SIZE * SIZE];
+        Arrays.fill(pixels, LOGO);
+        rect(pixels, 20, 20, 80, 80, 0xff73ac20);
+        rect(pixels, 20, 47, 60, 53, LOGO);
+        PrimeLegacyIconAnalysis.Tile tile = PrimeLegacyIconAnalysis.detectNested(pixels, SIZE);
+        assertNotNull(tile);
+        assertEquals(20, tile.left());
+        assertEquals(80, tile.right());
+        PrimeLegacyIconAnalysis.removeOuterMatte(pixels, SIZE, tile);
+        assertEquals(LOGO, pixels[50 * SIZE + 20]);
+        assertEquals(LOGO, pixels[50 * SIZE + 40]);
+    }
+
+    @Test
+    public void nestedTwoToneSquareIsDetected() {
+        int[] pixels = new int[SIZE * SIZE];
+        Arrays.fill(pixels, LOGO);
+        for (int y = 22; y < 78; y++) {
+            for (int x = 22; x < 78; x++) {
+                pixels[y * SIZE + x] = x > y ? 0xff167d84 : 0xff003c43;
+            }
+        }
+        PrimeLegacyIconAnalysis.Tile tile = PrimeLegacyIconAnalysis.detectNested(pixels, SIZE);
+        assertNotNull(tile);
+        assertTrue(tile.isBackground(0xff167d84, .9f, .1f));
+        assertTrue(tile.isBackground(0xff003c43, .1f, .9f));
+    }
+
+    @Test
+    public void embeddedCircleIsNotATile() {
+        int[] pixels = new int[SIZE * SIZE];
+        Arrays.fill(pixels, LOGO);
+        for (int y = 0; y < SIZE; y++) {
+            for (int x = 0; x < SIZE; x++) {
+                if (Math.hypot(x - 49.5, y - 49.5) <= 29) pixels[y * SIZE + x] = BG;
+            }
+        }
+        assertNull(PrimeLegacyIconAnalysis.detectNested(pixels, SIZE));
+    }
+
+    @Test
+    public void nestedTileWithOutsideTextIsNotDetected() {
+        int[] pixels = new int[SIZE * SIZE];
+        Arrays.fill(pixels, LOGO);
+        rect(pixels, 20, 20, 80, 80, BG);
+        rect(pixels, 30, 85, 70, 90, 0xff000000);
+        assertNull(PrimeLegacyIconAnalysis.detectNested(pixels, SIZE));
+    }
+
+    @Test
+    public void nestedRoundedCornersRemoveOnlyOutsideMatte() {
+        int[] pixels = new int[SIZE * SIZE];
+        Arrays.fill(pixels, LOGO);
+        rect(pixels, 20, 26, 80, 74, BG);
+        rect(pixels, 26, 20, 74, 80, BG);
+        rect(pixels, 40, 40, 60, 60, LOGO);
+        PrimeLegacyIconAnalysis.Tile tile = PrimeLegacyIconAnalysis.detectNested(pixels, SIZE);
+        assertNotNull(tile);
+        PrimeLegacyIconAnalysis.removeOuterMatte(pixels, SIZE, tile);
+        assertEquals(0, pixels[20 * SIZE + 20]);
+        assertEquals(LOGO, pixels[50 * SIZE + 50]);
     }
 
     private static void rect(int[] pixels, int left, int top, int right, int bottom, int color) {
