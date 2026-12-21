@@ -1849,6 +1849,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     private void clearPrimeSequenceCache() {
+        // The category projection and geometry must be refreshed together with the bitmaps.
+        mPrimePreparedSwipePage = null;
         // Bitmaps in use by a display list must not be explicitly recycled.
         mPrimeSequenceCache.evictAll();
         mPrimeSequenceCacheGeometry = null;

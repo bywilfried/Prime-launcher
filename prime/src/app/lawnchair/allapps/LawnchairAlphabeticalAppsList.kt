@@ -65,12 +65,15 @@ class LawnchairAlphabeticalAppsList<T>(
         val orderedItems: List<PrimePreparedItem>,
     )
 
+    // A snapshot produced by a preview is output, not input to the next model update.
+    // Only the explicit preview-to-live handoff may supply a prepared ordering.
     private var primePreparedContent: PrimePreparedContent? = null
+    private var primePendingHandoffContent: PrimePreparedContent? = null
 
     fun getPrimePreparedContent(): PrimePreparedContent? = primePreparedContent
 
     fun setPrimePreparedContent(content: PrimePreparedContent?) {
-        primePreparedContent = content
+        primePendingHandoffContent = content
     }
 
     private val viewModel = FolderViewModel(
@@ -125,6 +128,7 @@ class LawnchairAlphabeticalAppsList<T>(
     fun clearPrimePreviewTabIdForLiveSelection() {
         primePreviewTabId = null
         primePreparedContent = null
+        primePendingHandoffContent = null
     }
 
     /**
@@ -133,6 +137,8 @@ class LawnchairAlphabeticalAppsList<T>(
      */
     fun configurePrimePreview(tabId: String, itemFilter: Predicate<ItemInfo>?) {
         primePreviewTabId = tabId
+        primePreparedContent = null
+        primePendingHandoffContent = null
         updateItemFilter(itemFilter)
     }
 
@@ -167,6 +173,10 @@ class LawnchairAlphabeticalAppsList<T>(
     }
 
     override fun addAppsWithSections(appList: List<AppInfo?>?, startPosition: Int): Int {
+        // Consume an explicitly supplied handoff exactly once, even for an empty category.
+        val prepared = primePendingHandoffContent
+        primePendingHandoffContent = null
+        primePreparedContent = null
         if (appList.isNullOrEmpty()) return startPosition
         val drawerListDefault = prefs.drawerList.get()
         filteredList.clear()
@@ -236,14 +246,8 @@ class LawnchairAlphabeticalAppsList<T>(
             }
 
             val customIndex = selectedTab.customOrder.withIndex().associate { it.value to it.index }
-            fun preparedIndex(key: String): Int? {
-                val prepared = primePreparedContent
-                if (prepared == null || prepared.tabId != effectiveTabId) return null
-                val index = prepared.orderedItems.indexOfFirst { it.key == key }
-                return index.takeIf { it >= 0 }
-            }
-            fun customOrPreparedIndex(key: String): Int =
-                preparedIndex(key) ?: customIndex[key] ?: Int.MAX_VALUE
+            fun customOrderIndex(key: String): Int =
+                customIndex[key] ?: Int.MAX_VALUE
             fun addFolders(folders: List<Triple<app.lawnchair.prime.drawer.PrimeDrawerFolder, FolderInfo, List<AppInfo>>>) {
                 folders.forEach { (_, folderInfo, _) ->
                     mAdapterItems.add(AdapterItem.asFolder(folderInfo))
@@ -251,8 +255,22 @@ class LawnchairAlphabeticalAppsList<T>(
                 }
             }
 
-            val prepared = primePreparedContent
-            if (!isPrimePreview() && prepared != null && prepared.tabId == effectiveTabId) {
+            // Package updates (including launcher-alias changes) can occur after the
+            // preview was captured. Never use a snapshot that omits newly visible items or
+            // contains removed ones. Re-project the current category instead.
+            val currentItems = if (prepared != null && !isPrimePreview()) {
+                remainingApps.mapNotNull { app ->
+                    app?.let { PrimePreparedItem(it.toComponentKey().toString()) }
+                } + folderItems.map { (folder, _, _) ->
+                    PrimePreparedItem("folder:" + folder.id, folder.id)
+                }
+            } else {
+                emptyList()
+            }
+            if (!isPrimePreview() && prepared != null && prepared.tabId == effectiveTabId &&
+                prepared.orderedItems.size == currentItems.size &&
+                prepared.orderedItems.toSet() == currentItems.toSet()
+            ) {
                 val foldersById = folderItems.associateBy { it.first.id }
                 prepared.orderedItems.forEach { preparedItem ->
                     val folderId = preparedItem.folderId
@@ -268,15 +286,12 @@ class LawnchairAlphabeticalAppsList<T>(
                         }
                     }
                 }
-                // The prepared projection is a one-shot handoff contract. Once live has
-                // materialized it, later model/config updates must resolve fresh content.
-                primePreparedContent = null
                 return position
             }
 
             fun sortAppsForMode(apps: List<AppInfo?>): List<AppInfo?> = when (selectedTab.sortMode) {
                 "custom" -> apps.sortedBy { app ->
-                    app?.toComponentKey()?.toString()?.let(::customOrPreparedIndex) ?: Int.MAX_VALUE
+                    app?.toComponentKey()?.toString()?.let(::customOrderIndex) ?: Int.MAX_VALUE
                 }
                 "alphabetical_desc" -> apps.sortedWith(
                     compareByDescending<AppInfo?> {
@@ -289,7 +304,7 @@ class LawnchairAlphabeticalAppsList<T>(
                 folders: List<Triple<app.lawnchair.prime.drawer.PrimeDrawerFolder, FolderInfo, List<AppInfo>>>,
             ) = when (selectedTab.sortMode) {
                 "custom" -> folders.sortedBy { (folder) ->
-                    customOrPreparedIndex("folder:" + folder.id)
+                    customOrderIndex("folder:" + folder.id)
                 }
                 "alphabetical_desc" -> folders.sortedByDescending { (folder) -> folder.title.lowercase() }
                 else -> folders.sortedBy { (folder) -> folder.title.lowercase() }
@@ -311,7 +326,7 @@ class LawnchairAlphabeticalAppsList<T>(
                     }
                     val mixedItems = (appItems + projectedFolders).sortedWith(
                         when (selectedTab.sortMode) {
-                            "custom" -> compareBy { item -> customOrPreparedIndex(item.first) }
+                            "custom" -> compareBy { item -> customOrderIndex(item.first) }
                             "alphabetical_desc" ->
                                 compareByDescending<Triple<String, String, AdapterItem>> { it.second.lowercase() }
                             else -> compareBy(String.CASE_INSENSITIVE_ORDER) { item -> item.second }
@@ -329,7 +344,7 @@ class LawnchairAlphabeticalAppsList<T>(
                     position = super.addAppsWithSections(remainingApps, position)
                 }
             }
-            if (primePreparedContent == null || primePreparedContent?.tabId != effectiveTabId) {
+            if (isPrimePreview()) {
                 val folderIdsByInfo = folderItems.associate { (folder, folderInfo, _) ->
                     folderInfo to folder.id
                 }
