@@ -205,6 +205,29 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     @Nullable private RecyclerView.SimpleOnItemTouchListener mPrimeDrawerSwipeListener;
     @Nullable private PrimeTabTransitionController mPrimeTabTransitionController;
     @Nullable private PrimeTabSequenceController mPrimeTabSequenceController;
+    private static final int PRIME_SEQUENCE_CACHE_BYTES = 12 * 1024 * 1024;
+    private static final class PrimeSequenceImage {
+        final Bitmap bitmap;
+        final int background;
+
+        PrimeSequenceImage(Bitmap bitmap, int background) {
+            this.bitmap = bitmap;
+            this.background = background;
+        }
+    }
+
+    private final android.util.LruCache<String, PrimeSequenceImage> mPrimeSequenceCache =
+            new android.util.LruCache<String, PrimeSequenceImage>(PRIME_SEQUENCE_CACHE_BYTES) {
+                @Override
+                protected int sizeOf(String key, PrimeSequenceImage value) {
+                    return value.bitmap.getAllocationByteCount();
+                }
+            };
+    private List<String> mPrimeSequenceWarmIds = new ArrayList<>();
+    @Nullable private String mPrimeSequenceCacheGeometry;
+    @Nullable private Runnable mPrimeSequenceWarmTask;
+    private boolean mPrimeSequenceTouchActive;
+    private long mPrimeSequenceCacheEpoch;
     @Nullable private BooleanSupplier mPrimeTabTransitionBusy;
     @Nullable private Integer mPrimeSwipeBackgroundColor;
     @Nullable private android.widget.FrameLayout mPrimeSwipeViewport;
@@ -426,6 +449,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     @Override
     protected void onDetachedFromWindow() {
+        clearPrimeSequenceCache();
         if (mPrimeThemeColorListener != null) {
             app.lawnchair.theme.ThemeColorInvalidation.INSTANCE.removeListener(mPrimeThemeColorListener);
             mPrimeThemeColorListener = null;
@@ -607,6 +631,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
      * @param exitSearch Whether to force exit the search state and return to A-Z apps list.
      */
     public void reset(boolean animate, boolean exitSearch) {
+        clearPrimeSequenceCache();
+        mPrimeSequenceTouchActive = false;
+        schedulePrimeSequenceWarmup();
         // Scroll Main and Work RV to top. Search RV is done in `resetSearch`.
         if (!PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition())) {
             for (int i = 0; i < mAH.size(); i++) {
@@ -1025,6 +1052,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     /** Re-resolves the semantic drawer background after a theme/appearance change. */
     public void refreshPrimeThemeColors() {
+        clearPrimeSequenceCache();
+        schedulePrimeSequenceWarmup();
         // Java sees only the one-argument resolveColor() methods of concrete token classes.
         // Keep explicit variant resolution behind ThemeColors, where the ColorToken interface and
         // Kotlin UiColorMode API are available without leaking those implementation details here.
@@ -1322,6 +1351,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     @Override
     public void onDeviceProfileChanged(DeviceProfile dp) {
+        clearPrimeSequenceCache();
+        schedulePrimeSequenceWarmup();
         for (AdapterHolder holder : mAH) {
             holder.mAdapter.setAppsPerRow(dp.numShownAllAppsColumns);
             holder.mAppsList.setNumAppsPerRowAllApps(dp.numShownAllAppsColumns);
@@ -1360,6 +1391,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
     @VisibleForTesting
     public void onAppsUpdated() {
+        clearPrimeSequenceCache();
+        schedulePrimeSequenceWarmup();
         Log.d(TAG, "onAppsUpdated; number of apps: " + mAllAppsStore.getApps().length);
         mHasWorkApps = Stream.of(mAllAppsStore.getApps())
                 .anyMatch(mWorkManager.getItemInfoMatcher());
@@ -1742,6 +1775,68 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 path, moveLeft, onProgress, onCommit, onFinished);
     }
 
+    /** Refreshes the eligible preview set after opening the drawer or changing its settings. */
+    public void setPrimeSequenceWarmTabs(@NonNull List<String> ids) {
+        clearPrimeSequenceCache();
+        mPrimeSequenceWarmIds = new ArrayList<>(ids);
+        schedulePrimeSequenceWarmup();
+    }
+
+    private void clearPrimeSequenceCache() {
+        // Bitmaps in use by a display list must not be explicitly recycled.
+        mPrimeSequenceCache.evictAll();
+        mPrimeSequenceCacheGeometry = null;
+        mPrimeSequenceCacheEpoch++;
+        if (mPrimeSequenceWarmTask != null) removeCallbacks(mPrimeSequenceWarmTask);
+    }
+
+    private void schedulePrimeSequenceWarmup() {
+        if (mPrimeSequenceWarmTask == null || mPrimeSequenceWarmIds.size() < 3
+                || mPrimeSequenceTouchActive || !isAttachedToWindow()) return;
+        removeCallbacks(mPrimeSequenceWarmTask);
+        postDelayed(mPrimeSequenceWarmTask, 300L);
+    }
+
+    private void ensurePrimeSequenceCacheGeometry(AllAppsRecyclerView rv) {
+        Rect clip = rv.getClipBounds();
+        String geometry = rv.getWidth() + ":" + rv.getHeight()
+                + ":" + rv.getPaddingLeft() + ":" + rv.getPaddingTop()
+                + ":" + rv.getPaddingRight() + ":" + rv.getPaddingBottom()
+                + ":" + rv.getClipToPadding() + ":" + clip + ":" + rv.getLayoutDirection()
+                + ":" + (rv == mAH.get(AdapterHolder.WORK).mRecyclerView);
+        if (!geometry.equals(mPrimeSequenceCacheGeometry)) {
+            mPrimeSequenceCache.evictAll();
+            mPrimeSequenceCacheGeometry = geometry;
+            mPrimeSequenceCacheEpoch++;
+        }
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            mPrimeSequenceTouchActive = true;
+            if (mPrimeSequenceWarmTask != null) removeCallbacks(mPrimeSequenceWarmTask);
+        }
+        boolean handled = super.dispatchTouchEvent(event);
+        if (event.getActionMasked() == MotionEvent.ACTION_UP
+                || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+            mPrimeSequenceTouchActive = false;
+            schedulePrimeSequenceWarmup();
+        }
+        return handled;
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (!hasWindowFocus) {
+            mPrimeSequenceTouchActive = false;
+            clearPrimeSequenceCache();
+        } else {
+            schedulePrimeSequenceWarmup();
+        }
+    }
+
     public boolean isPrimeTabTransitionInProgress() {
         return mPrimeTabTransitionBusy != null && mPrimeTabTransitionBusy.getAsBoolean();
     }
@@ -1771,6 +1866,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             Consumer<Float> onTransitionProgress,
             Consumer<Boolean> onCommit,
             Consumer<Boolean> onPreviewFinished) {
+        if (mPrimeSequenceWarmTask != null) removeCallbacks(mPrimeSequenceWarmTask);
         if (mPrimeDrawerSwipeListener != null) {
             for (int type : new int[]{AdapterHolder.MAIN, AdapterHolder.WORK}) {
                 AllAppsRecyclerView rv = mAH.get(type).mRecyclerView;
@@ -2328,6 +2424,97 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 return transitionRunning || transitionPending;
             }
 
+            /** Capture one category using the existing spare instead of another list. */
+            private Bitmap captureSequencePreview(AllAppsRecyclerView rv, String id,
+                    int bitmapWidth, int bitmapHeight) {
+                boolean previousContinuous = continuousTransition;
+                continuousTransition = true;
+                capturingSequencePage = true;
+                Bitmap bitmap = null;
+                try {
+                    if (previewPage == rv || !ensurePreviewPage(rv, id) || previewPage == null
+                            || previewPage == rv) return null;
+                    int width = rv.getWidth();
+                    int height = rv.getHeight();
+                    previewPage.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+                    previewPage.layout(rv.getLeft(), rv.getTop(),
+                            rv.getLeft() + width, rv.getTop() + height);
+                    bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888);
+                    Canvas canvas = new Canvas(bitmap);
+                    canvas.scale((float) bitmapWidth / width, (float) bitmapHeight / height);
+                    Rect clip = previewPage.getClipBounds();
+                    if (clip != null) canvas.clipRect(clip);
+                    previewPage.draw(canvas);
+                    bitmap.prepareToDraw();
+                    return bitmap;
+                } catch (RuntimeException | OutOfMemoryError error) {
+                    if (bitmap != null) bitmap.recycle();
+                    Log.w(TAG, "Could not render category transition preview", error);
+                    return null;
+                } finally {
+                    if (previewPage != null && previewPage != rv) {
+                        previewPage.setVisibility(INVISIBLE);
+                    }
+                    // Snapshot preparation is not a prepared live destination. The next
+                    // swipe/click must install geometry, content and readiness even for this id.
+                    previewTabId = null;
+                    previewLayoutReady = false;
+                    capturingSequencePage = false;
+                    continuousTransition = previousContinuous;
+                }
+            }
+
+            private double sequencePreviewScale(AllAppsRecyclerView rv, int needed) {
+                int pages = Math.max(needed, mPrimeSequenceWarmIds.size());
+                return Math.min(0.5, Math.sqrt((double) PRIME_SEQUENCE_CACHE_BYTES
+                        / (4d * rv.getWidth() * rv.getHeight() * Math.max(1, pages))));
+            }
+
+            void warmNextSequencePreview() {
+                if (mPrimeDrawerSwipeListener != this || !isAttachedToWindow() || !isShown()
+                        || !isInAllApps() || isSearching() || !hasWindowFocus()
+                        || mPrimeSequenceWarmIds.size() < 3 || mPrimeSequenceTouchActive
+                        || !new PrimeDrawerTabsRepository(getContext()).isTabsModeEnabled()
+                        || !"continuous".equals(app.lawnchair.preferences.PreferenceManager
+                                .getInstance(getContext()).getDrawerTabsSelectionTransition().get())) {
+                    return;
+                }
+                AllAppsRecyclerView rv = getPrimeVisibleRecyclerView(
+                        mAH.get(AdapterHolder.MAIN).mRecyclerView);
+                if (rv == null || rv.getWidth() == 0 || rv.getHeight() == 0) return;
+                if (isTransitionBusy() || horizontalSwipe
+                        || rv.isLayoutRequested() || rv.getScrollState() != RecyclerView.SCROLL_STATE_IDLE) {
+                    schedulePrimeSequenceWarmup();
+                    return;
+                }
+                ensurePrimeSequenceCacheGeometry(rv);
+                String selected = new PrimeDrawerTabsRepository(getContext())
+                        .getConfiguration().getSelectedTabId();
+                int selectedIndex = mPrimeSequenceWarmIds.indexOf(selected);
+                String candidate = null;
+                int distance = Integer.MAX_VALUE;
+                for (int i = 0; i < mPrimeSequenceWarmIds.size(); i++) {
+                    String id = mPrimeSequenceWarmIds.get(i);
+                    if (id.equals(selected) || mPrimeSequenceCache.get(id) != null) continue;
+                    int d = Math.abs(i - selectedIndex);
+                    if (d < distance) {
+                        distance = d;
+                        candidate = id;
+                    }
+                }
+                if (candidate == null) return;
+                double scale = sequencePreviewScale(rv, 1);
+                Bitmap image = captureSequencePreview(rv, candidate,
+                        Math.max(1, (int) (rv.getWidth() * scale)),
+                        Math.max(1, (int) (rv.getHeight() * scale)));
+                if (image == null) return;
+                mPrimeSequenceCache.put(candidate,
+                        new PrimeSequenceImage(image, resolvePreviewBackground(candidate)));
+                // One snapshot per idle turn. Touch down removes the pending task.
+                if (mPrimeSequenceWarmTask != null) postDelayed(mPrimeSequenceWarmTask, 75L);
+            }
+
             boolean animateSequence(List<String> destinations, boolean moveLeft,
                     Consumer<Float> onProgress, Runnable directCommit, Runnable onFinished) {
                 if (isTransitionBusy() || destinations.size() < 2 || !isInAllApps()) return false;
@@ -2346,18 +2533,18 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 final float direction = moveLeft ? 1f : -1f;
                 final int originalWidth = initialPage.getWidth();
                 final int originalHeight = initialPage.getHeight();
-                // Only transient reduced-resolution images of the intermediate pages are
-                // retained. Reuse the same offscreen RecyclerView for rendering all of them.
-                // Bound bitmap memory across the whole route, even with many categories.
-                final double scale = Math.min(0.5,
-                        Math.sqrt((12d * 1024d * 1024d) /
-                                (4d * originalWidth * originalHeight * (count - 1))));
+                // Warmed and on-demand images share a bounded cache and common resolution.
+                ensurePrimeSequenceCacheGeometry(initialPage);
+                final double scale = sequencePreviewScale(initialPage, count - 1);
                 final int bitmapWidth = Math.max(1, (int) (originalWidth * scale));
                 final int bitmapHeight = Math.max(1, (int) (originalHeight * scale));
+                if (mPrimeSequenceWarmTask != null) removeCallbacks(mPrimeSequenceWarmTask);
                 class Sequence {
                     final ArrayList<Bitmap> images = new ArrayList<>();
                     final int[] backgrounds = new int[count + 1];
                     final int generation = mPrimeDirectSelectionGeneration;
+                    final long cacheEpoch = mPrimeSequenceCacheEpoch;
+                    int cacheHits;
                     final long startedAt = android.os.SystemClock.uptimeMillis();
                     boolean finished;
                     boolean committed;
@@ -2367,6 +2554,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     boolean valid() {
                         return isAttachedToWindow() && isInAllApps() && !isSearching()
                                 && generation == mPrimeDirectSelectionGeneration
+                                && cacheEpoch == mPrimeSequenceCacheEpoch
                                 && initialPage.getParent() == viewport;
                     }
 
@@ -2376,56 +2564,34 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                             finish();
                             return;
                         }
+                        // Consume already prepared previews in the same UI turn rather than
+                        // waiting one animation frame per cached page.
+                        while (images.size() < count - 1) {
+                            int step = images.size();
+                            String id = path.get(step);
+                            PrimeSequenceImage cached = mPrimeSequenceCache.get(id);
+                            if (cached == null) break;
+                            images.add(cached.bitmap);
+                            backgrounds[step + 1] = cached.background;
+                            cacheHits++;
+                        }
                         int step = images.size();
                         if (step == count - 1) {
                             prepareFinal();
                             return;
                         }
-                        // Materialize the intermediate page while it is completely offscreen.
-                        // No preference changes, live page promotion or background changes.
                         String id = path.get(step);
-                        capturingSequencePage = true;
-                        Bitmap bitmap = null;
-                        try {
-                            if (!ensurePreviewPage(initialPage, id) || previewPage == null) {
-                                finish();
-                                return;
-                            }
-                            previewPage.measure(
-                                    View.MeasureSpec.makeMeasureSpec(originalWidth,
-                                            View.MeasureSpec.EXACTLY),
-                                    View.MeasureSpec.makeMeasureSpec(originalHeight,
-                                            View.MeasureSpec.EXACTLY));
-                            previewPage.layout(initialPage.getLeft(), initialPage.getTop(),
-                                    initialPage.getLeft() + originalWidth,
-                                    initialPage.getTop() + originalHeight);
-                            bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight,
-                                    Bitmap.Config.ARGB_8888);
-                            Canvas canvas = new Canvas(bitmap);
-                            canvas.scale((float) bitmapWidth / originalWidth,
-                                    (float) bitmapHeight / originalHeight);
-                            Rect clip = previewPage.getClipBounds();
-                            if (clip != null) canvas.clipRect(clip);
-                            previewPage.draw(canvas);
-                            bitmap.prepareToDraw();
-                            images.add(bitmap);
-                            bitmap = null;
-                            backgrounds[step + 1] = resolvePreviewBackground(id);
-                            // Hide the staging page until it has the actual final destination.
-                            previewPage.setVisibility(INVISIBLE);
-                        } catch (RuntimeException | OutOfMemoryError error) {
-                            // E.g. a drawable requiring a hardware canvas or insufficient
-                            // memory. Never leave the drawer locked or a half-drawn page visible.
-                            if (bitmap != null) bitmap.recycle();
-                            Log.w(TAG, "Could not render category transition preview", error);
+                        Bitmap image = captureSequencePreview(initialPage, id, bitmapWidth, bitmapHeight);
+                        if (image == null) {
                             finish();
                             return;
-                        } finally {
-                            capturingSequencePage = false;
                         }
-                        // Yield between preparations so the UI can still process input and
-                        // lifecycle events. Once motion starts there is no more preparation.
-                        postOnAnimation(this::prepareNext);
+                        backgrounds[step + 1] = resolvePreviewBackground(id);
+                        mPrimeSequenceCache.put(id,
+                                new PrimeSequenceImage(image, backgrounds[step + 1]));
+                        images.add(image);
+                        if (images.size() == count - 1) prepareFinal();
+                        else postOnAnimation(this::prepareNext);
                     }
 
                     void prepareFinal() {
@@ -2438,6 +2604,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                         // The live destination is prepared before the strip moves, and is
                         // promoted only once, after reaching the final position.
                         finalPage.setVisibility(INVISIBLE);
+                        createStrip();
                         awaitFinalLayout(finalPage, 0);
                     }
 
@@ -2449,7 +2616,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                                 finish();
                                 return;
                             }
-                            if (!finalPage.isLaidOut() || finalPage.isLayoutRequested()) {
+                            if (!finalPage.isLaidOut() || finalPage.isLayoutRequested()
+                                    || strip == null || !strip.isLaidOut()) {
                                 if (attempt < 5) awaitFinalLayout(finalPage, attempt + 1);
                                 else finish();
                                 return;
@@ -2458,7 +2626,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                         });
                     }
 
-                    void startMotion(AllAppsRecyclerView finalPage) {
+                    void createStrip() {
                         // The middle pages share a single lightweight drawing surface.
                         // The current and final pages remain real RecyclerViews.
                         strip = new View(getContext()) {
@@ -2484,61 +2652,58 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                         viewport.addView(strip, new android.widget.FrameLayout.LayoutParams(
                                 ViewGroup.LayoutParams.MATCH_PARENT,
                                 ViewGroup.LayoutParams.MATCH_PARENT));
-                        finalPage.setTranslationX(direction * count * Math.max(1, initialPage.getWidth()));
+                    }
+
+                    void startMotion(AllAppsRecyclerView finalPage) {
+                        // Both the strip and the destination have completed the same layout
+                        // pass. Start immediately instead of waiting an extra frame.
+                        int width = Math.max(1, initialPage.getWidth());
+                        finalPage.setTranslationX(direction * count * width);
                         finalPage.setVisibility(VISIBLE);
-                        // Let the overlay receive its layout before starting the clock.
-                        postOnAnimation(() -> {
-                            if (finished) return;
-                            if (!valid() || strip == null || !strip.isLaidOut()) {
-                                finish();
+                        appendPrimeSwipeDebug("SEQUENCE_READY pages=" + count
+                                + " cached=" + cacheHits + "/" + (count - 1)
+                                + " prepMs=" + (android.os.SystemClock.uptimeMillis() - startedAt),
+                                null, null);
+                        ValueAnimator animator = ValueAnimator.ofFloat(0f, count);
+                        animator.setDuration(Math.max(260L, Math.min(700L, count * 85L)));
+                        animator.setInterpolator(new android.view.animation.LinearInterpolator());
+                        animator.addUpdateListener(a -> {
+                            if (!valid()) {
+                                a.cancel();
                                 return;
                             }
-                            int width = Math.max(1, initialPage.getWidth());
-                            finalPage.setTranslationX(direction * count * width);
-                            appendPrimeSwipeDebug("SEQUENCE_READY pages=" + count
-                                    + " prepMs=" + (android.os.SystemClock.uptimeMillis() - startedAt),
-                                    null, null);
-                            ValueAnimator animator = ValueAnimator.ofFloat(0f, count);
-                            animator.setDuration(Math.max(260L, Math.min(700L, count * 85L)));
-                            animator.setInterpolator(new android.view.animation.LinearInterpolator());
-                            animator.addUpdateListener(a -> {
-                                if (!valid()) {
-                                    a.cancel();
-                                    return;
-                                }
-                                position = (float) a.getAnimatedValue();
-                                initialPage.setTranslationX(-direction * position * width);
-                                finalPage.setTranslationX(direction * (count - position) * width);
-                                strip.invalidate();
-                                int from = Math.min(count - 1, (int) position);
-                                mPrimeSwipeBackgroundColor = ColorUtils.blendARGB(
-                                        backgrounds[from], backgrounds[from + 1], position - from);
-                                invalidate();
-                                if (mScrimView != null) mScrimView.invalidate();
-                                onProgress.accept(position);
-                            });
-                            animator.addListener(new AnimatorListenerAdapter() {
-                                boolean cancelled;
-
-                                @Override
-                                public void onAnimationCancel(Animator animation) {
-                                    cancelled = true;
-                                }
-
-                                @Override
-                                public void onAnimationEnd(Animator animation) {
-                                    if (!cancelled && valid() && previewPage == finalPage) {
-                                        finalPage.setTranslationX(0f);
-                                        directCommit.run();
-                                        promoteArrivedPage(initialPage);
-                                        committed = true;
-                                        onPreviewFinished.accept(true);
-                                    }
-                                    finish();
-                                }
-                            });
-                            animator.start();
+                            position = (float) a.getAnimatedValue();
+                            initialPage.setTranslationX(-direction * position * width);
+                            finalPage.setTranslationX(direction * (count - position) * width);
+                            strip.invalidate();
+                            int from = Math.min(count - 1, (int) position);
+                            mPrimeSwipeBackgroundColor = ColorUtils.blendARGB(
+                                    backgrounds[from], backgrounds[from + 1], position - from);
+                            invalidate();
+                            if (mScrimView != null) mScrimView.invalidate();
+                            onProgress.accept(position);
                         });
+                        animator.addListener(new AnimatorListenerAdapter() {
+                            boolean cancelled;
+
+                            @Override
+                            public void onAnimationCancel(Animator animation) {
+                                cancelled = true;
+                            }
+
+                            @Override
+                            public void onAnimationEnd(Animator animation) {
+                                if (!cancelled && valid() && previewPage == finalPage) {
+                                    finalPage.setTranslationX(0f);
+                                    directCommit.run();
+                                    promoteArrivedPage(initialPage);
+                                    committed = true;
+                                    onPreviewFinished.accept(true);
+                                }
+                                finish();
+                            }
+                        });
+                        animator.start();
                     }
 
                     void finish() {
@@ -2559,6 +2724,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                         continuousTransition = false;
                         transitionRunning = false;
                         onFinished.run();
+                        schedulePrimeSequenceWarmup();
                     }
                 }
                 Sequence sequence = new Sequence();
@@ -2568,7 +2734,15 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 previewDirectionLeft = moveLeft;
                 initialPage.stopScroll();
                 sequence.backgrounds[0] = getBottomSheetBackgroundColor();
-                postOnAnimation(sequence::prepareNext);
+                boolean allCached = true;
+                for (int i = 0; i < count - 1; i++) {
+                    if (mPrimeSequenceCache.get(path.get(i)) == null) {
+                        allCached = false;
+                        break;
+                    }
+                }
+                if (allCached) sequence.prepareNext();
+                else postOnAnimation(sequence::prepareNext);
                 return true;
             }
 
@@ -2671,6 +2845,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mPrimeDrawerSwipeListener = primeSwipeTouchListener;
         mPrimeTabTransitionController = primeSwipeTouchListener::animateDirectTab;
         mPrimeTabSequenceController = primeSwipeTouchListener::animateSequence;
+        mPrimeSequenceWarmTask = primeSwipeTouchListener::warmNextSequencePreview;
+        schedulePrimeSequenceWarmup();
         mPrimeTabTransitionBusy = primeSwipeTouchListener::isTransitionBusy;
 
         for (int type : new int[]{AdapterHolder.MAIN, AdapterHolder.WORK}) {

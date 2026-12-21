@@ -194,7 +194,13 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
         setVisibility(mDrawerSearchActive ? GONE : enabled && !mIsScrolledOut ? VISIBLE : enabled ? INVISIBLE : GONE);
         mTabsContainer.removeAllViews();
         mRestoreSelectedTabAfterLayout = enabled;
-        if (!enabled) return;
+        if (!enabled) {
+            if (parent.getParent() instanceof ActivityAllAppsContainerView) {
+                ((ActivityAllAppsContainerView<?>) parent.getParent())
+                        .setPrimeSequenceWarmTabs(java.util.Collections.emptyList());
+            }
+            return;
+        }
         updateStickyBackground(configuration);
         List<PrimeDrawerTab> tabs = configuration.getTabs();
         boolean hasUserTabs = false;
@@ -257,6 +263,15 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
         if (getContext().getSharedPreferences("prime_drawer_tab_ui", Context.MODE_PRIVATE)
                 .getBoolean("show_add_category_tab", true)) {
             addPill("+", false, null, null, true, () -> showCreateTabDialog(parent));
+        }
+        if (parent.getParent() instanceof ActivityAllAppsContainerView) {
+            List<String> warmIds = new ArrayList<>();
+            if ("continuous".equals(mPrefs.getDrawerTabsSelectionTransition().get())) {
+                for (PrimeDrawerTab tab : tabs) {
+                    if (isTabVisible(tab, hasUserTabs)) warmIds.add(tab.getId());
+                }
+            }
+            ((ActivityAllAppsContainerView<?>) parent.getParent()).setPrimeSequenceWarmTabs(warmIds);
         }
         // The freshly rebuilt pills have no final bounds yet. Restore the selected tab
         // only after HorizontalScrollView has measured and laid out the new row.
