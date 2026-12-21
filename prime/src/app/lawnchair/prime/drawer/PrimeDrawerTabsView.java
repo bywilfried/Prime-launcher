@@ -63,6 +63,7 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
     private final LinearLayout mTabsContainer;
     private boolean mIsScrolledOut;
     private boolean mDrawerSearchActive;
+    private boolean mRestoreSelectedTabAfterLayout;
     private OptionsPopupView<?> mTabPopup;
     private String mDraggingTabId;
     private float mLongPressDownX;
@@ -191,6 +192,7 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
         boolean enabled = mPrefs.getDrawerTabsEnabled().get();
         setVisibility(mDrawerSearchActive ? GONE : enabled && !mIsScrolledOut ? VISIBLE : enabled ? INVISIBLE : GONE);
         mTabsContainer.removeAllViews();
+        mRestoreSelectedTabAfterLayout = enabled;
         if (!enabled) return;
         updateStickyBackground(configuration);
         List<PrimeDrawerTab> tabs = configuration.getTabs();
@@ -255,7 +257,24 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
                 .getBoolean("show_add_category_tab", true)) {
             addPill("+", false, null, null, true, () -> showCreateTabDialog(parent));
         }
-        ensureSelectedTabVisible(configuration.getSelectedTabId());
+        // The freshly rebuilt pills have no final bounds yet. Restore the selected tab
+        // only after HorizontalScrollView has measured and laid out the new row.
+        requestLayout();
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (!mRestoreSelectedTabAfterLayout || mDrawerSearchActive || getWidth() == 0) return;
+        String selectedId = mRepository.getConfiguration().getSelectedTabId();
+        View selected = mTabsContainer.findViewWithTag(selectedId);
+        if (selected == null) {
+            mRestoreSelectedTabAfterLayout = false;
+            return;
+        }
+        if (selected.getWidth() == 0) return;
+        mRestoreSelectedTabAfterLayout = false;
+        scrollTo(getCenteredScrollX(selectedId), 0);
     }
 
     private void updateStickyBackground(PrimeDrawerTabsConfiguration configuration) {
@@ -461,9 +480,18 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
 
     private void ensureSelectedTabVisible(String tabId) {
         post(() -> {
+            // A subsequent configuration update or tab selection may already have superseded
+            // this queued request. Do not recenter on an obsolete selection.
+            if (!tabId.equals(mRepository.getConfiguration().getSelectedTabId())) return;
             View selected = mTabsContainer.findViewWithTag(tabId);
-            if (selected == null || getWidth() == 0) return;
-
+            if (selected == null) return;
+            if (mRestoreSelectedTabAfterLayout || isLayoutRequested()
+                    || mTabsContainer.isLayoutRequested() || selected.getWidth() == 0
+                    || getWidth() == 0 || mDrawerSearchActive) {
+                mRestoreSelectedTabAfterLayout = true;
+                requestLayout();
+                return;
+            }
             int desiredScroll = getCenteredScrollX(tabId);
             if (desiredScroll != getScrollX()) smoothScrollTo(desiredScroll, 0);
         });

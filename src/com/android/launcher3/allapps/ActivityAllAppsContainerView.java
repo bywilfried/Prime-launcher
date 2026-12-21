@@ -559,6 +559,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             return true;
         }
         AllAppsRecyclerView rv = getActiveRecyclerView();
+        if (!isSearching()) {
+            // Prime promotes the destination RecyclerView after a category transition.
+            // The canonical adapter holder may now point to an invisible spare at offset zero.
+            rv = getPrimeVisibleRecyclerView(rv);
+        }
         if (rv == null) {
             return true;
         }
@@ -567,11 +572,20 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 && dragLayer.isEventOverView(rv.getScrollbar(), ev)) {
             return false;
         }
+        // A gesture starting over the app grid belongs to the list until it reaches its top.
+        // Check the actual visible page even if the sheet background bounds are different.
+        if (dragLayer.isEventOverView(rv, ev) && rv.canScrollVertically(-1)) {
+            return false;
+        }
         // Scroll if not within the container view (e.g. over large-screen scrim).
         if (!dragLayer.isEventOverView(getVisibleContainerView(), ev)) {
             return true;
         }
-        return rv.shouldContainerScroll(ev, dragLayer);
+        // A promoted Prime page can have no attached fast scrollbar. Its scrollability is
+        // still known directly from RecyclerView, and must not be inferred from the spare page.
+        return rv.getScrollbar() == null
+                ? !rv.canScrollVertically(-1)
+                : rv.shouldContainerScroll(ev, dragLayer);
     }
 
     /**
