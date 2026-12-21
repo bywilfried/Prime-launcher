@@ -646,6 +646,9 @@ public class LoaderTask implements Runnable {
                     isPrivateProfileQuiet |= quietMode;
                 }
             }
+            // Repair category memberships after an icon change while Prime was stopped.
+            PrimeLauncherAliasResolver.reconcileDrawer(mContext, user, apps);
+
             // Create the ApplicationInfos
             for (int i = 0; i < apps.size(); i++) {
                 LauncherActivityInfo app = apps.get(i);

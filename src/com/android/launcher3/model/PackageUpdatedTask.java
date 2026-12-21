@@ -65,6 +65,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -73,6 +74,7 @@ import app.lawnchair.deck.LawndeckManager;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
+import app.lawnchair.prime.drawer.PrimeDrawerTabsRepository;
 
 /**
  * Handles updates due to changes in package manager (app installed/updated/removed)
@@ -131,6 +133,29 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                     + " packages=" + Arrays.toString(packages)
                     + ", user=" + mUser);
         }
+        // Resolve aliases before rebinding the drawer or deleting shortcuts belonging
+        // to the old component. This also handles a second broadcast after a transient
+        // period in which neither icon was enabled.
+        final Map<ComponentName, ComponentName> aliasReplacements = new HashMap<>();
+        final HashSet<ComponentName> pendingAliases = new HashSet<>();
+        if (mOp == OP_ADD || mOp == OP_UPDATE) {
+            for (String packageName : packages) {
+                PrimeLauncherAliasResolver.Changes changes =
+                        PrimeLauncherAliasResolver.findChanges(context, packageName, mUser);
+                aliasReplacements.putAll(changes.replacements);
+                pendingAliases.addAll(changes.pending);
+            }
+            if (!aliasReplacements.isEmpty()) {
+                new PrimeDrawerTabsRepository(context).migrateAppAliases(aliasReplacements, mUser);
+                try {
+                    PreferenceManager2.INSTANCE.get(context)
+                            .migrateAppAliasPreferences(aliasReplacements, mUser);
+                } catch (RuntimeException e) {
+                    Log.w(TAG, "Could not migrate hidden-app or gesture preferences", e);
+                }
+            }
+        }
+
         switch (mOp) {
             case OP_ADD: {
                 for (int i = 0; i < packageCount; i++) {
@@ -262,6 +287,28 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                             }
                         }
 
+                        if (isNewApkAvailable
+                                && itemInfo.itemType == Favorites.ITEM_TYPE_APPLICATION
+                                && !itemInfo.isPromise()) {
+                            ComponentName replacement = aliasReplacements.get(cn);
+                            if (replacement != null) {
+                                // Keep the database id, cell, folder/dock and all item
+                                // properties; only change the app's launch component.
+                                itemInfo.intent = new Intent(itemInfo.intent).setComponent(replacement);
+                                itemInfo.status = WorkspaceItemInfo.DEFAULT;
+                                infoUpdated = true;
+                                forceKeepShortcuts.add(itemInfo.id);
+                                FileLog.d(TAG, "Migrated launcher alias " + cn + " -> " + replacement);
+                            } else if (pendingAliases.contains(cn)) {
+                                // Some applications disable the old alias first. Leave
+                                // the existing item in place until the next broadcast.
+                                forceKeepShortcuts.add(itemInfo.id);
+                                itemInfo.runtimeStatusFlags |=
+                                        WorkspaceItemInfo.FLAG_DISABLED_NOT_AVAILABLE;
+                                return true;
+                            }
+                        }
+
                         if (itemInfo.isPromise() && isNewApkAvailable) {
                             boolean isTargetValid = !cn.getClassName().equals(
                                     IconCache.EMPTY_CLASS_NAME);
@@ -331,7 +378,8 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                                 itemInfo.status = WorkspaceItemInfo.DEFAULT;
                                 infoUpdated = true;
                             }
-                        } else if (isNewApkAvailable && removedComponents.contains(cn)) {
+                        } else if (isNewApkAvailable && removedComponents.contains(cn)
+                                && !infoUpdated) {
                             if (updateWorkspaceItemIntent(context, itemInfo, packageName)) {
                                 infoUpdated = true;
                             }

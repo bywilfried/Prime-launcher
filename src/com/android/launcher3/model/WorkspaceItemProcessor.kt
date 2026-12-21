@@ -250,17 +250,30 @@ class WorkspaceItemProcessor(
                     "Activity not enabled for id=${c.id}, component=$cn, user=${c.user}." +
                         " Will attempt to find fallback Activity for targetPkg=$targetPkg.",
                 )
-                intent = pmHelper.getAppLaunchIntent(targetPkg, c.user)
-                if (intent != null) {
+                val aliasChanges = PrimeLauncherAliasResolver.findChanges(context, targetPkg, c.user)
+                val replacement = aliasChanges.replacements[cn]
+                if (replacement != null) {
+                    intent = Intent(intent).setComponent(replacement)
                     c.restoreFlag = 0
                     c.updater().put(Favorites.INTENT, intent.toUri(0)).commit()
+                } else if (cn in aliasChanges.pending) {
+                    // A manifest alias family may briefly have no enabled member.
+                    // Preserve the saved cell and wait for the next package callback.
+                    allowMissingTarget = true
+                    disabledState = disabledState or WorkspaceItemInfo.FLAG_DISABLED_NOT_AVAILABLE
                 } else {
-                    c.markDeleted(
-                        "No Activities found for id=${c.id}, targetPkg=$targetPkg, component=$cn." +
-                            " Unable to create launch Intent.",
-                        RestoreError.APP_NO_LAUNCH_INTENT,
-                    )
-                    return
+                    intent = pmHelper.getAppLaunchIntent(targetPkg, c.user)
+                    if (intent != null) {
+                        c.restoreFlag = 0
+                        c.updater().put(Favorites.INTENT, intent.toUri(0)).commit()
+                    } else {
+                        c.markDeleted(
+                            "No Activities found for id=${c.id}, targetPkg=$targetPkg, component=$cn." +
+                                " Unable to create launch Intent.",
+                            RestoreError.APP_NO_LAUNCH_INTENT,
+                        )
+                        return
+                    }
                 }
             }
         }

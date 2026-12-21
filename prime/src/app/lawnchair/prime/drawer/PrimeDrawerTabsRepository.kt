@@ -300,6 +300,37 @@ class PrimeDrawerTabsRepository(context: Context) {
         )
     }
 
+    /** Move category memberships and manual ordering when a manifest icon alias changes. */
+    fun migrateAppAliases(
+        aliases: Map<android.content.ComponentName, android.content.ComponentName>,
+        user: android.os.UserHandle,
+    ) {
+        if (aliases.isEmpty()) return
+        val keys = aliases.mapKeys { ComponentKey(it.key, user).toString() }
+            .mapValues { ComponentKey(it.value, user).toString() }
+        val configuration = getConfiguration()
+        fun remap(key: String) = keys[key] ?: key
+        val updated = configuration.copy(tabs = configuration.tabs.map { tab ->
+            tab.copy(
+                apps = tab.apps.mapTo(linkedSetOf(), ::remap),
+                customOrder = tab.customOrder.map(::remap).distinct(),
+                folders = tab.folders.map { folder ->
+                    folder.copy(
+                        apps = folder.apps.mapTo(linkedSetOf(), ::remap),
+                        customOrder = folder.customOrder.map(::remap).distinct(),
+                    )
+                },
+            )
+        })
+        if (updated != configuration) saveConfiguration(updated)
+    }
+
+    /** Used on a cold model load when the alias changed while Prime was not running. */
+    fun getStoredAppKeys(): Set<ComponentKey> = getConfiguration().tabs
+        .flatMap { tab -> tab.apps + tab.folders.flatMap { it.apps } }
+        .mapNotNull(ComponentKey::fromString)
+        .toSet()
+
     fun getDrawerFolderVisualOverrides(folderId: Int): PrimeDrawerFolderVisualOverrides {
         val root = runCatching { JSONObject(prefs.getString(PREF_DRAWER_FOLDER_OVERRIDES, "{}")) }
             .getOrElse { JSONObject() }

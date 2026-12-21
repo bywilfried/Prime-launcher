@@ -1006,6 +1006,35 @@ class PreferenceManager2 @Inject constructor(
             .launchIn(scope)
     }
 
+    /** Called by the model worker, before rebinding apps after a manifest alias switch. */
+    fun migrateAppAliasPreferences(
+        aliases: Map<android.content.ComponentName, android.content.ComponentName>,
+        user: android.os.UserHandle,
+    ) {
+        if (aliases.isEmpty()) return
+        val keys = aliases.entries.associate {
+            ComponentKey(it.key, user).toString() to ComponentKey(it.value, user).toString()
+        }
+        runBlocking {
+            cachedPreferences = preferencesDataStore.edit { prefs ->
+                val hiddenKey = stringSetPreferencesKey("hidden_apps")
+                val hidden = prefs[hiddenKey]
+                if (hidden != null && hidden.any(keys::containsKey)) {
+                    prefs[hiddenKey] = hidden.mapTo(linkedSetOf()) { keys[it] ?: it }
+                }
+                for ((old, replacement) in keys) {
+                    for (gesture in GestureType.entries) {
+                        val oldKey = stringPreferencesKey("$old:${gesture.name}")
+                        val newKey = stringPreferencesKey("$replacement:${gesture.name}")
+                        val value = prefs[oldKey] ?: continue
+                        if (prefs[newKey] == null) prefs[newKey] = value
+                        prefs.remove(oldKey)
+                    }
+                }
+            }
+        }
+    }
+
     suspend fun setGestureForApp(
         key: ComponentKey,
         gestureType: GestureType,
