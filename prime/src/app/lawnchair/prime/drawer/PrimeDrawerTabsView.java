@@ -588,7 +588,20 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
                     if (pills[nearest] != null) activeStyles[nearest].apply(pills[nearest]);
                     lastPill[0] = nearest;
                 }
-            }, () -> commitAnimatedTab(finalTabId), finish);
+            }, () -> commitAnimatedTab(finalTabId), () -> {
+                // In the exceptional case where a complete strip could not be rendered,
+                // preserve an animated handoff rather than snapping straight to the target.
+                if (!finalTabId.equals(mRepository.getConfiguration().getSelectedTabId())
+                        && isAttachedToWindow() && container.isInAllApps()
+                        && !container.isSearching()) {
+                    setSwipePreviewTab(finalTabId);
+                    if (container.animatePrimeTabSelection(finalTabId, direction > 0,
+                            220L, null, () -> commitAnimatedTab(finalTabId), finish)) {
+                        return;
+                    }
+                }
+                finish.run();
+            });
         } else {
             setSwipePreviewTab(finalTabId);
             started = container.animatePrimeTabSelection(finalTabId, direction > 0,

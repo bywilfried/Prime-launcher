@@ -1940,6 +1940,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     pendingRv = null;
                     mPrimeDirectSelectionSparePage = null;
                 }
+                // A direct selection can swap the active and spare pages. Reconcile
+                // the generation above before testing their identity.
+                if (previewPage == rv) return false;
                 android.view.ViewParent parent = rv.getParent();
                 if (!(parent instanceof android.widget.FrameLayout)) return false;
                 android.widget.FrameLayout viewport = (android.widget.FrameLayout) parent;
@@ -2115,7 +2118,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 // Keep the adjacent page attached and warm for the next gesture. Hiding it is
                 // enough; destroying/recreating the RecyclerView was the remaining source of
                 // visible reconstruction during slow swipes.
-                if (previewPage != null) {
+                if (previewPage != null && previewPage != rv) {
                     previewPage.setVisibility(INVISIBLE);
                     previewPage.setTranslationX(0f);
                 }
@@ -2432,7 +2435,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 capturingSequencePage = true;
                 Bitmap bitmap = null;
                 try {
-                    if (previewPage == rv || !ensurePreviewPage(rv, id) || previewPage == null
+                    if (!ensurePreviewPage(rv, id) || previewPage == null
                             || previewPage == rv) return null;
                     int width = rv.getWidth();
                     int height = rv.getHeight();
@@ -2543,8 +2546,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     final ArrayList<Bitmap> images = new ArrayList<>();
                     final int[] backgrounds = new int[count + 1];
                     final int generation = mPrimeDirectSelectionGeneration;
-                    final long cacheEpoch = mPrimeSequenceCacheEpoch;
+                    long cacheEpoch = mPrimeSequenceCacheEpoch;
+                    boolean restartedPreparation;
                     int cacheHits;
+                    int captureRetries;
                     final long startedAt = android.os.SystemClock.uptimeMillis();
                     boolean finished;
                     boolean committed;
@@ -2553,16 +2558,27 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
                     boolean valid() {
                         return isAttachedToWindow() && isInAllApps() && !isSearching()
+                                && mPrimeDrawerSwipeListener == PrimeSwipeTouchListener.this
                                 && generation == mPrimeDirectSelectionGeneration
-                                && cacheEpoch == mPrimeSequenceCacheEpoch
                                 && initialPage.getParent() == viewport;
                     }
 
                     void prepareNext() {
                         if (finished) return;
                         if (!valid()) {
-                            finish();
+                            abort("invalid before preparation");
                             return;
+                        }
+                        // The sequence owns strong references to its snapshots. Cache
+                        // invalidation is not a cancellation of a user's navigation.
+                        // Refresh the snapshots once if the model changed during preparation.
+                        if (cacheEpoch != mPrimeSequenceCacheEpoch && !restartedPreparation) {
+                            ensurePrimeSequenceCacheGeometry(initialPage);
+                            cacheEpoch = mPrimeSequenceCacheEpoch;
+                            restartedPreparation = true;
+                            images.clear();
+                            cacheHits = 0;
+                            captureRetries = 0;
                         }
                         // Consume already prepared previews in the same UI turn rather than
                         // waiting one animation frame per cached page.
@@ -2581,11 +2597,25 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                             return;
                         }
                         String id = path.get(step);
-                        Bitmap image = captureSequencePreview(initialPage, id, bitmapWidth, bitmapHeight);
+                        // A retry also uses a smaller bitmap to recover from allocation
+                        // pressure; the strip scales either resolution to the same viewport.
+                        int captureWidth = captureRetries == 0 ? bitmapWidth
+                                : Math.max(1, bitmapWidth / 2);
+                        int captureHeight = captureRetries == 0 ? bitmapHeight
+                                : Math.max(1, bitmapHeight / 2);
+                        Bitmap image = captureSequencePreview(initialPage, id,
+                                captureWidth, captureHeight);
                         if (image == null) {
-                            finish();
+                            if (captureRetries++ == 0) {
+                                // A transient layout or bitmap allocation failure must not
+                                // immediately turn a long sequence into an instant jump.
+                                postOnAnimation(this::prepareNext);
+                            } else {
+                                abort("snapshot unavailable at step " + (step + 1));
+                            }
                             return;
                         }
+                        captureRetries = 0;
                         backgrounds[step + 1] = resolvePreviewBackground(id);
                         mPrimeSequenceCache.put(id,
                                 new PrimeSequenceImage(image, backgrounds[step + 1]));
@@ -2597,7 +2627,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     void prepareFinal() {
                         backgrounds[count] = resolvePreviewBackground(finalTab);
                         if (!ensurePreviewPage(initialPage, finalTab) || previewPage == null) {
-                            finish();
+                            abort("destination unavailable");
                             return;
                         }
                         AllAppsRecyclerView finalPage = previewPage;
@@ -2605,21 +2635,28 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                         // promoted only once, after reaching the final position.
                         finalPage.setVisibility(INVISIBLE);
                         createStrip();
-                        awaitFinalLayout(finalPage, 0);
+                        awaitFinalLayout(finalPage, android.os.SystemClock.uptimeMillis());
                     }
 
-                    void awaitFinalLayout(AllAppsRecyclerView finalPage, int attempt) {
+                    void awaitFinalLayout(AllAppsRecyclerView finalPage, long waitStartedAt) {
                         postOnAnimation(() -> {
                             if (finished) return;
                             if (!valid() || previewPage != finalPage
                                     || !finalTab.equals(previewTabId)) {
-                                finish();
+                                abort("destination changed during layout");
                                 return;
                             }
                             if (!finalPage.isLaidOut() || finalPage.isLayoutRequested()
-                                    || strip == null || !strip.isLaidOut()) {
-                                if (attempt < 5) awaitFinalLayout(finalPage, attempt + 1);
-                                else finish();
+                                    || finalPage.getWidth() == 0 || finalPage.getHeight() == 0
+                                    || strip == null || !strip.isLaidOut()
+                                    || strip.getWidth() == 0 || strip.getHeight() == 0) {
+                                // Usually ready on the first frame; tolerate slower layout
+                                // without artificially delaying already usable destinations.
+                                if (android.os.SystemClock.uptimeMillis() - waitStartedAt < 400L) {
+                                    awaitFinalLayout(finalPage, waitStartedAt);
+                                } else {
+                                    abort("destination layout timeout");
+                                }
                                 return;
                             }
                             startMotion(finalPage);
@@ -2669,6 +2706,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                         animator.setInterpolator(new android.view.animation.LinearInterpolator());
                         animator.addUpdateListener(a -> {
                             if (!valid()) {
+                                appendPrimeSwipeDebug("SEQUENCE_ABORT pages=" + count
+                                        + " reason=transition invalidated during motion",
+                                        null, null);
                                 a.cancel();
                                 return;
                             }
@@ -2704,6 +2744,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                             }
                         });
                         animator.start();
+                    }
+
+                    void abort(String reason) {
+                        appendPrimeSwipeDebug("SEQUENCE_ABORT pages=" + count
+                                + " prepared=" + images.size() + " reason=" + reason,
+                                null, null);
+                        finish();
                     }
 
                     void finish() {
