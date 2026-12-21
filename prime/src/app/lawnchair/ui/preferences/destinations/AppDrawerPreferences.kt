@@ -549,7 +549,7 @@ private fun DrawerLayoutPreference(
                 PrimeDrawerMode.entries.forEach { mode ->
                     SwitchPreferencePreviewCard(
                         label = when (mode) {
-                            PrimeDrawerMode.DEFAULT -> stringResource(id = R.string.feed_default)
+                            PrimeDrawerMode.DEFAULT -> stringResource(id = R.string.prime_drawer_mode_classic)
                             PrimeDrawerMode.TABS -> stringResource(id = R.string.drawer_tabs)
                             PrimeDrawerMode.CADDY -> stringResource(id = R.string.caddy_beta)
                         },

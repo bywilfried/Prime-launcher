@@ -34,6 +34,7 @@
     <string name="prime_tab_delete_confirm_message">Supprimer « %1$s » ? Les applications de cet onglet redeviendront non catégorisées sauf si elles appartiennent à un autre onglet.</string>
     <string name="prime_app_categories">Catégories</string>
     <string name="drawer_tabs">Onglets</string>
+    <string name="prime_drawer_mode_classic">Classique</string>
     <string name="prime_tabs_settings">Onglets</string>
     <string name="prime_categories_manage">Gestion des catégories</string>
     <string name="prime_tabs_color">Couleur des onglets de catégories</string>
