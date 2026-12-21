@@ -38,6 +38,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Matrix;
 import android.graphics.Outline;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -112,6 +113,7 @@ import com.android.systemui.plugins.AllAppsRow;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
@@ -213,6 +215,70 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         PrimeSequenceImage(Bitmap bitmap, int background) {
             this.bitmap = bitmap;
             this.background = background;
+        }
+    }
+
+    /**
+     * The strip is captured into a software bitmap, whereas the real drawer is GPU rendered.
+     * Some icon drawables (including themed icons and folder contents) draw hardware bitmaps
+     * directly. Convert only those bitmaps for this capture and leave the live icon cache alone.
+     */
+    private static final class PrimeSequenceSnapshotCanvas extends Canvas implements AutoCloseable {
+        private final IdentityHashMap<Bitmap, Bitmap> softwareCopies = new IdentityHashMap<>();
+
+        PrimeSequenceSnapshotCanvas(Bitmap target) {
+            super(target);
+        }
+
+        private Bitmap readableBitmap(Bitmap source) {
+            if (source.getConfig() != Bitmap.Config.HARDWARE) return source;
+            Bitmap copy = softwareCopies.get(source);
+            if (copy == null) {
+                copy = source.copy(Bitmap.Config.ARGB_8888, false);
+                if (copy == null) {
+                    throw new IllegalStateException("Could not copy hardware icon for sequence");
+                }
+                softwareCopies.put(source, copy);
+            }
+            return copy;
+        }
+
+        @Override
+        public void drawBitmap(@NonNull Bitmap bitmap, float left, float top,
+                @Nullable Paint paint) {
+            super.drawBitmap(readableBitmap(bitmap), left, top, paint);
+        }
+
+        @Override
+        public void drawBitmap(@NonNull Bitmap bitmap, @Nullable Rect src,
+                @NonNull Rect dst, @Nullable Paint paint) {
+            super.drawBitmap(readableBitmap(bitmap), src, dst, paint);
+        }
+
+        @Override
+        public void drawBitmap(@NonNull Bitmap bitmap, @Nullable Rect src,
+                @NonNull RectF dst, @Nullable Paint paint) {
+            super.drawBitmap(readableBitmap(bitmap), src, dst, paint);
+        }
+
+        @Override
+        public void drawBitmap(@NonNull Bitmap bitmap, @NonNull Matrix matrix,
+                @Nullable Paint paint) {
+            super.drawBitmap(readableBitmap(bitmap), matrix, paint);
+        }
+
+        int convertedCount() {
+            return softwareCopies.size();
+        }
+
+        @Override
+        public void close() {
+            // Software Canvas drawing is synchronous. Only temporary copies are owned here;
+            // original app bitmaps and the resulting snapshot are never recycled by this class.
+            for (Bitmap copy : softwareCopies.values()) {
+                copy.recycle();
+            }
+            softwareCopies.clear();
         }
     }
 
@@ -2434,26 +2500,44 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 continuousTransition = true;
                 capturingSequencePage = true;
                 Bitmap bitmap = null;
+                String stage = "prepare";
                 try {
                     if (!ensurePreviewPage(rv, id) || previewPage == null
-                            || previewPage == rv) return null;
+                            || previewPage == rv) {
+                        appendPrimeSwipeDebug("SEQUENCE_SNAPSHOT_FAILED tab=" + id
+                                + " stage=prepare reason=spare page unavailable", null, null);
+                        return null;
+                    }
+                    stage = "layout";
                     int width = rv.getWidth();
                     int height = rv.getHeight();
                     previewPage.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                             View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
                     previewPage.layout(rv.getLeft(), rv.getTop(),
                             rv.getLeft() + width, rv.getTop() + height);
+                    stage = "allocate";
                     bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888);
-                    Canvas canvas = new Canvas(bitmap);
-                    canvas.scale((float) bitmapWidth / width, (float) bitmapHeight / height);
-                    Rect clip = previewPage.getClipBounds();
-                    if (clip != null) canvas.clipRect(clip);
-                    previewPage.draw(canvas);
+                    stage = "draw";
+                    try (PrimeSequenceSnapshotCanvas canvas = new PrimeSequenceSnapshotCanvas(bitmap)) {
+                        canvas.scale((float) bitmapWidth / width, (float) bitmapHeight / height);
+                        Rect clip = previewPage.getClipBounds();
+                        if (clip != null) canvas.clipRect(clip);
+                        previewPage.draw(canvas);
+                        int converted = canvas.convertedCount();
+                        if (converted > 0) {
+                            appendPrimeSwipeDebug("SEQUENCE_SNAPSHOT_COMPAT tab=" + id
+                                    + " hardwareBitmaps=" + converted, null, null);
+                        }
+                    }
+                    stage = "upload";
                     bitmap.prepareToDraw();
                     return bitmap;
                 } catch (RuntimeException | OutOfMemoryError error) {
                     if (bitmap != null) bitmap.recycle();
                     Log.w(TAG, "Could not render category transition preview", error);
+                    appendPrimeSwipeDebug("SEQUENCE_SNAPSHOT_FAILED tab=" + id
+                            + " stage=" + stage + " error=" + error.getClass().getSimpleName()
+                            + ": " + error.getMessage(), null, null);
                     return null;
                 } finally {
                     if (previewPage != null && previewPage != rv) {
