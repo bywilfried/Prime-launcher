@@ -204,6 +204,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     protected RecyclerViewFastScroller mTouchHandler;
     @Nullable private RecyclerView.SimpleOnItemTouchListener mPrimeDrawerSwipeListener;
     @Nullable private PrimeTabTransitionController mPrimeTabTransitionController;
+    @Nullable private PrimeTabSequenceController mPrimeTabSequenceController;
     @Nullable private BooleanSupplier mPrimeTabTransitionBusy;
     @Nullable private Integer mPrimeSwipeBackgroundColor;
     @Nullable private android.widget.FrameLayout mPrimeSwipeViewport;
@@ -1728,6 +1729,19 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 Runnable onCommit, Runnable onFinished);
     }
 
+    private interface PrimeTabSequenceController {
+        boolean animate(List<String> path, boolean moveLeft, Consumer<String> onStepStarted,
+                Consumer<String> onStepCommit, Runnable onFinished);
+    }
+
+    /** Slides across neighboring categories on a single animation timeline. */
+    public boolean animatePrimeTabSequence(@NonNull List<String> path, boolean moveLeft,
+            @NonNull Consumer<String> onStepStarted, @NonNull Consumer<String> onStepCommit,
+            @NonNull Runnable onFinished) {
+        return mPrimeTabSequenceController != null && mPrimeTabSequenceController.animate(
+                path, moveLeft, onStepStarted, onStepCommit, onFinished);
+    }
+
     public boolean isPrimeTabTransitionInProgress() {
         return mPrimeTabTransitionBusy != null && mPrimeTabTransitionBusy.getAsBoolean();
     }
@@ -1779,6 +1793,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             private String previewTabId;
             private boolean previewDirectionLeft;
             private boolean transitionRunning;
+            private boolean continuousTransition;
             private boolean previewLayoutReady;
             private boolean transitionPending;
             private float pendingStartDx;
@@ -1928,7 +1943,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     previewPage.stopScroll();
                     previewPage.scrollToTop();
                     previewTabId = tabId;
-                    waitForPrimePreviewLayoutStable(tabId, -1, -1, 0);
+                    if (!continuousTransition) waitForPrimePreviewLayoutStable(tabId, -1, -1, 0);
                 } else if (!previewPage.isLayoutRequested()) {
                     previewLayoutReady = true;
                 }
@@ -1951,7 +1966,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 previewPage.setTranslationY(rv.getTranslationY());
                 previewPage.setTranslationX(swipeLeft ? width : -width);
                 previewPage.setVisibility(VISIBLE);
-                appendPrimeSwipeDebug("PREPARE " + tabId, rv, previewPage);
+                if (!continuousTransition) appendPrimeSwipeDebug("PREPARE " + tabId, rv, previewPage);
                 return true;
             }
 
@@ -2058,15 +2073,17 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 mPrimeSwipeBackgroundColor = null;
                 invalidate();
                 if (mScrimView != null) mScrimView.invalidate();
-                appendPrimeSwipeDebug("PROMOTED", arrivedPage, previewPage);
-                tracePrimePostPromotion(arrivedPage, previewPage, 0);
+                if (!continuousTransition) {
+                    appendPrimeSwipeDebug("PROMOTED", arrivedPage, previewPage);
+                    tracePrimePostPromotion(arrivedPage, previewPage, 0);
+                }
             }
 
             private void tracePrimePostPromotion(AllAppsRecyclerView activePage,
                     AllAppsRecyclerView sparePage, int frame) {
                 if (frame >= 8 || activePage != mPrimePromotedRecyclerView) return;
                 activePage.postOnAnimation(() -> {
-                    if (activePage != mPrimePromotedRecyclerView) return;
+                    if (continuousTransition || activePage != mPrimePromotedRecyclerView) return;
                     appendPrimeSwipeDebug("POST_PROMOTE frame=" + frame, activePage, sparePage);
                     tracePrimePostPromotion(activePage, sparePage, frame + 1);
                 });
@@ -2082,8 +2099,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 rv.setTranslationX(clampedDx);
                 float targetStart = swipeLeft ? width : -width;
                 previewPage.setTranslationX(targetStart + clampedDx);
-                appendPrimeSwipeDebug("FRAME p=" + Math.round(progress * 1000f)
-                        + " dx=" + clampedDx, rv, previewPage);
+                if (!continuousTransition) {
+                    appendPrimeSwipeDebug("FRAME p=" + Math.round(progress * 1000f)
+                            + " dx=" + clampedDx, rv, previewPage);
+                }
                 if (!PRIME_SWIPE_DIAG_FREEZE_BACKGROUND) {
                     mPrimeSwipeBackgroundColor =
                             ColorUtils.blendARGB(startBackground, targetBackground, progress);
@@ -2306,6 +2325,133 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 return transitionRunning || transitionPending;
             }
 
+            boolean animateSequence(List<String> destinations, boolean moveLeft,
+                    Consumer<String> onStepStarted, Consumer<String> onStepCommit,
+                    Runnable onFinished) {
+                if (isTransitionBusy() || destinations.size() < 2 || !isInAllApps()) return false;
+                AllAppsRecyclerView initialPage = getPrimeVisibleRecyclerView(
+                        mAH.get(AdapterHolder.MAIN).mRecyclerView);
+                if (initialPage == null || initialPage.getWidth() == 0) return false;
+
+                // Reuse the two persistent RecyclerViews. Only the initial destination needs
+                // a readiness wait; subsequent pages are configured at their offscreen edge
+                // in the frame that promotes the previous page, before the next traversal.
+                final List<String> path = new ArrayList<>(destinations);
+                class Sequence {
+                    AllAppsRecyclerView active = initialPage;
+                    int step;
+                    boolean finished;
+                    final int generation = mPrimeDirectSelectionGeneration;
+
+                    boolean valid() {
+                        return isAttachedToWindow() && isInAllApps() && !isSearching()
+                                && generation == mPrimeDirectSelectionGeneration
+                                && active.isAttachedToWindow();
+                    }
+
+                    boolean prepare() {
+                        if (!valid()) return false;
+                        String id = path.get(step);
+                        swipeLeft = moveLeft;
+                        previewDirectionLeft = moveLeft;
+                        startBackground = getBottomSheetBackgroundColor();
+                        targetBackground = resolvePreviewBackground(id);
+                        if (!ensurePreviewPage(active, id) || previewPage == null) return false;
+                        active.stopScroll();
+                        onStepStarted.accept(id);
+                        previewStarted = true;
+                        setProgress(active, 0f);
+                        return true;
+                    }
+
+                    void advance(float position) {
+                        if (finished) return;
+                        if (!valid()) {
+                            finish();
+                            return;
+                        }
+                        // A single linear clock drives the entire strip. There is no easing
+                        // or animator restart at category boundaries. If a frame is late, use
+                        // the current timeline position rather than waiting on each category.
+                        while (step < path.size() && position >= step + 1f) {
+                            if (previewPage == null || !path.get(step).equals(previewTabId)) {
+                                finish();
+                                return;
+                            }
+                            setProgress(active, (moveLeft ? -1f : 1f) * active.getWidth());
+                            AllAppsRecyclerView arrived = previewPage;
+                            onStepCommit.accept(path.get(step));
+                            promoteArrivedPage(active);
+                            active = arrived;
+                            onPreviewFinished.accept(true);
+                            step++;
+                            if (step < path.size() && !prepare()) {
+                                finish();
+                                return;
+                            }
+                        }
+                        if (step < path.size()) {
+                            float fraction = Math.max(0f, Math.min(1f, position - step));
+                            setProgress(active, (moveLeft ? -1f : 1f)
+                                    * active.getWidth() * fraction);
+                        }
+                    }
+
+                    void startWhenReady(int attempt) {
+                        postOnAnimation(() -> {
+                            if (finished) return;
+                            if (!valid() || previewPage == null) {
+                                finish();
+                                return;
+                            }
+                            if (!previewPage.isLaidOut() || previewPage.isLayoutRequested()) {
+                                if (attempt < 5) startWhenReady(attempt + 1);
+                                else finish();
+                                return;
+                            }
+                            ValueAnimator animator = ValueAnimator.ofFloat(0f, path.size());
+                            // A short whole-route budget, with roughly 60 ms per page on
+                            // typical jumps and no deliberate pause at intermediate tabs.
+                            animator.setDuration(Math.max(240L, Math.min(520L, path.size() * 65L)));
+                            animator.setInterpolator(new android.view.animation.LinearInterpolator());
+                            animator.addUpdateListener(a -> {
+                                advance((float) a.getAnimatedValue());
+                                if (finished) a.cancel();
+                            });
+                            animator.addListener(new AnimatorListenerAdapter() {
+                                @Override
+                                public void onAnimationEnd(Animator animation) {
+                                    finish();
+                                }
+                            });
+                            animator.start();
+                        });
+                    }
+
+                    void finish() {
+                        if (finished) return;
+                        finished = true;
+                        if (step < path.size()) {
+                            clearPreview(active);
+                            onPreviewFinished.accept(false);
+                        }
+                        continuousTransition = false;
+                        transitionRunning = false;
+                        onFinished.run();
+                    }
+                }
+                Sequence sequence = new Sequence();
+                continuousTransition = true;
+                transitionRunning = true;
+                if (!sequence.prepare()) {
+                    continuousTransition = false;
+                    transitionRunning = false;
+                    return false;
+                }
+                sequence.startWhenReady(0);
+                return true;
+            }
+
             boolean animateDirectTab(String tabId, boolean moveLeft, long durationMs,
                     @Nullable android.animation.TimeInterpolator interpolator,
                     Runnable directCommit, Runnable onFinished) {
@@ -2404,6 +2550,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         PrimeSwipeTouchListener primeSwipeTouchListener = new PrimeSwipeTouchListener();
         mPrimeDrawerSwipeListener = primeSwipeTouchListener;
         mPrimeTabTransitionController = primeSwipeTouchListener::animateDirectTab;
+        mPrimeTabSequenceController = primeSwipeTouchListener::animateSequence;
         mPrimeTabTransitionBusy = primeSwipeTouchListener::isTransitionBusy;
 
         for (int type : new int[]{AdapterHolder.MAIN, AdapterHolder.WORK}) {
