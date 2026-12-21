@@ -10,6 +10,7 @@ import app.lawnchair.util.ComponentKeySerializer
 import app.lawnchair.util.IntentSerializer
 import app.lawnchair.util.UserHandlerSerializer
 import com.android.launcher3.util.ComponentKey
+import com.android.launcher3.model.PrimeLauncherAliasResolver
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -22,12 +23,27 @@ class OpenAppGestureHandler(
         when (target) {
             is OpenAppTarget.App -> {
                 val key = target.key
-                launcher.getSystemService<LauncherApps>()?.startMainActivity(
-                    key.componentName,
-                    key.user,
-                    null,
-                    null,
-                )
+                val launcherApps = launcher.getSystemService<LauncherApps>() ?: return
+                // Previously exported action shortcuts can contain an old serialized
+                // component. Resolve a verified alias on demand without rewriting deep links.
+                val component = try {
+                    if (launcherApps.isActivityEnabled(key.componentName, key.user)) {
+                        key.componentName
+                    } else {
+                        PrimeLauncherAliasResolver.findChanges(
+                            launcher, key.componentName.packageName, key.user,
+                        ).replacements[key.componentName] ?: key.componentName
+                    }
+                } catch (_: SecurityException) {
+                    return
+                }
+                try {
+                    launcherApps.startMainActivity(component, key.user, null, null)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    // The alias can change again before launch.
+                } catch (_: SecurityException) {
+                    // The target or profile is no longer available.
+                }
             }
 
             is OpenAppTarget.Shortcut -> {

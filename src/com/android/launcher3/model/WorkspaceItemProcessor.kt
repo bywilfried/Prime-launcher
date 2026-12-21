@@ -90,6 +90,7 @@ class WorkspaceItemProcessor(
 ) {
 
     private val loadedItems = IntSparseArrayMap<ItemInfo>()
+    private val reconciledAliasPackages = mutableSetOf<PackageUserKey>()
 
     private val tempPackageKey = PackageUserKey(null, null)
 
@@ -253,6 +254,11 @@ class WorkspaceItemProcessor(
                 val aliasChanges = PrimeLauncherAliasResolver.findChanges(context, targetPkg, c.user)
                 val replacement = aliasChanges.replacements[cn]
                 if (replacement != null) {
+                    if (reconciledAliasPackages.add(PackageUserKey(targetPkg, c.user))) {
+                        app.lawnchair.prime.drawer.PrimeAppAliasMigration.migrate(
+                            context, aliasChanges.replacements, c.user,
+                        )
+                    }
                     intent = Intent(intent).setComponent(replacement)
                     c.restoreFlag = 0
                     c.updater().put(Favorites.INTENT, intent.toUri(0)).commit()

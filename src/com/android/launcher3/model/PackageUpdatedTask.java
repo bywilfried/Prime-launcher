@@ -74,7 +74,7 @@ import app.lawnchair.deck.LawndeckManager;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
-import app.lawnchair.prime.drawer.PrimeDrawerTabsRepository;
+import app.lawnchair.prime.drawer.PrimeAppAliasMigration;
 
 /**
  * Handles updates due to changes in package manager (app installed/updated/removed)
@@ -146,13 +146,7 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                 pendingAliases.addAll(changes.pending);
             }
             if (!aliasReplacements.isEmpty()) {
-                new PrimeDrawerTabsRepository(context).migrateAppAliases(aliasReplacements, mUser);
-                try {
-                    PreferenceManager2.INSTANCE.get(context)
-                            .migrateAppAliasPreferences(aliasReplacements, mUser);
-                } catch (RuntimeException e) {
-                    Log.w(TAG, "Could not migrate hidden-app or gesture preferences", e);
-                }
+                PrimeAppAliasMigration.migrate(context, aliasReplacements, mUser);
             }
         }
 

@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import app.lawnchair.prime.drawer.PrimeDrawerTabsRepository;
+import app.lawnchair.prime.drawer.PrimeAppAliasMigration;
 
 /**
  * An icon switch can disable one activity-alias and enable another, sometimes in two
@@ -95,7 +95,6 @@ public final class PrimeLauncherAliasResolver {
     public static void reconcileDrawer(Context context, UserHandle user,
             List<LauncherActivityInfo> activities) {
         if (!Process.myUserHandle().equals(user)) return;
-        PrimeDrawerTabsRepository repository = new PrimeDrawerTabsRepository(context);
         Set<ComponentName> active = new HashSet<>();
         Set<String> installed = new HashSet<>();
         for (LauncherActivityInfo info : activities) {
@@ -103,7 +102,7 @@ public final class PrimeLauncherAliasResolver {
             installed.add(info.getComponentName().getPackageName());
         }
         Set<String> candidates = new HashSet<>();
-        for (ComponentKey key : repository.getStoredAppKeys()) {
+        for (ComponentKey key : PrimeAppAliasMigration.getStoredKeys(context)) {
             if (user.equals(key.user) && !active.contains(key.componentName)
                     && installed.contains(key.componentName.getPackageName())) {
                 candidates.add(key.componentName.getPackageName());
@@ -111,7 +110,7 @@ public final class PrimeLauncherAliasResolver {
         }
         for (String packageName : candidates) {
             Changes changes = findChanges(context, packageName, user);
-            repository.migrateAppAliases(changes.replacements, user);
+            PrimeAppAliasMigration.migrate(context, changes.replacements, user);
         }
     }
 }

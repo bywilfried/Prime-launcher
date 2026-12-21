@@ -2,6 +2,7 @@ package app.lawnchair.data.iconoverride
 
 import android.content.Context
 import android.os.UserHandle
+import androidx.room.withTransaction
 import app.lawnchair.data.AppDatabase
 import app.lawnchair.icons.picker.IconPickerItem
 import com.android.launcher3.LauncherAppState
@@ -63,6 +64,29 @@ class IconOverrideRepository @Inject constructor(
         dao.delete(target)
         _overridesMap = _overridesMap - target
         updatePackageQueue.offer(target)
+    }
+
+    /** Runs on the model worker before the package icon cache is rebuilt. */
+    suspend fun migrateAliasOverrides(replacements: Map<ComponentKey, ComponentKey>) {
+        if (replacements.isEmpty()) return
+        val database = AppDatabase.INSTANCE.get(context)
+        val updated = database.withTransaction {
+            val entries = dao.getAll().associateBy { it.target }.toMutableMap()
+            var changed = false
+            for ((old, replacement) in replacements) {
+                val previous = entries.remove(old) ?: continue
+                if (replacement !in entries) {
+                    val migrated = previous.copy(target = replacement)
+                    dao.insert(migrated)
+                    entries[replacement] = migrated
+                }
+                dao.delete(old)
+                changed = true
+            }
+            if (changed) entries.mapValues { it.value.iconPickerItem } else null
+        }
+        // Keep the live map fresh before the model asks for the new component's icon.
+        if (updated != null) _overridesMap = updated
     }
 
     fun observeTarget(target: ComponentKey) = dao.observeTarget(target)

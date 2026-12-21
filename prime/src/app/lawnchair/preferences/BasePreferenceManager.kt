@@ -348,6 +348,7 @@ sealed class BasePreferenceManager(private val context: Context) : SharedPrefere
             prefsMap[key] = this
         }
 
+        @Synchronized
         override fun get() = HashMap(valueMap)
 
         override fun set(newValue: Map<K, V>) {
@@ -360,6 +361,7 @@ sealed class BasePreferenceManager(private val context: Context) : SharedPrefere
         open fun flattenValue(value: V) = value.toString()
         abstract fun unflattenValue(value: String): V
 
+        @Synchronized
         operator fun set(key: K, value: V?) {
             if (value != null) {
                 valueMap[key] = value
@@ -369,16 +371,31 @@ sealed class BasePreferenceManager(private val context: Context) : SharedPrefere
             saveChanges()
         }
 
+        /** Replace keys in one write, retaining an existing destination preference. */
+        @Synchronized
+        fun remapKeys(replacements: Map<K, K>) {
+            var changed = false
+            for ((old, replacement) in replacements) {
+                if (old == replacement) continue
+                val value = valueMap.remove(old) ?: continue
+                if (!valueMap.containsKey(replacement)) valueMap[replacement] = value
+                changed = true
+            }
+            if (changed) saveChanges()
+        }
+
         private fun saveChanges() {
             val obj = JSONObject()
             valueMap.entries.forEach { obj.put(flattenKey(it.key), flattenValue(it.value)) }
             editSp { putString(key, obj.toString()) }
         }
 
+        @Synchronized
         operator fun get(key: K): V? {
             return valueMap[key]
         }
 
+        @Synchronized
         fun clear() {
             valueMap.clear()
             saveChanges()

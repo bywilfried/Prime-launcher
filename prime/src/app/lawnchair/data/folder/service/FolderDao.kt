@@ -28,6 +28,37 @@ interface FolderDao {
     @Transaction
     fun getAllFoldersWithItems(): Flow<List<FolderWithItems>>
 
+    @Query("SELECT * FROM FolderItems ORDER BY rank ASC, id ASC")
+    suspend fun getAllFolderItems(): List<FolderItemEntity>
+
+    @Query("UPDATE FolderItems SET item_info = :replacement WHERE id = :id")
+    suspend fun replaceItemComponent(id: Int, replacement: String)
+
+    @Query("DELETE FROM FolderItems WHERE id = :id")
+    suspend fun deleteFolderItem(id: Int)
+
+    /** Preserve each folder's id and the item's rank; collapse duplicate alias entries. */
+    @Transaction
+    suspend fun migrateAliasItems(replacements: Map<String, String>) {
+        if (replacements.isEmpty()) return
+        val folders = getAllFolderItems().groupBy { it.folderId }
+        for (items in folders.values) {
+            val existing = items.mapNotNull { it.componentKey }.toMutableSet()
+            for (item in items) {
+                val old = item.componentKey ?: continue
+                val replacement = replacements[old] ?: continue
+                if (old == replacement) continue
+                if (replacement in existing) {
+                    deleteFolderItem(item.id)
+                } else {
+                    replaceItemComponent(item.id, replacement)
+                    existing.add(replacement)
+                }
+                existing.remove(old)
+            }
+        }
+    }
+
     @Query("SELECT MAX(rank) FROM Folders")
     suspend fun getMaxFolderRank(): Int?
 

@@ -106,6 +106,18 @@ class LawnchairPredictionStore(
         }
     }
 
+    /** Keep repeated launch entries for ranking, but deduplicate dismissed predictions. */
+    fun remapKeys(replacements: Map<String, String>) {
+        synchronized(lock) {
+            val mapped = cache.map { replacements[it] ?: it }
+            val updated = if (isOrdered) mapped else mapped.distinct()
+            if (updated != cache) {
+                cache = updated.toMutableList()
+                save()
+            }
+        }
+    }
+
     private fun load(): MutableList<String> {
         return preference.firstBlocking()
             .filter { it.isNotEmpty() }

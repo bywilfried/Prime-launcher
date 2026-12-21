@@ -33,6 +33,7 @@ import app.lawnchair.data.Converters
 import app.lawnchair.font.FontCache
 import app.lawnchair.gestures.config.GestureHandlerConfig
 import app.lawnchair.gestures.handlers.SleepMode
+import app.lawnchair.gestures.handlers.OpenAppTarget
 import app.lawnchair.gestures.type.GestureType
 import app.lawnchair.hotseat.HotseatMode
 import app.lawnchair.icons.CustomAdaptiveIconDrawable
@@ -1006,6 +1007,29 @@ class PreferenceManager2 @Inject constructor(
             .launchIn(scope)
     }
 
+    private fun gestureOwner(key: String): ComponentKey? {
+        val suffix = key.substringAfterLast(':', "")
+        if (GestureType.entries.none { it.name == suffix }) return null
+        return ComponentKey.fromString(key.substringBeforeLast(':'))
+    }
+
+    private fun isGesturePreference(key: String): Boolean =
+        key.endsWith("_gesture_handler") || gestureOwner(key) != null
+
+    /** All persisted component references needed to recover an icon switch at cold start. */
+    fun getStoredAliasKeys(): Set<ComponentKey> {
+        val prefs = getCachedPreferences()
+        val result = prefs[stringSetPreferencesKey("hidden_apps")].orEmpty()
+            .mapNotNullTo(mutableSetOf(), ComponentKey::fromString)
+        for ((key, value) in prefs.asMap()) {
+            if (value !is String || !isGesturePreference(key.name)) continue
+            gestureOwner(key.name)?.let(result::add)
+            val config = GestureHandlerConfig.fromString(value) as? GestureHandlerConfig.OpenApp
+            (config?.target as? OpenAppTarget.App)?.key?.let(result::add)
+        }
+        return result
+    }
+
     /** Called by the model worker, before rebinding apps after a manifest alias switch. */
     fun migrateAppAliasPreferences(
         aliases: Map<android.content.ComponentName, android.content.ComponentName>,
@@ -1030,6 +1054,19 @@ class PreferenceManager2 @Inject constructor(
                         if (prefs[newKey] == null) prefs[newKey] = value
                         prefs.remove(oldKey)
                     }
+                }
+                // A gesture can belong to another icon or the home screen and still
+                // launch the old alias. Update its typed target, not arbitrary JSON strings.
+                for ((key, value) in prefs.asMap().toMap()) {
+                    if (value !is String || !isGesturePreference(key.name)) continue
+                    val config = GestureHandlerConfig.fromString(value) as? GestureHandlerConfig.OpenApp
+                        ?: continue
+                    val target = config.target as? OpenAppTarget.App ?: continue
+                    if (target.key.user != user) continue
+                    val replacement = aliases[target.key.componentName] ?: continue
+                    prefs[stringPreferencesKey(key.name)] = GestureHandlerConfig.toString(
+                        config.copy(target = OpenAppTarget.App(ComponentKey(replacement, user))),
+                    )
                 }
             }
         }
