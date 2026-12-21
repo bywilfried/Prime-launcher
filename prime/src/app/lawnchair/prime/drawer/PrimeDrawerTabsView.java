@@ -388,25 +388,43 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
                         + " resolved=" + String.format("#%08X", resolvedColor));
     }
 
-    private void applyPillSelectionStyle(
-            TextView pill, boolean selected, @Nullable Integer selectedColor, String tabId) {
+    private static class PillStyle {
+        final GradientDrawable background;
+        final int textColor;
+
+        PillStyle(GradientDrawable background, int textColor) {
+            this.background = background;
+            this.textColor = textColor;
+        }
+
+        void apply(TextView pill) {
+            pill.setTextColor(textColor);
+            pill.setBackground(background);
+        }
+    }
+
+    private PillStyle createPillStyle(boolean selected, @Nullable Integer selectedColor,
+            String tabId, boolean recordDebug) {
         GradientDrawable background = new GradientDrawable();
         background.setShape(GradientDrawable.RECTANGLE);
         background.setCornerRadius(dp(16));
+        int color;
         if (selected) {
             Integer modeTabColor = resolveModeTabColor();
-            int activeColor = selectedColor != null
+            color = selectedColor != null
                     ? selectedColor
                     : modeTabColor != null ? modeTabColor : resolveDefaultTabColor();
-            recordActiveTabColorSource(selectedColor, modeTabColor, activeColor);
-            background.setColor(activeColor);
-            pill.setTextColor(resolveTabTextColor(activeColor, true, tabId));
+            if (recordDebug) recordActiveTabColorSource(selectedColor, modeTabColor, color);
         } else {
-            int inactiveColor = resolveInactiveTabColor();
-            background.setColor(inactiveColor);
-            pill.setTextColor(resolveTabTextColor(inactiveColor, false, tabId));
+            color = resolveInactiveTabColor();
         }
-        pill.setBackground(background);
+        background.setColor(color);
+        return new PillStyle(background, resolveTabTextColor(color, selected, tabId));
+    }
+
+    private void applyPillSelectionStyle(
+            TextView pill, boolean selected, @Nullable Integer selectedColor, String tabId) {
+        createPillStyle(selected, selectedColor, tabId, true).apply(pill);
     }
 
     private void commitSwipeTab(FloatingHeaderView parent, boolean swipeLeft) {
@@ -517,8 +535,45 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
 
         boolean started;
         if (path.size() > 1) {
-            started = container.animatePrimeTabSequence(path, direction > 0,
-                    this::setSwipePreviewTab, this::commitAnimatedTab, finish);
+            PrimeDrawerTabsConfiguration configuration = mRepository.getConfiguration();
+            String initialTab = configuration.getSelectedTabId();
+            int[] scrollPositions = new int[path.size() + 1];
+            TextView[] pills = new TextView[path.size() + 1];
+            PillStyle[] activeStyles = new PillStyle[pills.length];
+            PillStyle[] inactiveStyles = new PillStyle[pills.length];
+            scrollPositions[0] = getScrollX();
+            // Resolve theme colors and drawables up front. Motion must not re-read the
+            // theme or restyle every pill whenever it passes a category boundary.
+            for (int i = 0; i < pills.length; i++) {
+                String id = i == 0 ? initialTab : path.get(i - 1);
+                if (i > 0) scrollPositions[i] = getCenteredScrollX(id);
+                View view = mTabsContainer.findViewWithTag(id);
+                if (!(view instanceof TextView)) continue;
+                pills[i] = (TextView) view;
+                Integer color = null;
+                for (PrimeDrawerTab tab : configuration.getTabs()) {
+                    if (id.equals(tab.getId())) {
+                        color = tab.getVisualOverrides().getTabColor();
+                        break;
+                    }
+                }
+                activeStyles[i] = createPillStyle(true, color, id, false);
+                inactiveStyles[i] = createPillStyle(false, color, id, false);
+            }
+            int[] lastPill = {0};
+            started = container.animatePrimeTabSequence(path, direction > 0, position -> {
+                int from = Math.min(path.size() - 1, (int) (float) position);
+                float fraction = position - from;
+                scrollTo(Math.round(scrollPositions[from] +
+                        (scrollPositions[from + 1] - scrollPositions[from]) * fraction), 0);
+                int nearest = Math.min(path.size(), Math.round(position));
+                if (nearest != lastPill[0]) {
+                    int previous = lastPill[0];
+                    if (pills[previous] != null) inactiveStyles[previous].apply(pills[previous]);
+                    if (pills[nearest] != null) activeStyles[nearest].apply(pills[nearest]);
+                    lastPill[0] = nearest;
+                }
+            }, () -> commitAnimatedTab(finalTabId), finish);
         } else {
             setSwipePreviewTab(finalTabId);
             started = container.animatePrimeTabSelection(finalTabId, direction > 0,

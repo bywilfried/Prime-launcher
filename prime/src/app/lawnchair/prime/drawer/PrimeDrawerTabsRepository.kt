@@ -29,9 +29,21 @@ class PrimeDrawerTabsRepository(context: Context) {
     }
 
     fun getConfiguration(): PrimeDrawerTabsConfiguration {
-        val configuration = decode(prefs.getString(PREF_CONFIGURATION, null))
+        // The app filter and icon binders read this for every app. Parsing the full JSON
+        // on every lookup is especially expensive when preparing several category pages.
+        // The decoder depends only on the persisted string; comparing it on every read
+        // also invalidates the process-wide cache for edits, restores and mode changes.
+        val raw = prefs.getString(PREF_CONFIGURATION, null)
+        val cached = decodedConfiguration
+        val configuration = if (cached != null && cached.raw == raw) {
+            cached.configuration
+        } else {
+            decode(raw).also { decodedConfiguration = DecodedConfiguration(raw, it) }
+        }
         val selectedTabId = prefs.getString(PREF_SELECTED_TAB, null)
-        return if (selectedTabId != null && configuration.tabs.any { it.id == selectedTabId }) {
+        return if (selectedTabId != null && selectedTabId != configuration.selectedTabId &&
+            configuration.tabs.any { it.id == selectedTabId }
+        ) {
             configuration.copy(selectedTabId = selectedTabId)
         } else {
             configuration
@@ -676,7 +688,13 @@ class PrimeDrawerTabsRepository(context: Context) {
         return "tab_$suffix"
     }
 
+    private data class DecodedConfiguration(
+        val raw: String?,
+        val configuration: PrimeDrawerTabsConfiguration,
+    )
+
     companion object {
+        @Volatile private var decodedConfiguration: DecodedConfiguration? = null
         const val ALL_TAB_ID = "system_all"
         const val UNCLASSIFIED_TAB_ID = "system_unclassified"
         const val PREF_CONFIGURATION = "prime_drawer_tabs_configuration"

@@ -1730,16 +1730,16 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     private interface PrimeTabSequenceController {
-        boolean animate(List<String> path, boolean moveLeft, Consumer<String> onStepStarted,
-                Consumer<String> onStepCommit, Runnable onFinished);
+        boolean animate(List<String> path, boolean moveLeft, Consumer<Float> onProgress,
+                Runnable onCommit, Runnable onFinished);
     }
 
     /** Slides across neighboring categories on a single animation timeline. */
     public boolean animatePrimeTabSequence(@NonNull List<String> path, boolean moveLeft,
-            @NonNull Consumer<String> onStepStarted, @NonNull Consumer<String> onStepCommit,
+            @NonNull Consumer<Float> onProgress, @NonNull Runnable onCommit,
             @NonNull Runnable onFinished) {
         return mPrimeTabSequenceController != null && mPrimeTabSequenceController.animate(
-                path, moveLeft, onStepStarted, onStepCommit, onFinished);
+                path, moveLeft, onProgress, onCommit, onFinished);
     }
 
     public boolean isPrimeTabTransitionInProgress() {
@@ -1794,6 +1794,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             private boolean previewDirectionLeft;
             private boolean transitionRunning;
             private boolean continuousTransition;
+            private boolean capturingSequencePage;
             private boolean previewLayoutReady;
             private boolean transitionPending;
             private float pendingStartDx;
@@ -1875,12 +1876,13 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     // its first layout. Otherwise the two translated RecyclerViews can expose
                     // visibly different row/column geometry at their shared edge.
                     PrimePreparedDrawerPage preparedPage =
-                            preparePrimeSwipePage(tabId);
+                            capturingSequencePage ? buildPrimePreparedDrawerPage(tabId)
+                                    : preparePrimeSwipePage(tabId);
                     // B must be laid out inside B's final container geometry before any visible
                     // horizontal motion. Previously the page content was prepared for B while its
                     // parent still used A's side/top geometry, so the same persistent page could
                     // visibly settle when the parent caught up.
-                    applyPreparedPrimePageGeometry(preparedPage);
+                    if (!capturingSequencePage) applyPreparedPrimePageGeometry(preparedPage);
                     previewAdapter.setAppsPerRow(preparedPage.appsPerRow);
                     previewAdapter.setPrimePreparedVisualOverrides(
                             preparedPage.visualOverrides);
@@ -1915,10 +1917,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     previewPage.setTranslationY(0f);
 
                     PrimePreparedDrawerPage preparedPage =
-                            preparePrimeSwipePage(tabId);
+                            capturingSequencePage ? buildPrimePreparedDrawerPage(tabId)
+                                    : preparePrimeSwipePage(tabId);
                     // Persistent pages alternate roles after every commit, so destination geometry
                     // must also be installed when reusing the former active page as the new spare.
-                    applyPreparedPrimePageGeometry(preparedPage);
+                    if (!capturingSequencePage) applyPreparedPrimePageGeometry(preparedPage);
                     previewAdapter.setAppsPerRow(preparedPage.appsPerRow);
                     previewAdapter.setPrimePreparedVisualOverrides(
                             preparedPage.visualOverrides);
@@ -1934,10 +1937,10 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     // Capture the exact model ordering materialized by the preview. The selected
                     // live list receives this immutable ordering at commit, so it does not make a
                     // second independent custom-order decision for the same destination.
-                    PrimePreparedDrawerPage preparedPageWithContent =
-                            preparePrimeSwipePage(tabId).withContent(
-                                    previewAppsList.getPrimePreparedContent());
-                    mPrimePreparedSwipePage = preparedPageWithContent;
+                    if (!capturingSequencePage) {
+                        mPrimePreparedSwipePage = preparePrimeSwipePage(tabId).withContent(
+                                previewAppsList.getPrimePreparedContent());
+                    }
                     // A reused preview can retain the previous category's scroll position.
                     // Always present a newly targeted Prime category from its top edge.
                     previewPage.stopScroll();
@@ -2326,101 +2329,211 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             }
 
             boolean animateSequence(List<String> destinations, boolean moveLeft,
-                    Consumer<String> onStepStarted, Consumer<String> onStepCommit,
-                    Runnable onFinished) {
+                    Consumer<Float> onProgress, Runnable directCommit, Runnable onFinished) {
                 if (isTransitionBusy() || destinations.size() < 2 || !isInAllApps()) return false;
                 AllAppsRecyclerView initialPage = getPrimeVisibleRecyclerView(
                         mAH.get(AdapterHolder.MAIN).mRecyclerView);
-                if (initialPage == null || initialPage.getWidth() == 0) return false;
-
-                // Reuse the two persistent RecyclerViews. Only the initial destination needs
-                // a readiness wait; subsequent pages are configured at their offscreen edge
-                // in the frame that promotes the previous page, before the next traversal.
+                if (initialPage == null || initialPage.getWidth() == 0
+                        || initialPage.getHeight() == 0
+                        || !(initialPage.getParent() instanceof android.widget.FrameLayout)) {
+                    return false;
+                }
                 final List<String> path = new ArrayList<>(destinations);
+                final android.widget.FrameLayout viewport =
+                        (android.widget.FrameLayout) initialPage.getParent();
+                final int count = path.size();
+                final String finalTab = path.get(count - 1);
+                final float direction = moveLeft ? 1f : -1f;
+                final int originalWidth = initialPage.getWidth();
+                final int originalHeight = initialPage.getHeight();
+                // Only transient reduced-resolution images of the intermediate pages are
+                // retained. Reuse the same offscreen RecyclerView for rendering all of them.
+                // Bound bitmap memory across the whole route, even with many categories.
+                final double scale = Math.min(0.5,
+                        Math.sqrt((12d * 1024d * 1024d) /
+                                (4d * originalWidth * originalHeight * (count - 1))));
+                final int bitmapWidth = Math.max(1, (int) (originalWidth * scale));
+                final int bitmapHeight = Math.max(1, (int) (originalHeight * scale));
                 class Sequence {
-                    AllAppsRecyclerView active = initialPage;
-                    int step;
-                    boolean finished;
+                    final ArrayList<Bitmap> images = new ArrayList<>();
+                    final int[] backgrounds = new int[count + 1];
                     final int generation = mPrimeDirectSelectionGeneration;
+                    final long startedAt = android.os.SystemClock.uptimeMillis();
+                    boolean finished;
+                    boolean committed;
+                    float position;
+                    View strip;
 
                     boolean valid() {
                         return isAttachedToWindow() && isInAllApps() && !isSearching()
                                 && generation == mPrimeDirectSelectionGeneration
-                                && active.isAttachedToWindow();
+                                && initialPage.getParent() == viewport;
                     }
 
-                    boolean prepare() {
-                        if (!valid()) return false;
-                        String id = path.get(step);
-                        swipeLeft = moveLeft;
-                        previewDirectionLeft = moveLeft;
-                        startBackground = getBottomSheetBackgroundColor();
-                        targetBackground = resolvePreviewBackground(id);
-                        if (!ensurePreviewPage(active, id) || previewPage == null) return false;
-                        active.stopScroll();
-                        onStepStarted.accept(id);
-                        previewStarted = true;
-                        setProgress(active, 0f);
-                        return true;
-                    }
-
-                    void advance(float position) {
+                    void prepareNext() {
                         if (finished) return;
                         if (!valid()) {
                             finish();
                             return;
                         }
-                        // A single linear clock drives the entire strip. There is no easing
-                        // or animator restart at category boundaries. If a frame is late, use
-                        // the current timeline position rather than waiting on each category.
-                        while (step < path.size() && position >= step + 1f) {
-                            if (previewPage == null || !path.get(step).equals(previewTabId)) {
+                        int step = images.size();
+                        if (step == count - 1) {
+                            prepareFinal();
+                            return;
+                        }
+                        // Materialize the intermediate page while it is completely offscreen.
+                        // No preference changes, live page promotion or background changes.
+                        String id = path.get(step);
+                        capturingSequencePage = true;
+                        Bitmap bitmap = null;
+                        try {
+                            if (!ensurePreviewPage(initialPage, id) || previewPage == null) {
                                 finish();
                                 return;
                             }
-                            setProgress(active, (moveLeft ? -1f : 1f) * active.getWidth());
-                            AllAppsRecyclerView arrived = previewPage;
-                            onStepCommit.accept(path.get(step));
-                            promoteArrivedPage(active);
-                            active = arrived;
-                            onPreviewFinished.accept(true);
-                            step++;
-                            if (step < path.size() && !prepare()) {
-                                finish();
-                                return;
-                            }
+                            previewPage.measure(
+                                    View.MeasureSpec.makeMeasureSpec(originalWidth,
+                                            View.MeasureSpec.EXACTLY),
+                                    View.MeasureSpec.makeMeasureSpec(originalHeight,
+                                            View.MeasureSpec.EXACTLY));
+                            previewPage.layout(initialPage.getLeft(), initialPage.getTop(),
+                                    initialPage.getLeft() + originalWidth,
+                                    initialPage.getTop() + originalHeight);
+                            bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight,
+                                    Bitmap.Config.ARGB_8888);
+                            Canvas canvas = new Canvas(bitmap);
+                            canvas.scale((float) bitmapWidth / originalWidth,
+                                    (float) bitmapHeight / originalHeight);
+                            Rect clip = previewPage.getClipBounds();
+                            if (clip != null) canvas.clipRect(clip);
+                            previewPage.draw(canvas);
+                            bitmap.prepareToDraw();
+                            images.add(bitmap);
+                            bitmap = null;
+                            backgrounds[step + 1] = resolvePreviewBackground(id);
+                            // Hide the staging page until it has the actual final destination.
+                            previewPage.setVisibility(INVISIBLE);
+                        } catch (RuntimeException | OutOfMemoryError error) {
+                            // E.g. a drawable requiring a hardware canvas or insufficient
+                            // memory. Never leave the drawer locked or a half-drawn page visible.
+                            if (bitmap != null) bitmap.recycle();
+                            Log.w(TAG, "Could not render category transition preview", error);
+                            finish();
+                            return;
+                        } finally {
+                            capturingSequencePage = false;
                         }
-                        if (step < path.size()) {
-                            float fraction = Math.max(0f, Math.min(1f, position - step));
-                            setProgress(active, (moveLeft ? -1f : 1f)
-                                    * active.getWidth() * fraction);
-                        }
+                        // Yield between preparations so the UI can still process input and
+                        // lifecycle events. Once motion starts there is no more preparation.
+                        postOnAnimation(this::prepareNext);
                     }
 
-                    void startWhenReady(int attempt) {
+                    void prepareFinal() {
+                        backgrounds[count] = resolvePreviewBackground(finalTab);
+                        if (!ensurePreviewPage(initialPage, finalTab) || previewPage == null) {
+                            finish();
+                            return;
+                        }
+                        AllAppsRecyclerView finalPage = previewPage;
+                        // The live destination is prepared before the strip moves, and is
+                        // promoted only once, after reaching the final position.
+                        finalPage.setVisibility(INVISIBLE);
+                        awaitFinalLayout(finalPage, 0);
+                    }
+
+                    void awaitFinalLayout(AllAppsRecyclerView finalPage, int attempt) {
                         postOnAnimation(() -> {
                             if (finished) return;
-                            if (!valid() || previewPage == null) {
+                            if (!valid() || previewPage != finalPage
+                                    || !finalTab.equals(previewTabId)) {
                                 finish();
                                 return;
                             }
-                            if (!previewPage.isLaidOut() || previewPage.isLayoutRequested()) {
-                                if (attempt < 5) startWhenReady(attempt + 1);
+                            if (!finalPage.isLaidOut() || finalPage.isLayoutRequested()) {
+                                if (attempt < 5) awaitFinalLayout(finalPage, attempt + 1);
                                 else finish();
                                 return;
                             }
-                            ValueAnimator animator = ValueAnimator.ofFloat(0f, path.size());
-                            // A short whole-route budget, with roughly 60 ms per page on
-                            // typical jumps and no deliberate pause at intermediate tabs.
-                            animator.setDuration(Math.max(240L, Math.min(520L, path.size() * 65L)));
+                            startMotion(finalPage);
+                        });
+                    }
+
+                    void startMotion(AllAppsRecyclerView finalPage) {
+                        // The middle pages share a single lightweight drawing surface.
+                        // The current and final pages remain real RecyclerViews.
+                        strip = new View(getContext()) {
+                            final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+                            final RectF rect = new RectF();
+
+                            @Override
+                            protected void onDraw(Canvas canvas) {
+                                super.onDraw(canvas);
+                                if (finished) return;
+                                float width = getWidth();
+                                int first = Math.max(1, (int) Math.floor(position));
+                                int last = Math.min(count - 1, (int) Math.ceil(position));
+                                for (int i = first; i <= last; i++) {
+                                    float left = direction * (i - position) * width;
+                                    rect.set(left, 0f, left + width, getHeight());
+                                    canvas.drawBitmap(images.get(i - 1), null, rect, paint);
+                                }
+                            }
+                        };
+                        strip.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                        strip.setTranslationY(initialPage.getTranslationY());
+                        viewport.addView(strip, new android.widget.FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT));
+                        finalPage.setTranslationX(direction * count * Math.max(1, initialPage.getWidth()));
+                        finalPage.setVisibility(VISIBLE);
+                        // Let the overlay receive its layout before starting the clock.
+                        postOnAnimation(() -> {
+                            if (finished) return;
+                            if (!valid() || strip == null || !strip.isLaidOut()) {
+                                finish();
+                                return;
+                            }
+                            int width = Math.max(1, initialPage.getWidth());
+                            finalPage.setTranslationX(direction * count * width);
+                            appendPrimeSwipeDebug("SEQUENCE_READY pages=" + count
+                                    + " prepMs=" + (android.os.SystemClock.uptimeMillis() - startedAt),
+                                    null, null);
+                            ValueAnimator animator = ValueAnimator.ofFloat(0f, count);
+                            animator.setDuration(Math.max(260L, Math.min(700L, count * 85L)));
                             animator.setInterpolator(new android.view.animation.LinearInterpolator());
                             animator.addUpdateListener(a -> {
-                                advance((float) a.getAnimatedValue());
-                                if (finished) a.cancel();
+                                if (!valid()) {
+                                    a.cancel();
+                                    return;
+                                }
+                                position = (float) a.getAnimatedValue();
+                                initialPage.setTranslationX(-direction * position * width);
+                                finalPage.setTranslationX(direction * (count - position) * width);
+                                strip.invalidate();
+                                int from = Math.min(count - 1, (int) position);
+                                mPrimeSwipeBackgroundColor = ColorUtils.blendARGB(
+                                        backgrounds[from], backgrounds[from + 1], position - from);
+                                invalidate();
+                                if (mScrimView != null) mScrimView.invalidate();
+                                onProgress.accept(position);
                             });
                             animator.addListener(new AnimatorListenerAdapter() {
+                                boolean cancelled;
+
+                                @Override
+                                public void onAnimationCancel(Animator animation) {
+                                    cancelled = true;
+                                }
+
                                 @Override
                                 public void onAnimationEnd(Animator animation) {
+                                    if (!cancelled && valid() && previewPage == finalPage) {
+                                        finalPage.setTranslationX(0f);
+                                        directCommit.run();
+                                        promoteArrivedPage(initialPage);
+                                        committed = true;
+                                        onPreviewFinished.accept(true);
+                                    }
                                     finish();
                                 }
                             });
@@ -2431,8 +2544,16 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     void finish() {
                         if (finished) return;
                         finished = true;
-                        if (step < path.size()) {
-                            clearPreview(active);
+                        if (strip != null) {
+                            viewport.removeView(strip);
+                            strip = null;
+                        }
+                        // Do not recycle bitmaps that may still be referenced by a pending
+                        // RenderThread display list. Dropping the references permits GC.
+                        images.clear();
+                        capturingSequencePage = false;
+                        if (!committed) {
+                            clearPreview(initialPage);
                             onPreviewFinished.accept(false);
                         }
                         continuousTransition = false;
@@ -2443,12 +2564,11 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 Sequence sequence = new Sequence();
                 continuousTransition = true;
                 transitionRunning = true;
-                if (!sequence.prepare()) {
-                    continuousTransition = false;
-                    transitionRunning = false;
-                    return false;
-                }
-                sequence.startWhenReady(0);
+                swipeLeft = moveLeft;
+                previewDirectionLeft = moveLeft;
+                initialPage.stopScroll();
+                sequence.backgrounds[0] = getBottomSheetBackgroundColor();
+                postOnAnimation(sequence::prepareNext);
                 return true;
             }
 
