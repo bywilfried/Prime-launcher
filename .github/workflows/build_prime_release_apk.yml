@@ -22,6 +22,7 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$code" =~ ^[0-9]+$ ]]
           echo "PRIME_RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+          echo "PRIME_APK_FILENAME=Prime-Launcher-v$version-Release.apk" >> "$GITHUB_ENV"
           echo "PRIME_VERSION_CODE=$code" >> "$GITHUB_ENV"
           echo "::notice title=Prime Launcher Release Perso::Version v$version (GitHub Run #$GITHUB_RUN_NUMBER)"
           {
@@ -31,7 +32,7 @@ jobs:
             echo "| --- | --- |"
             echo "| Version | **v$version** |"
             echo "| GitHub Actions | Run #$GITHUB_RUN_NUMBER |"
-            echo "| APK | Prime-Launcher-Release.apk |"
+            echo "| APK | Prime-Launcher-v$version-Release.apk |"
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Setup Java
@@ -76,14 +77,14 @@ jobs:
           apk="$(find build/outputs/apk -type f -path '*/release/*' -name '*.apk' -print -quit)"
           test -n "$apk"
           mkdir -p artifact
-          cp "$apk" artifact/Prime-Launcher-Release.apk
+          cp "$apk" "artifact/$PRIME_APK_FILENAME"
 
       - name: Verify APK version
         shell: bash
         run: |
           set -euo pipefail
           aapt="$ANDROID_HOME/build-tools/37.0.0/aapt"
-          badging="$("$aapt" dump badging artifact/Prime-Launcher-Release.apk)"
+          badging="$("$aapt" dump badging "artifact/$PRIME_APK_FILENAME")"
           grep -F "package: name='com.bywilfried.prime'" <<< "$badging"
           grep -F "versionCode='$PRIME_VERSION_CODE'" <<< "$badging"
           grep -F "versionName='$PRIME_RELEASE_VERSION'" <<< "$badging"
@@ -92,5 +93,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Prime-Launcher-Release-APK
-          path: artifact/Prime-Launcher-Release.apk
+          path: artifact/${{ env.PRIME_APK_FILENAME }}
           if-no-files-found: error

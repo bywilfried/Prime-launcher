@@ -38,6 +38,14 @@ jobs:
           distribution: zulu
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+      - name: Read APK version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^VERSION_NAME=//p' version.properties)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "PRIME_FDROID_TEST_APK=Prime-Launcher-v$version-FDroid-Test.apk" >> "$GITHUB_ENV"
+          echo "PRIME_FDROID_UNSIGNED_APK=Prime-Launcher-v$version-FDroid-unsigned.apk" >> "$GITHUB_ENV"
       - name: Inventory source licenses and assets
         run: python3 scripts/audit_source_licenses.py
       - name: Install official F-Droid scanner
@@ -70,7 +78,7 @@ jobs:
           apk="$(find build/outputs/apk -type f -path '*/release/*' -name '*.apk' -print -quit)"
           test -n "$apk"
           mkdir -p unsigned-audit
-          cp "$apk" unsigned-audit/Prime-Launcher-FDroid-unsigned.apk
+          cp "$apk" "unsigned-audit/$PRIME_FDROID_UNSIGNED_APK"
           ./gradlew -PprimeStable=true -PprimeFdroidCheck=true assemblePrimeWithQuickstepFdroidRelease
       - name: Audit native library provenance
         continue-on-error: true
@@ -88,7 +96,7 @@ jobs:
           set -euo pipefail
           mkdir -p fdroid-scanner-report
           set +e
-          fdroid scanner --exit-code --verbose unsigned-audit/Prime-Launcher-FDroid-unsigned.apk > fdroid-scanner-report/apk.log 2>&1
+          fdroid scanner --exit-code --verbose "unsigned-audit/$PRIME_FDROID_UNSIGNED_APK" > fdroid-scanner-report/apk.log 2>&1
           status=$?
           echo "$status" > fdroid-scanner-report/apk.exit
           exit 0
@@ -113,14 +121,14 @@ jobs:
           tools="$ANDROID_HOME/build-tools/37.0.0"
           mkdir -p signed-test
           "$tools/zipalign" -P 16 -f 4 "$apk" "$RUNNER_TEMP/prime-aligned.apk"
-          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$PRIME_KEY_ALIAS" --ks-pass env:PRIME_KEYSTORE_PASSWORD --key-pass env:PRIME_KEY_PASSWORD --out signed-test/Prime-Launcher-FDroid-Test.apk "$RUNNER_TEMP/prime-aligned.apk"
-          "$tools/apksigner" verify signed-test/Prime-Launcher-FDroid-Test.apk
-          "$tools/aapt" dump badging signed-test/Prime-Launcher-FDroid-Test.apk | grep -F "package: name='com.bywilfried.prime.fdroid'"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias "$PRIME_KEY_ALIAS" --ks-pass env:PRIME_KEYSTORE_PASSWORD --key-pass env:PRIME_KEY_PASSWORD --out "signed-test/$PRIME_FDROID_TEST_APK" "$RUNNER_TEMP/prime-aligned.apk"
+          "$tools/apksigner" verify "signed-test/$PRIME_FDROID_TEST_APK"
+          "$tools/aapt" dump badging "signed-test/$PRIME_FDROID_TEST_APK" | grep -F "package: name='com.bywilfried.prime.fdroid'"
       - name: Upload signed test APK
         uses: actions/upload-artifact@v7
         with:
           name: Prime-Launcher-FDroid-Test
-          path: signed-test/Prime-Launcher-FDroid-Test.apk
+          path: signed-test/${{ env.PRIME_FDROID_TEST_APK }}
           if-no-files-found: error
       - name: Upload audit outputs
         if: always()

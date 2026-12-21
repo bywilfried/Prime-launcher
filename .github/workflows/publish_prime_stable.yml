@@ -36,6 +36,7 @@ jobs:
             test "$?" -eq 2
           fi
           echo "PRIME_RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+          echo "PRIME_APK_FILENAME=Prime-Launcher-v$version-Stable.apk" >> "$GITHUB_ENV"
           echo "PRIME_VERSION_CODE=$code" >> "$GITHUB_ENV"
 
       - name: Setup Java
@@ -80,13 +81,13 @@ jobs:
           apk="$(find build/outputs/apk -type f -path '*/release/*' -name '*.apk' -print -quit)"
           test -n "$apk"
           mkdir -p artifact
-          cp "$apk" artifact/Prime-Launcher-Stable.apk
+          cp "$apk" "artifact/$PRIME_APK_FILENAME"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
           name: Prime-Launcher-Stable-APK
-          path: artifact/Prime-Launcher-Stable.apk
+          path: artifact/${{ env.PRIME_APK_FILENAME }}
           if-no-files-found: error
 
       - name: Verify APK version
@@ -94,7 +95,7 @@ jobs:
         run: |
           set -euo pipefail
           aapt="$ANDROID_HOME/build-tools/37.0.0/aapt"
-          badging="$("$aapt" dump badging artifact/Prime-Launcher-Stable.apk)"
+          badging="$("$aapt" dump badging "artifact/$PRIME_APK_FILENAME")"
           grep -F "package: name='com.bywilfried.prime.stable'" <<< "$badging"
           grep -F "versionCode='$PRIME_VERSION_CODE'" <<< "$badging"
           grep -F "versionName='$PRIME_RELEASE_VERSION'" <<< "$badging"
@@ -105,4 +106,4 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh release create "v$PRIME_RELEASE_VERSION" artifact/Prime-Launcher-Stable.apk --target "$GITHUB_SHA" --title "Prime Launcher v$PRIME_RELEASE_VERSION" --generate-notes
+          gh release create "v$PRIME_RELEASE_VERSION" "artifact/$PRIME_APK_FILENAME" --target "$GITHUB_SHA" --title "Prime Launcher v$PRIME_RELEASE_VERSION" --generate-notes

@@ -24,6 +24,7 @@ jobs:
           printf -v build_label '%04d' "$GITHUB_RUN_NUMBER"
           dev_version="$version-dev build$build_label"
           echo "PRIME_DEV_VERSION=$dev_version" >> "$GITHUB_ENV"
+          echo "PRIME_APK_FILENAME=Prime-Launcher-v${dev_version// /-}.apk" >> "$GITHUB_ENV"
           echo "PRIME_DEV_CODE=$((code + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
           echo "## Prime Launcher v$dev_version" >> "$GITHUB_STEP_SUMMARY"
           echo "::notice title=Prime Launcher Dev::v$dev_version"
@@ -70,14 +71,14 @@ jobs:
           apk="$(find build/outputs/apk -type f -name '*.apk' -print -quit)"
           test -n "$apk"
           mkdir -p artifact
-          cp "$apk" artifact/Prime-Launcher-Dev.apk
+          cp "$apk" "artifact/$PRIME_APK_FILENAME"
 
       - name: Verify APK version
         shell: bash
         run: |
           set -euo pipefail
           aapt="$ANDROID_HOME/build-tools/37.0.0/aapt"
-          badging="$("$aapt" dump badging artifact/Prime-Launcher-Dev.apk)"
+          badging="$("$aapt" dump badging "artifact/$PRIME_APK_FILENAME")"
           grep -F "package: name='com.bywilfried.prime.debug'" <<< "$badging"
           grep -F "versionCode='$PRIME_DEV_CODE'" <<< "$badging"
           grep -F "versionName='$PRIME_DEV_VERSION'" <<< "$badging"
@@ -86,5 +87,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: Prime-Launcher-Dev-APK
-          path: artifact/Prime-Launcher-Dev.apk
+          path: artifact/${{ env.PRIME_APK_FILENAME }}
           if-no-files-found: error

@@ -383,7 +383,8 @@ androidComponents {
             if (variant.buildType == "debug") {
                 output.versionCode.set(primeDevCode.toInteger())
             }
-            output.outputFileName.set("${primeStable ? 'Prime-Launcher' : 'Lawnchair'}.${output.versionName.get()}.$channel.${variant.buildType}.apk")
+            def apkVersion = output.versionName.get().replace(" ", "-")
+            output.outputFileName.set("Prime-Launcher-v${apkVersion}.$channel.${variant.buildType}.apk")
         }
 
         // Lawnchair-TODO: A better way to sync proto file to the IDE preventing missing or outdated result. Please remove if this is the best solution we have right now
