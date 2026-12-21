@@ -204,6 +204,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     protected RecyclerViewFastScroller mTouchHandler;
     @Nullable private RecyclerView.SimpleOnItemTouchListener mPrimeDrawerSwipeListener;
     @Nullable private PrimeTabTransitionController mPrimeTabTransitionController;
+    @Nullable private BooleanSupplier mPrimeTabTransitionBusy;
     @Nullable private Integer mPrimeSwipeBackgroundColor;
     @Nullable private android.widget.FrameLayout mPrimeSwipeViewport;
 
@@ -1722,17 +1723,32 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     }
 
     private interface PrimeTabTransitionController {
-        boolean animateTo(String tabId, boolean moveLeft, Runnable onCommit);
+        boolean animateTo(String tabId, boolean moveLeft, long durationMs,
+                @Nullable android.animation.TimeInterpolator interpolator,
+                Runnable onCommit, Runnable onFinished);
+    }
+
+    public boolean isPrimeTabTransitionInProgress() {
+        return mPrimeTabTransitionBusy != null && mPrimeTabTransitionBusy.getAsBoolean();
     }
 
     /**
-     * Animates a direct Prime tab click through the same prepared persistent-page transition used
-     * by horizontal swipe. Non-adjacent tabs are still one A -> B transition.
+     * Animates a single destination through the same two persistent pages used by swipes.
+     * onFinished runs after the arrived page has been promoted, so callers may safely
+     * start another adjacent transition without constructing additional RecyclerViews.
      */
     public boolean animatePrimeTabSelection(
-            @NonNull String tabId, boolean moveLeft, @NonNull Runnable onCommit) {
+            @NonNull String tabId, boolean moveLeft, long durationMs,
+            @Nullable android.animation.TimeInterpolator interpolator,
+            @NonNull Runnable onCommit, @NonNull Runnable onFinished) {
         return mPrimeTabTransitionController != null
-                && mPrimeTabTransitionController.animateTo(tabId, moveLeft, onCommit);
+                && mPrimeTabTransitionController.animateTo(
+                        tabId, moveLeft, durationMs, interpolator, onCommit, onFinished);
+    }
+
+    public boolean animatePrimeTabSelection(
+            @NonNull String tabId, boolean moveLeft, @NonNull Runnable onCommit) {
+        return animatePrimeTabSelection(tabId, moveLeft, 220L, null, onCommit, () -> {});
     }
 
     public void setPrimeDrawerSwipeListener(
@@ -2118,6 +2134,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 AllAppsRecyclerView rv = (AllAppsRecyclerView) recycler;
                 switch (e.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        // A new touch must not reset a running programmatic or settling page
+                        // animation (which could otherwise make its spare page active twice).
+                        if (transitionRunning || transitionPending) {
+                            validAppAreaGesture = false;
+                            return true;
+                        }
                         if (!isSwipeEnabled.getAsBoolean()) {
                             validAppAreaGesture = false;
                             horizontalSwipe = false;
@@ -2280,8 +2302,14 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     }
                 }
             }
-            boolean animateDirectTab(String tabId, boolean moveLeft, Runnable directCommit) {
-                if (transitionRunning || transitionPending || tabId == null) return false;
+            boolean isTransitionBusy() {
+                return transitionRunning || transitionPending;
+            }
+
+            boolean animateDirectTab(String tabId, boolean moveLeft, long durationMs,
+                    @Nullable android.animation.TimeInterpolator interpolator,
+                    Runnable directCommit, Runnable onFinished) {
+                if (isTransitionBusy() || tabId == null) return false;
                 AllAppsRecyclerView fallback = mAH.get(AdapterHolder.MAIN).mRecyclerView;
                 AllAppsRecyclerView rv = getPrimeVisibleRecyclerView(fallback);
                 if (rv == null || rv.getWidth() == 0) return false;
@@ -2293,9 +2321,54 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                 if (!ensurePreviewPage(rv, tabId) || previewPage == null) return false;
 
                 previewTabId = tabId;
-                previewStarted = true;
                 transitionRunning = true;
                 rv.stopScroll();
+                if (interpolator != null) {
+                    // In a continuous sequence each reused page has a new dataset. Give it a
+                    // layout pass before exposing it, rather than sliding stale icons onscreen.
+                    startDirectWhenLaidOut(rv, tabId, moveLeft, durationMs, interpolator,
+                            directCommit, onFinished, 0);
+                } else {
+                    startDirectAnimation(rv, tabId, moveLeft, durationMs, null,
+                            directCommit, onFinished);
+                }
+                return true;
+            }
+
+            private void startDirectWhenLaidOut(AllAppsRecyclerView rv, String tabId,
+                    boolean moveLeft, long durationMs,
+                    android.animation.TimeInterpolator interpolator, Runnable directCommit,
+                    Runnable onFinished, int attempt) {
+                postOnAnimation(() -> {
+                    if (previewPage == null || !tabId.equals(previewTabId)) {
+                        transitionRunning = false;
+                        onFinished.run();
+                        return;
+                    }
+                    if (!previewPage.isLaidOut() || previewPage.isLayoutRequested()) {
+                        if (attempt < 5) {
+                            startDirectWhenLaidOut(rv, tabId, moveLeft, durationMs, interpolator,
+                                    directCommit, onFinished, attempt + 1);
+                        } else {
+                            // Do not show partially laid out intermediate pages on slow devices.
+                            // The caller can still select the requested final category directly.
+                            transitionRunning = false;
+                            clearPreview(rv);
+                            onPreviewFinished.accept(false);
+                            onFinished.run();
+                        }
+                        return;
+                    }
+                    startDirectAnimation(rv, tabId, moveLeft, durationMs, interpolator,
+                            directCommit, onFinished);
+                });
+            }
+
+            private void startDirectAnimation(AllAppsRecyclerView rv, String tabId,
+                    boolean moveLeft, long durationMs,
+                    @Nullable android.animation.TimeInterpolator interpolator,
+                    Runnable directCommit, Runnable onFinished) {
+                previewStarted = true;
                 if (!PRIME_SWIPE_DIAG_FREEZE_BACKGROUND) {
                     mPrimeSwipeBackgroundColor = startBackground;
                 }
@@ -2303,7 +2376,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
 
                 int width = Math.max(1, rv.getWidth());
                 ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-                animator.setDuration(220L);
+                animator.setDuration(durationMs);
+                if (interpolator != null) animator.setInterpolator(interpolator);
                 animator.addUpdateListener(animation -> {
                     float progress = (float) animation.getAnimatedValue();
                     setProgress(rv, (moveLeft ? -1f : 1f) * width * progress);
@@ -2312,17 +2386,17 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     @Override
                     public void onAnimationEnd(Animator animation) {
                         transitionRunning = false;
-                        if (previewPage == null) return;
-                        previewPage.setTranslationX(0f);
-                        appendPrimeSwipeDebug("DIRECT_ARRIVED " + tabId, rv, previewPage);
-                        directCommit.run();
-                        promoteArrivedPage(rv);
-                        onPreviewFinished.accept(true);
+                        if (previewPage != null && tabId.equals(previewTabId)) {
+                            previewPage.setTranslationX(0f);
+                            appendPrimeSwipeDebug("DIRECT_ARRIVED " + tabId, rv, previewPage);
+                            directCommit.run();
+                            promoteArrivedPage(rv);
+                            onPreviewFinished.accept(true);
+                        }
+                        onFinished.run();
                     }
                 });
                 animator.start();
-                return true;
-        
             }
 
         }
@@ -2330,6 +2404,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         PrimeSwipeTouchListener primeSwipeTouchListener = new PrimeSwipeTouchListener();
         mPrimeDrawerSwipeListener = primeSwipeTouchListener;
         mPrimeTabTransitionController = primeSwipeTouchListener::animateDirectTab;
+        mPrimeTabTransitionBusy = primeSwipeTouchListener::isTransitionBusy;
 
         for (int type : new int[]{AdapterHolder.MAIN, AdapterHolder.WORK}) {
             AllAppsRecyclerView rv = mAH.get(type).mRecyclerView;

@@ -46,7 +46,10 @@
     <string name="prime_tabs_open_first">Premier onglet</string>
     <string name="prime_tabs_open_last">Dernier onglet consulté</string>
     <string name="prime_tabs_open_default">Onglet par défaut</string>
-    <string name="prime_tabs_swipe_enabled">Changer d’onglet par balayage</string>
+    <string name="prime_tabs_swipe_enabled">Changer de catégorie par balayage</string>
+    <string name="prime_tabs_selection_transition">Animation au toucher d’une catégorie</string>
+    <string name="prime_tabs_transition_direct">Transition directe</string>
+    <string name="prime_tabs_transition_continuous">Défilement des catégories intermédiaires</string>
     <string name="prime_tabs_hide_all">Masquer l’onglet Toutes</string>
     <string name="prime_tabs_hide_unclassified">Masquer l’onglet Non classées</string>
     <string name="prime_development_options">Options de développement</string>

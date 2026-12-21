@@ -1099,7 +1099,11 @@
     <string name="prime_tabs_open_first">First tab</string>
     <string name="prime_tabs_open_last">Last viewed tab</string>
     <string name="prime_tabs_open_default">Default tab</string>
-    <string name="prime_tabs_swipe_enabled">Swipe between tabs</string>\n    <string name="prime_tabs_hide_all">Hide All tab</string>
+    <string name="prime_tabs_swipe_enabled">Swipe between categories</string>
+    <string name="prime_tabs_selection_transition">Category tap animation</string>
+    <string name="prime_tabs_transition_direct">Direct transition</string>
+    <string name="prime_tabs_transition_continuous">Scroll through intermediate categories</string>
+    <string name="prime_tabs_hide_all">Hide All tab</string>
     <string name="prime_tabs_hide_unclassified">Hide Unclassified tab</string>
     <string name="prime_development_options">Development options</string>
     <string name="prime_development_options_description">Prime development and diagnostic options</string>

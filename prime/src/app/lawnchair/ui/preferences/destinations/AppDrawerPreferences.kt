@@ -203,6 +203,18 @@ fun AppDrawerPreferences(
                         label = stringResource(id = R.string.prime_tabs_swipe_enabled),
                         adapter = prefs.drawerTabsSwipeEnabled.getAdapter(),
                     )
+                    ListPreference(
+                        adapter = prefs.drawerTabsSelectionTransition.getAdapter(),
+                        label = stringResource(id = R.string.prime_tabs_selection_transition),
+                        entries = listOf(
+                            ListPreferenceEntry("direct") {
+                                stringResource(id = R.string.prime_tabs_transition_direct)
+                            },
+                            ListPreferenceEntry("continuous") {
+                                stringResource(id = R.string.prime_tabs_transition_continuous)
+                            },
+                        ),
+                    )
                     val hideAllAdapter = prefs.drawerTabsHideAll.getAdapter()
                     val hideUnclassifiedAdapter = prefs.drawerTabsHideUnclassified.getAdapter()
                     val hasUserTabs = PrimeDrawerTabsRepository(context)

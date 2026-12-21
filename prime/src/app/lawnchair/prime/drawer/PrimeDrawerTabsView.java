@@ -75,6 +75,7 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
     private final int mTouchSlop;
     private FloatingHeaderView mHeaderParent;
     private boolean mSwipeCommitInProgress;
+    private boolean mDirectSelectionInProgress;
     private String mSwipePreviewTabId;
     private boolean mSwipePreviewPillSelected;
     private int mSwipeTabsStartScrollX;
@@ -339,7 +340,7 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
         mSwipePreviewTabId = null;
         mSwipePreviewPillSelected = false;
         updateSwipePillSelection(selectedTabId);
-        if (committed) ensureSelectedTabVisible(selectedTabId);
+        if (committed && !mDirectSelectionInProgress) ensureSelectedTabVisible(selectedTabId);
     }
 
     private void updateSwipePillSelection(String tabId) {
@@ -448,7 +449,38 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
         return targetIndex > currentIndex ? 1 : -1;
     }
 
+    private List<String> getSelectionPath(PrimeDrawerTabsConfiguration configuration,
+            String targetId) {
+        List<String> path = new ArrayList<>();
+        if ("continuous".equals(mPrefs.getDrawerTabsSelectionTransition().get())) {
+            boolean hasUserTabs = false;
+            for (PrimeDrawerTab tab : configuration.getTabs()) {
+                if (!tab.isSystem()) {
+                    hasUserTabs = true;
+                    break;
+                }
+            }
+            List<String> visibleIds = new ArrayList<>();
+            for (PrimeDrawerTab tab : configuration.getTabs()) {
+                if (isTabVisible(tab, hasUserTabs)) visibleIds.add(tab.getId());
+            }
+            int from = visibleIds.indexOf(configuration.getSelectedTabId());
+            int to = visibleIds.indexOf(targetId);
+            if (from >= 0 && to >= 0 && from != to) {
+                int step = to > from ? 1 : -1;
+                for (int i = from + step; ; i += step) {
+                    path.add(visibleIds.get(i));
+                    if (i == to) break;
+                }
+            }
+        }
+        if (path.isEmpty()) path.add(targetId);
+        return path;
+    }
+
     private void selectTab(FloatingHeaderView parent, String tabId, int direction) {
+        // Do not let a second tap force an immediate rebind halfway through a transition.
+        if (mDirectSelectionInProgress) return;
         PrimeDrawerTabsConfiguration configuration = mRepository.getConfiguration();
         if (tabId.equals(configuration.getSelectedTabId())) {
             ensureSelectedTabVisible(tabId);
@@ -457,22 +489,71 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
         if (parent.getParent() instanceof ActivityAllAppsContainerView) {
             ActivityAllAppsContainerView<?> container =
                     (ActivityAllAppsContainerView<?>) parent.getParent();
-            // direction > 0 means the destination is to the right in tab order, so pages move
-            // left. The destination may be several tabs away; it is still prepared as one direct
-            // neighbor and intermediate categories are never animated.
-            boolean moveLeft = direction > 0;
-            setSwipePreviewTab(tabId);
-            boolean started = container.animatePrimeTabSelection(tabId, moveLeft, () -> {
-                // The prepared destination page is already the final page, exactly like a swipe
-                // commit. Persist selection only; refreshing here would rebuild the outgoing page
-                // during the handoff and undo the persistent-page guarantee.
-                mSwipeCommitInProgress = true;
-                mRepository.setSelectedTab(tabId);
-            });
-            if (started) return;
+            if (container.isPrimeTabTransitionInProgress()) return;
+            List<String> path = getSelectionPath(configuration, tabId);
+            mDirectSelectionInProgress = true;
+            animateSelectionStep(parent, container, path, 0, direction);
+            return;
+        }
+        selectTabImmediately(parent, tabId, direction);
+    }
+
+    private void animateSelectionStep(FloatingHeaderView parent,
+            ActivityAllAppsContainerView<?> container, List<String> path,
+            int index, int direction) {
+        String finalTabId = path.get(path.size() - 1);
+        if (index >= path.size()) {
+            mDirectSelectionInProgress = false;
+            ensureSelectedTabVisible(finalTabId);
+            return;
+        }
+        if (!isAttachedToWindow() || !container.isInAllApps()) {
+            mDirectSelectionInProgress = false;
+            // Do not run invisible animations after the drawer has been closed.
+            // Retain the requested destination for its next opening.
+            if (isAttachedToWindow()) selectTabImmediately(parent, finalTabId, direction);
+            else mRepository.setSelectedTab(finalTabId);
+            return;
         }
 
-        // Fallback for a not-yet-laid-out drawer: preserve the validated synchronous behavior.
+        String stepId = path.get(index);
+        boolean continuous = path.size() > 1;
+        // A nearby destination has the same 220 ms animation as before. For longer paths,
+        // share a short animation budget across the real neighboring pages; keep a minimum
+        // per page so every intermediate category remains visible on ordinary displays.
+        long duration = continuous
+                ? Math.max(70L, Math.min(150L, 450L / path.size()))
+                : 220L;
+        android.animation.TimeInterpolator interpolator = !continuous ? null
+                : index == path.size() - 1
+                        ? new android.view.animation.DecelerateInterpolator()
+                        : new android.view.animation.LinearInterpolator();
+        setSwipePreviewTab(stepId);
+        boolean started = container.animatePrimeTabSelection(stepId, direction > 0,
+                duration, interpolator, () -> {
+                    // Advance selection only once the real destination page has arrived.
+                    // The container then promotes it and reuses the old page as the spare.
+                    mSwipeCommitInProgress = true;
+                    mRepository.setSelectedTab(stepId);
+                }, () -> {
+                    // The final callback is deliberately after promotion. Starting another
+                    // step earlier would mutate the still-visible outgoing RecyclerView.
+                    if (!stepId.equals(mRepository.getConfiguration().getSelectedTabId())) {
+                        mDirectSelectionInProgress = false;
+                        selectTabImmediately(parent, finalTabId, direction);
+                        return;
+                    }
+                    animateSelectionStep(parent, container, path, index + 1, direction);
+                });
+        if (!started) {
+            mDirectSelectionInProgress = false;
+            selectTabImmediately(parent, finalTabId, direction);
+        }
+    }
+
+    private void selectTabImmediately(FloatingHeaderView parent, String tabId, int direction) {
+        // Fallback when the drawer or destination has not been laid out yet.
+        clearSwipePreview(false);
         mRepository.setSelectedTab(tabId);
         refresh(parent);
         parent.onPrimeDrawerTabSelected(direction);
