@@ -52,13 +52,9 @@ class NightlyBuildsRepository(
                     return@launch
                 }
 
-                // As of now the version string looks like this (CI builds only):
-                // <major>.<branch>.(#<CI build number>)
-                // This is done inside build.gradle in the source root. Reflect
-                // changes from there if needed.
+                // Prime development builds use vX.Y.Z-dev buildNNNN.
                 currentBuildNumber = BuildConfig.VERSION_DISPLAY_NAME
-                    .substringAfterLast("#")
-                    .removeSuffix(")")
+                    .substringAfterLast(" build", "")
                     .toIntOrNull() ?: 0
                 latestBuildNumber =
                     asset?.name?.substringAfter("_")?.substringBefore("-")?.toIntOrNull() ?: 0

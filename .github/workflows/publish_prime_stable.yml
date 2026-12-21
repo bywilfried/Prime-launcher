@@ -105,4 +105,4 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh release create "v$PRIME_RELEASE_VERSION" artifact/Prime-Launcher-Stable.apk --target "$GITHUB_SHA" --title "Prime Launcher $PRIME_RELEASE_VERSION" --generate-notes
+          gh release create "v$PRIME_RELEASE_VERSION" artifact/Prime-Launcher-Stable.apk --target "$GITHUB_SHA" --title "Prime Launcher v$PRIME_RELEASE_VERSION" --generate-notes

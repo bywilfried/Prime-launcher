@@ -13,6 +13,21 @@ jobs:
         with:
           submodules: true
 
+      - name: Read Prime Dev version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^VERSION_NAME=//p' version.properties)"
+          code="$(sed -n 's/^VERSION_CODE=//p' version.properties)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$code" =~ ^[0-9]+$ ]]
+          printf -v build_label '%04d' "$GITHUB_RUN_NUMBER"
+          dev_version="$version-dev build$build_label"
+          echo "PRIME_DEV_VERSION=$dev_version" >> "$GITHUB_ENV"
+          echo "PRIME_DEV_CODE=$((code + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "## Prime Launcher v$dev_version" >> "$GITHUB_STEP_SUMMARY"
+          echo "::notice title=Prime Launcher Dev::v$dev_version"
+
       - name: Setup Java
         uses: actions/setup-java@v6
         with:
@@ -38,7 +53,7 @@ jobs:
             echo "storeFile=$GITHUB_WORKSPACE/key.jks"
           } > keystore.properties
 
-      - name: Build APK
+      - name: Build APK (v${{ env.PRIME_DEV_VERSION }})
         shell: bash
         run: |
           set -o pipefail
@@ -56,6 +71,16 @@ jobs:
           test -n "$apk"
           mkdir -p artifact
           cp "$apk" artifact/Prime-Launcher-Dev.apk
+
+      - name: Verify APK version
+        shell: bash
+        run: |
+          set -euo pipefail
+          aapt="$ANDROID_HOME/build-tools/37.0.0/aapt"
+          badging="$("$aapt" dump badging artifact/Prime-Launcher-Dev.apk)"
+          grep -F "package: name='com.bywilfried.prime.debug'" <<< "$badging"
+          grep -F "versionCode='$PRIME_DEV_CODE'" <<< "$badging"
+          grep -F "versionName='$PRIME_DEV_VERSION'" <<< "$badging"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7

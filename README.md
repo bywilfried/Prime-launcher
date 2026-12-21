@@ -89,6 +89,10 @@ Browse [GitHub Releases](https://github.com/bywilfried/Prime-launcher/releases) 
 
 Check GitHub Releases for the latest published version; development builds may contain experimental changes. Screenshots and feature descriptions may reflect the current development branch.
 
+### Versioning
+
+The shared version is defined in [`version.properties`](version.properties). Release builds display `vX.Y.Z`; development builds display `vX.Y.Z-dev buildNNNN`, using the GitHub Actions run number (at least four digits). The public version only changes when deliberately updated in that file. For local development, set `-PprimeBuildNumber=NNNN` to override the build number. Increase the numeric `VERSION_CODE` when releasing a new public version.
+
 ## Verify an APK
 
 To verify that an APK is signed with the expected certificate, compare its **SHA-256 signing certificate fingerprint** with the fingerprint published by the project.

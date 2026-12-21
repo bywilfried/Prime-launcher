@@ -17,20 +17,19 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          build_number=$((GITHUB_RUN_NUMBER - 69))
-          if (( build_number < 0 )); then
-            echo "::error::Release run number must be at least 69"
-            exit 1
-          fi
-          version="0.9.${build_number}"
+          version="$(sed -n 's/^VERSION_NAME=//p' version.properties)"
+          code="$(sed -n 's/^VERSION_CODE=//p' version.properties)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$code" =~ ^[0-9]+$ ]]
           echo "PRIME_RELEASE_VERSION=$version" >> "$GITHUB_ENV"
-          echo "::notice title=Prime Launcher Release Perso::Version $version (GitHub Run #$GITHUB_RUN_NUMBER)"
+          echo "PRIME_VERSION_CODE=$code" >> "$GITHUB_ENV"
+          echo "::notice title=Prime Launcher Release Perso::Version v$version (GitHub Run #$GITHUB_RUN_NUMBER)"
           {
-            echo "## Prime Launcher Release Perso — $version"
+            echo "## Prime Launcher Release Perso — v$version"
             echo ""
             echo "| Information | Valeur |"
             echo "| --- | --- |"
-            echo "| Version | **$version** |"
+            echo "| Version | **v$version** |"
             echo "| GitHub Actions | Run #$GITHUB_RUN_NUMBER |"
             echo "| APK | Prime-Launcher-Release.apk |"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -61,8 +60,6 @@ jobs:
           } > keystore.properties
 
       - name: Build Release Perso APK (${{ env.PRIME_RELEASE_VERSION }})
-        env:
-          PRIME_RELEASE_09: 'true'
         shell: bash
         run: |
           set -o pipefail
@@ -80,6 +77,16 @@ jobs:
           test -n "$apk"
           mkdir -p artifact
           cp "$apk" artifact/Prime-Launcher-Release.apk
+
+      - name: Verify APK version
+        shell: bash
+        run: |
+          set -euo pipefail
+          aapt="$ANDROID_HOME/build-tools/37.0.0/aapt"
+          badging="$("$aapt" dump badging artifact/Prime-Launcher-Release.apk)"
+          grep -F "package: name='com.bywilfried.prime'" <<< "$badging"
+          grep -F "versionCode='$PRIME_VERSION_CODE'" <<< "$badging"
+          grep -F "versionName='$PRIME_RELEASE_VERSION'" <<< "$badging"
 
       - name: Upload APK
         uses: actions/upload-artifact@v7

@@ -129,38 +129,39 @@ final def buildCommit = providers.exec {
     commandLine('git', 'rev-parse', '--short=7', 'HEAD')
 }.standardOutput.asText.get().trim()
 
-// Prime's public minor version is changed deliberately (e.g. 0.9).
-// The final component identifies the CI build, for both debug and release.
-// Release 0.9 numbering starts at GitHub Actions release run #69.
-// Dev builds deliberately keep the existing 0.8 / run-number scheme.
+// All Prime channels share the deliberately chosen semantic version.
+// CI run numbers identify development builds, not public patch releases.
+// primeStable still controls the distribution package/signing policy only.
 final def primeStable = providers.gradleProperty("primeStable").orNull == "true"
-final def isPrime09Release = !primeStable && System.getenv("PRIME_RELEASE_09") == "true"
-final def primeMajor = 0
-final def primeMinor = isPrime09Release ? 9 : 8
+final def primeVersion = new Properties()
+rootProject.file("version.properties").withInputStream { primeVersion.load(it) }
+final def primeBaseVersion = primeVersion.getProperty("VERSION_NAME")
+if (!(primeBaseVersion ==~ /[0-9]+\.[0-9]+\.[0-9]+/)) {
+    throw new GradleException("Invalid VERSION_NAME in version.properties")
+}
+if (!(primeVersion.getProperty("VERSION_CODE") ==~ /[0-9]+/)) {
+    throw new GradleException("Invalid VERSION_CODE in version.properties")
+}
+final long primeReleaseCode = primeVersion.getProperty("VERSION_CODE").toLong()
+if (primeReleaseCode < 11000000 || primeReleaseCode > 2100000000) {
+    throw new GradleException("VERSION_CODE outside allowed range")
+}
 final def ciRunNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "").trim()
-final def ciBuildNumber = primeStable ? 0 : (providers.gradleProperty("primeBuildNumber").orNull
-        ?: (ciRunNumber ? ciRunNumber : (isPrime09Release ? "69" : "0"))).toInteger()
-final def primeBuildNumber = isPrime09Release ? ciBuildNumber - 69 : ciBuildNumber
-if (primeBuildNumber < 0 || primeBuildNumber > 999999) {
+final def buildNumberInput = providers.gradleProperty("primeBuildNumber").orNull
+        ?: (ciRunNumber ? ciRunNumber : "0")
+if (!(buildNumberInput ==~ /[0-9]{1,6}/)) {
     throw new GradleException("primeBuildNumber must be between 0 and 999999")
 }
-final def stableVersion = new Properties()
-if (primeStable) {
-    rootProject.file("version.properties").withInputStream { stableVersion.load(it) }
-    if (!(stableVersion.getProperty("VERSION_NAME") ==~ /[0-9]+\.[0-9]+\.[0-9]+/)) {
-        throw new GradleException("Invalid stable VERSION_NAME")
-    }
-    if (!(stableVersion.getProperty("VERSION_CODE") ==~ /[0-9]+/)) {
-        throw new GradleException("Invalid stable VERSION_CODE")
-    }
-    if (stableVersion.getProperty("VERSION_CODE").toLong() < 11000000 || stableVersion.getProperty("VERSION_CODE").toLong() > 2100000000) {
-        throw new GradleException("Stable VERSION_CODE outside allowed range")
-    }
+final int primeBuildNumber = buildNumberInput.toInteger()
+final long primeDevCode = primeReleaseCode + primeBuildNumber
+if (primeDevCode > 2100000000) {
+    throw new GradleException("Dev VERSION_CODE outside allowed range")
 }
-final def primeBaseVersion = primeStable ? stableVersion.getProperty("VERSION_NAME") : "${primeMajor}.${primeMinor}.${primeBuildNumber}"
-final def primeDebugVersion = "${primeBaseVersion}-debug"
-final def primeVersionCode = (isPrime09Release ? 9000000 : 8000000) + primeBuildNumber
-final def majorVersion = primeStable ? primeBaseVersion.tokenize(".")[0] : "${primeMajor}"
+final def primeBuildLabel = String.format(java.util.Locale.ROOT, "%04d", primeBuildNumber)
+final def primeDevSuffix = "-dev build${primeBuildLabel}"
+final def primeReleaseDisplayVersion = "v${primeBaseVersion}"
+final def primeDevDisplayVersion = "${primeReleaseDisplayVersion}${primeDevSuffix}"
+final def majorVersion = primeBaseVersion.tokenize(".")[0]
 
 final def quickstepMinSdk = "35"
 final def quickstepMaxSdk = "36"
@@ -169,9 +170,9 @@ android {
     namespace "com.android.launcher3"
     defaultConfig {
         applicationId "com.bywilfried.prime.fdroid"
-        versionCode (primeStable ? stableVersion.getProperty("VERSION_CODE").toInteger() : primeVersionCode + primeBuildNumber)
+        versionCode primeReleaseCode.toInteger()
         versionName primeBaseVersion
-        buildConfigField "String", "VERSION_DISPLAY_NAME", "\"${primeBaseVersion}\""
+        buildConfigField "String", "VERSION_DISPLAY_NAME", "\"${primeReleaseDisplayVersion}\""
         buildConfigField "String", "MAJOR_VERSION", "\"${majorVersion}\""
         buildConfigField "String", "COMMIT_HASH", "\"${buildCommit}\""
         buildConfigField "boolean", "ENABLE_AUTO_INSTALLS_LAYOUT", "false"
@@ -241,8 +242,8 @@ android {
         }
 
         debug {
-            versionNameSuffix "-debug"
-            buildConfigField "String", "VERSION_DISPLAY_NAME", "\"${primeDebugVersion}\""
+            versionNameSuffix primeDevSuffix
+            buildConfigField "String", "VERSION_DISPLAY_NAME", "\"${primeDevDisplayVersion}\""
             applicationIdSuffix ".debug"
             resValue("string", "derived_app_name", "Prime Launcher (Dev)")
 
@@ -379,6 +380,9 @@ androidComponents {
     onVariants(selector().all()) { variant ->
         def channel = variant.productFlavors.last().second
         variant.outputs.forEach { output ->
+            if (variant.buildType == "debug") {
+                output.versionCode.set(primeDevCode.toInteger())
+            }
             output.outputFileName.set("${primeStable ? 'Prime-Launcher' : 'Lawnchair'}.${output.versionName.get()}.$channel.${variant.buildType}.apk")
         }
 
