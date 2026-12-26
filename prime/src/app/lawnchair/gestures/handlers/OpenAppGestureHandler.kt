@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.os.UserHandle
+import android.widget.Toast
+import com.android.launcher3.R
 import androidx.core.content.getSystemService
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.util.ComponentKeySerializer
@@ -35,14 +37,17 @@ class OpenAppGestureHandler(
                         ).replacements[key.componentName] ?: key.componentName
                     }
                 } catch (_: SecurityException) {
+                    Toast.makeText(launcher, R.string.activity_not_available, Toast.LENGTH_SHORT).show()
                     return
                 }
                 try {
                     launcherApps.startMainActivity(component, key.user, null, null)
                 } catch (_: android.content.ActivityNotFoundException) {
                     // The alias can change again before launch.
+                    Toast.makeText(launcher, R.string.activity_not_found, Toast.LENGTH_SHORT).show()
                 } catch (_: SecurityException) {
                     // The target or profile is no longer available.
+                    Toast.makeText(launcher, R.string.activity_not_available, Toast.LENGTH_SHORT).show()
                 }
             }
 

@@ -199,6 +199,10 @@ public class PreviewBackground extends DelegatedCellDrawing {
         ColorOption dotColorOption = PreferenceCacheExtensionsKt.firstCached(preferenceManager2.getNotificationDotColor());
         mDotColor = app.lawnchair.theme.NotificationDotThemeColors.resolve(context,
                 app.lawnchair.theme.ThemeColorRole.GLOBAL_NOTIFICATION_DOT, dotColorOption);
+        // Keep explicit Prime colour overrides, including transparent custom colours.
+        if (mDotColor == 0 && app.lawnchair.theme.NotificationDotThemeColors.isPerIconColor(context)) {
+            mDotColor = Themes.getAttrColor(context, R.attr.notificationDotColor);
+        }
         boolean isDrawerFolder = invalidateDelegate instanceof FolderIcon
                 && ((FolderIcon) invalidateDelegate).isInAppDrawer();
         mBgColor = LawnchairUtilsKt.resolveFolderPreviewColor(context, isDrawerFolder);

@@ -369,8 +369,16 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                 hint.text = ""
                 hint.isInvisible = true
 
-                if (input.text.toString().isEmpty() && isDirectFocus) {
-                    searchAlgorithm?.doZeroStateSearch(this)
+                if (isDirectFocus) {
+                    // The apps list can transfer focus during a rebind. Defer empty search
+                    // until its replacement is attached, and never overwrite a typed query.
+                    if (input.text.isNullOrEmpty()) {
+                        input.post {
+                            if (input.isAttachedToWindow && input.hasFocus() && input.text.isNullOrEmpty()) {
+                                searchAlgorithm?.doZeroStateSearch(this@AllAppsSearchInput)
+                            }
+                        }
+                    }
                     setDirectFocus(false)
                 }
 
