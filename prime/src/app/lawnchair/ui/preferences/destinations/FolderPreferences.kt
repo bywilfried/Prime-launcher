@@ -51,11 +51,27 @@ fun FolderPreferences(
             ?.label?.invoke()
             ?: stringResource(id = R.string.custom)
         PreferenceGroup(heading = stringResource(id = R.string.general_label)) {
+            val coverEnabled = prefs2.folderCoverMode.getAdapter()
+            val art = prefs2.folderCoverArt.getAdapter()
+            val style = prefs2.folderCoverStyle.getAdapter()
+            val scale = prefs2.folderCoverScale.getAdapter()
+            val tint = prefs2.folderCoverTint.getAdapter()
             SwitchPreference(
-                adapter = prefs2.folderCoverMode.getAdapter(),
+                adapter = coverEnabled,
                 label = stringResource(R.string.prime_folder_cover_mode),
                 description = stringResource(R.string.prime_folder_cover_description),
             )
+            if (coverEnabled.state.value) {
+                FolderCoverArtPreference(art.state.value, null, null, tint.state.value,
+                    style.state.value, scale.state.value, onArt = { source, _ -> art.onChange(source) })
+                FolderCoverStylePreference(style.state.value, onChange = { style.onChange(it) })
+                SliderPreference(
+                    label = stringResource(R.string.prime_cover_size), adapter = scale,
+                    valueRange = 0.35f..1f, step = 0.05f, showAsPercentage = true,
+                )
+                if (art.state.value.startsWith("symbol:")) FolderCoverTintPreference(tint.state.value,
+                    onChange = { tint.onChange(it) })
+            }
             NavigationActionPreference(
                 label = stringResource(id = R.string.folder_shape_label),
                 destination = GeneralIconShape(ShapeRoute.FOLDER_SHAPE),

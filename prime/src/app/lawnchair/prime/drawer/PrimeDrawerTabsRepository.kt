@@ -443,6 +443,10 @@ class PrimeDrawerTabsRepository(context: Context) {
         return folderThemeColors(PrimeDrawerFolderVisualOverrides(
             coverMode = own.coverMode,
             coverAppKey = own.coverAppKey,
+            coverTint = own.coverTint,
+            coverScale = own.coverScale,
+            coverStyle = own.coverStyle,
+            coverArt = own.coverArt,
             previewOpacity = own.previewOpacity ?: category.folderPreviewOpacity,
             backgroundOpacity = own.backgroundOpacity ?: category.folderBackgroundOpacity,            columns = own.columns ?: category.folderColumns,
             rows = own.rows ?: category.folderRows,
@@ -688,6 +692,10 @@ class PrimeDrawerTabsRepository(context: Context) {
     private fun PrimeDrawerFolderVisualOverrides.toJson() = JSONObject().apply {
         coverMode?.let { put("coverMode", it) }
         coverAppKey?.let { put("coverAppKey", it) }
+        coverTint?.let { put("coverTint", it) }
+        coverScale?.let { put("coverScale", it.toDouble()) }
+        coverStyle?.let { put("coverStyle", it) }
+        coverArt?.let { put("coverArt", it) }
         previewOpacity?.let { put("previewOpacity", it.toDouble()) }
         backgroundOpacity?.let { put("backgroundOpacity", it.toDouble()) }
         columns?.let { put("columns", it) }
@@ -706,6 +714,10 @@ class PrimeDrawerTabsRepository(context: Context) {
     private fun JSONObject?.toFolderVisualOverrides() = PrimeDrawerFolderVisualOverrides(
         coverMode = this.optBooleanOrNull("coverMode"),
         coverAppKey = this.optStringOrNull("coverAppKey"),
+        coverTint = this.optIntOrNull("coverTint"),
+        coverScale = this.optFloatOrNull("coverScale"),
+        coverStyle = this.optStringOrNull("coverStyle"),
+        coverArt = this.optStringOrNull("coverArt"),
         previewOpacity = this.optFloatOrNull("previewOpacity"),
         backgroundOpacity = this.optFloatOrNull("backgroundOpacity"),
         columns = this.optIntOrNull("columns"),
@@ -872,4 +884,8 @@ data class PrimeDrawerFolderVisualOverrides(
     val closedLabelColor: Int? = null,
     val coverMode: Boolean? = null,
     val coverAppKey: String? = null,
+    val coverTint: Int? = null,
+    val coverScale: Float? = null,
+    val coverStyle: String? = null,
+    val coverArt: String? = null,
 )

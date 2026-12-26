@@ -533,6 +533,30 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.reloadGrid() },
     )
 
+    val folderCoverArt = preference(
+        key = stringPreferencesKey(name = "prime_folder_cover_art"),
+        defaultValue = "first",
+        onSet = { reloadHelper.reloadGrid() },
+    )
+
+    val folderCoverStyle = preference(
+        key = stringPreferencesKey(name = "prime_folder_cover_style"),
+        defaultValue = "plain",
+        onSet = { reloadHelper.reloadGrid() },
+    )
+
+    val folderCoverScale = preference(
+        key = floatPreferencesKey(name = "prime_folder_cover_scale"),
+        defaultValue = 1f,
+        onSet = { reloadHelper.reloadGrid() },
+    )
+
+    val folderCoverTint = preference(
+        key = intPreferencesKey(name = "prime_folder_cover_tint"),
+        defaultValue = 0xFFE6B35A.toInt(),
+        onSet = { reloadHelper.reloadGrid() },
+    )
+
     val folderPreviewBackgroundOpacity = preference(
         key = floatPreferencesKey(name = "folder_preview_background_opacity"),
         defaultValue = resourceProvider.getFloat(R.dimen.config_default_folder_preview_background_opacity),

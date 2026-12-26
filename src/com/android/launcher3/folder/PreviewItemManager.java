@@ -397,7 +397,7 @@ public class PreviewItemManager {
 
     /** Lawnchair: Find the correct folder size depending on which parent owned them 
      * @return Icon size that's typically use for workspace or size that's for allapps page */
-    private int getChildIconSize() {
+    public int getChildIconSize() {
         if (mIcon.isInAppDrawer()) {
             return ActivityContext.lookupContext(mContext).getDeviceProfile().getAllAppsProfile().getIconSizePx();
         }

@@ -115,6 +115,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     private PrimeFolderLongPressHelper mPrimeLongPressHelper;
     private ItemInfoWithIcon mCoverItem;
     private PreviewItemDrawingParams mCoverParams;
+    private String mCoverStyle = "plain";
+    private float mCoverScale = 1f;
 
     static final int DROP_IN_ANIMATION_DURATION = 400;
 
@@ -905,11 +907,21 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             mCoverParams.item = null; // Reject late async icon refreshes for an old cover.
             mCoverParams = null;
         }
-        mCoverItem = PrimeFolderCoverMode.resolve(this);
-        if (mCoverItem != null) {
+        PrimeFolderCoverMode.Cover cover = PrimeFolderCoverMode.resolve(
+                this, mPreviewItemManager.getChildIconSize());
+        mCoverItem = cover == null ? null : cover.getItem();
+        if (cover != null) {
+            mCoverStyle = cover.getStyle();
+            mCoverScale = cover.getScale();
             mCoverParams = new PreviewItemDrawingParams(0, 0, 1);
-            // Share the regular folder preview pipeline, including Smart Icon and child shape.
-            mPreviewItemManager.setDrawable(mCoverParams, mCoverItem);
+            if (mCoverItem != null) {
+                // App covers reuse the regular Smart Icon pipeline; custom artwork never
+                // changes the app's own icon or the launcher icon cache.
+                mPreviewItemManager.setDrawable(mCoverParams, mCoverItem);
+            } else {
+                mCoverParams.drawable = cover.getDrawable();
+                mCoverParams.drawable.setCallback(this);
+            }
         }
         invalidate();
     }
@@ -926,12 +938,40 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         Drawable drawable = mCoverParams.drawable;
         Rect drawableBounds = drawable.getBounds();
         if (drawableBounds.isEmpty()) return false;
+        boolean framed = "frame".equals(mCoverStyle);
+        if (framed) {
+            mBackground.drawBackground(canvas);
+        }
+        float scale = mCoverScale;
+        if (framed) {
+            scale *= 0.72f * Math.min(bounds.width(), bounds.height())
+                    / Math.max(drawableBounds.width(), drawableBounds.height());
+        }
         canvas.save();
-        canvas.translate(bounds.exactCenterX() - drawableBounds.exactCenterX(),
-                bounds.exactCenterY() - drawableBounds.exactCenterY());
+        canvas.translate(bounds.exactCenterX(), bounds.exactCenterY());
+        canvas.scale(scale, scale);
+        canvas.translate(-drawableBounds.exactCenterX(), -drawableBounds.exactCenterY());
         drawable.draw(canvas);
         canvas.restore();
+        if (framed) mBackground.drawBackgroundStroke(canvas);
+        if ("badge".equals(mCoverStyle)) drawCoverBadge(canvas, bounds);
         return true;
+    }
+
+    private void drawCoverBadge(Canvas canvas, Rect bounds) {
+        // Bottom-left, away from the top-right notification indicator.
+        float radius = Math.max(2f, bounds.width() * 0.17f);
+        float x = bounds.left + radius * 0.65f;
+        float y = bounds.bottom - radius * 0.65f;
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(android.graphics.Color.WHITE);
+        canvas.drawCircle(x, y, radius, paint);
+        paint.setColor(0xFF353535);
+        float w = radius * 1.15f;
+        canvas.drawRoundRect(x-w/2, y-w/4, x+w/2, y+w/3,
+                radius*0.12f, radius*0.12f, paint);
+        canvas.drawRoundRect(x-w/2, y-w/2, x, y,
+                radius*0.1f, radius*0.1f, paint);
     }
 
     public void onTitleChanged(CharSequence title) {

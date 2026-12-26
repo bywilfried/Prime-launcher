@@ -577,42 +577,31 @@ private fun FolderCoverOptions(
     candidateKeys: Set<String>,
     update: (PrimeDrawerFolderVisualOverrides) -> Unit,
 ) {
-    val global = preferenceManager2().folderCoverMode.getAdapter().state.value
+    val prefs = preferenceManager2()
+    val global = prefs.folderCoverMode.getAdapter().state.value
+    val globalArt = prefs.folderCoverArt.getAdapter().state.value
+    val globalStyle = prefs.folderCoverStyle.getAdapter().state.value
+    val globalScale = prefs.folderCoverScale.getAdapter().state.value
+    val globalTint = prefs.folderCoverTint.getAdapter().state.value
     NullableSwitch(stringResource(R.string.prime_folder_cover_mode), value.coverMode, global) {
         update(value.copy(coverMode = it))
     }
     if (value.coverMode ?: global) {
-        val apps by appsState()
-        val candidates = apps.filter { it.key.toString() in candidateKeys }
-        val selection = candidates.firstOrNull { it.key.toString() == value.coverAppKey }
-        val showPicker = remember { mutableStateOf(false) }
-        ClickablePreference(
-            label = stringResource(R.string.prime_folder_cover_app),
-            subtitle = selection?.label?.toString()
-                ?: if (value.coverAppKey == null) stringResource(R.string.prime_folder_cover_first)
-                else stringResource(R.string.prime_folder_cover_missing),
-            onClick = { showPicker.value = true },
+        val art = value.coverArt ?: if (value.coverAppKey != null) "member" else globalArt
+        FolderCoverArtPreference(
+            art, value.coverAppKey, candidateKeys,
+            value.coverTint ?: globalTint, value.coverStyle ?: globalStyle, value.coverScale ?: globalScale,
+            onArt = { source, key -> update(value.copy(coverArt = source, coverAppKey = key)) },
+            onReset = { update(value.copy(coverArt = null, coverAppKey = null)) },
         )
-        if (showPicker.value) {
-            AlertDialog(
-                onDismissRequest = { showPicker.value = false },
-                title = { Text(stringResource(R.string.prime_folder_cover_app)) },
-                text = {
-                    Column(Modifier.verticalScroll(rememberScrollState())) {
-                        TextButton(onClick = {
-                            update(value.copy(coverAppKey = null))
-                            showPicker.value = false
-                        }) { Text(stringResource(R.string.prime_folder_cover_first)) }
-                        candidates.forEach { app ->
-                            TextButton(onClick = {
-                                update(value.copy(coverAppKey = app.key.toString()))
-                                showPicker.value = false
-                            }) { Text(app.label.toString()) }
-                        }
-                    }
-                },
-                confirmButton = { TextButton(onClick = { showPicker.value = false }) { Text(stringResource(android.R.string.cancel)) } },
-            )
+        FolderCoverStylePreference(value.coverStyle ?: globalStyle,
+            onChange = { update(value.copy(coverStyle = it)) },
+            onReset = { update(value.copy(coverStyle = null)) })
+        NullableFloatSlider(stringResource(R.string.prime_cover_size), value.coverScale, globalScale, 0.35f..1f, 0.05f, true) {
+            update(value.copy(coverScale = it))
         }
+        if (art.startsWith("symbol:")) FolderCoverTintPreference(value.coverTint ?: globalTint,
+            onChange = { update(value.copy(coverTint = it)) },
+            onReset = { update(value.copy(coverTint = null)) })
     }
 }
