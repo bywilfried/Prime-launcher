@@ -1265,4 +1265,9 @@
     <string name="prime_folder_animation_slow">Slow</string>
     <string name="prime_folder_animation_normal">Normal</string>
     <string name="prime_folder_animation_fast">Fast</string>
+    <string name="prime_restore_keep_missing">Keep missing apps and widgets</string>
+    <string name="prime_restore_keep_missing_description">Keep their Home, dock and folder positions until they are installed again. Turn off to remove unavailable items. Drawer categories stay saved.</string>
+    <string name="prime_restore_app_missing">App or shortcut unavailable. Reinstall the app to restore it.</string>
+    <string name="prime_restore_widget_missing">Widget unavailable. Reinstall its app to restore it.</string>
+    <string name="prime_restore_widget_placeholder">Widget unavailable: %1$s</string>
 </resources>

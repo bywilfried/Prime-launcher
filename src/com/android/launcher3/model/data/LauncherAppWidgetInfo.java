@@ -81,6 +81,9 @@ public class LauncherAppWidgetInfo extends ItemInfo {
      */
     public static final int FLAG_DIRECT_CONFIG = 32;
 
+    /** Prime manual restore: retain this widget until its exact provider returns. */
+    public static final int FLAG_PRIME_KEEP_MISSING = 64;
+
     /**
      * Indicates that the widget hasn't been instantiated yet.
      */

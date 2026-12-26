@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +48,7 @@ import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.LocalNavController
 import app.lawnchair.ui.preferences.components.DummyLauncherBox
 import app.lawnchair.ui.preferences.components.controls.FlagSwitchPreference
+import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.preferences.navigation.RestoreBackup
@@ -124,6 +126,7 @@ fun ColumnScope.RestoreBackupOptions(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var restoringBackup by remember { mutableStateOf(false) }
+    var keepMissingItems by rememberSaveable { mutableStateOf(true) }
     if (restoringBackup) {
         BackHandler {}
     }
@@ -133,7 +136,7 @@ fun ColumnScope.RestoreBackupOptions(
         scope.launch {
             restoringBackup = true
             try {
-                backup.restore(contents)
+                backup.restore(contents, keepMissingItems)
                 Toast.makeText(context, R.string.backup_restore_success, Toast.LENGTH_SHORT).show()
                 restartLauncher(context)
             } catch (t: Throwable) {
@@ -199,6 +202,17 @@ fun ColumnScope.RestoreBackupOptions(
             label = stringResource(id = R.string.backup_content_wallpaper),
             enabled = backupContents.hasFlag(LawnchairBackup.INCLUDE_WALLPAPER),
         )
+    }
+    if (contents.hasFlag(LawnchairBackup.INCLUDE_LAYOUT_AND_SETTINGS)) {
+        PreferenceGroup {
+            SwitchPreference(
+                checked = keepMissingItems,
+                onCheckedChange = { keepMissingItems = it },
+                label = stringResource(R.string.prime_restore_keep_missing),
+                description = stringResource(R.string.prime_restore_keep_missing_description),
+                enabled = !restoringBackup,
+            )
+        }
     }
     Box(
         modifier = Modifier

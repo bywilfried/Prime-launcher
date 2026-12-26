@@ -125,7 +125,12 @@ public class PendingAppWidgetHostView extends LauncherAppWidgetHostView
             LauncherAppWidgetInfo info, @Nullable LauncherAppWidgetProviderInfo appWidget,
             @Nullable Bitmap previewBitmap) {
         this(context, widgetHolder, info, appWidget,
-                context.getResources().getText(R.string.gadget_complete_setup_text), previewBitmap);
+                info.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_PRIME_KEEP_MISSING)
+                        && info.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_PROVIDER_NOT_READY)
+                        ? context.getString(R.string.prime_restore_widget_placeholder,
+                                info.providerName.getPackageName())
+                        : context.getResources().getText(R.string.gadget_complete_setup_text),
+                previewBitmap);
         super.updateAppWidget(null);
         setOnClickListener(mActivityContext.getItemOnClickListener());
 
@@ -311,6 +316,13 @@ public class PendingAppWidgetHostView extends LauncherAppWidgetHostView
             disabledIcon.setDisabled(true);
             mCenterDrawable = disabledIcon;
             mSettingIconDrawable = null;
+        } else if (mInfo.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_PRIME_KEEP_MISSING)
+                && mInfo.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_PROVIDER_NOT_READY)) {
+            FastBitmapDrawable disabledIcon = info.newIcon(getContext());
+            disabledIcon.setDisabled(true);
+            mCenterDrawable = disabledIcon;
+            mSettingIconDrawable = null;
+            mDragFlags |= FLAG_DRAW_LABEL;
         } else if (isReadyForClickSetup()) {
             mCenterDrawable = info.newIcon(getContext());
             mSettingIconDrawable = getResources().getDrawable(R.drawable.ic_setting).mutate();

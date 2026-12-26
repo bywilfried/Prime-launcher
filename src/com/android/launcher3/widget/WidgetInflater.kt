@@ -17,6 +17,7 @@
 package com.android.launcher3.widget
 
 import android.content.Context
+import app.lawnchair.backup.PrimeWidgetRestoreSettings
 import com.android.launcher3.BuildConfigs
 import com.android.launcher3.Launcher
 import com.android.launcher3.backuprestore.LauncherRestoreEventLogger.RestoreError
@@ -93,6 +94,13 @@ constructor(
         // Use requested spans instead of the default widget size for the grid.
         // See b/408934352
         if (appWidgetInfo != null) {
+            if (item.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_PRIME_KEEP_MISSING) &&
+                !item.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_ID_NOT_VALID)
+            ) {
+                item.restoreStatus = item.restoreStatus and
+                    LauncherAppWidgetInfo.FLAG_PRIME_KEEP_MISSING.inv()
+                update = true
+            }
             appWidgetInfo.spanX = item.spanX
             appWidgetInfo.spanY = item.spanY
         }
@@ -103,6 +111,11 @@ constructor(
                 item.restoreStatus != LauncherAppWidgetInfo.RESTORE_COMPLETED
         ) {
             if (appWidgetInfo == null) {
+                if (item.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_PRIME_KEEP_MISSING)) {
+                    item.restoreStatus = item.restoreStatus or
+                        LauncherAppWidgetInfo.FLAG_PROVIDER_NOT_READY
+                    return InflationResult(TYPE_PENDING, isUpdate = true)
+                }
                 return InflationResult(
                     type = TYPE_DELETE,
                     reason =
@@ -114,13 +127,19 @@ constructor(
             // If we do not have a valid id, try to bind an id.
             if (item.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_ID_NOT_VALID)) {
                 if (!item.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_ID_ALLOCATED)) {
+                    // Resolve per-widget overrides against the backed-up row before the new ID
+                    // replaces the old one; other pending widgets may still use the old ID.
+                    val previousWidgetId = item.appWidgetId
                     // Id has not been allocated yet. Allocate a new id.
                     LauncherWidgetHolder.newInstance(context).let {
                         item.appWidgetId = it.allocateAppWidgetId()
                         it.destroy()
                     }
+                    PrimeWidgetRestoreSettings.applyToAllocatedId(context, item, previousWidgetId)
                     item.restoreStatus =
                         item.restoreStatus or LauncherAppWidgetInfo.FLAG_ID_ALLOCATED
+                    item.restoreStatus = item.restoreStatus and
+                        LauncherAppWidgetInfo.FLAG_PRIME_KEEP_MISSING.inv()
 
                     // Also try to bind the widget. If the bind fails, the user will be shown
                     // a click to setup UI, which will ask for the bind permission.

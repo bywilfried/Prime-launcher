@@ -79,6 +79,9 @@ public class WorkspaceItemInfo extends ItemInfoWithIcon {
      */
     public static final int FLAG_START_FOR_RESULT = 1 << 4;
 
+    /** Prime manual restore: retain this unavailable shortcut until it can be resolved. */
+    public static final int FLAG_PRIME_KEEP_MISSING = 1 << 5;
+
     /**
      * The intent used to start the application.
      */

@@ -267,11 +267,17 @@ class WorkspaceItemProcessor(
                     // Preserve the saved cell and wait for the next package callback.
                     allowMissingTarget = true
                     disabledState = disabledState or WorkspaceItemInfo.FLAG_DISABLED_NOT_AVAILABLE
+                    if (c.hasRestoreFlag(WorkspaceItemInfo.FLAG_PRIME_KEEP_MISSING)) {
+                        validTarget = false
+                    }
                 } else {
-                    intent = pmHelper.getAppLaunchIntent(targetPkg, c.user)
-                    if (intent != null) {
+                    val fallbackIntent = pmHelper.getAppLaunchIntent(targetPkg, c.user)
+                    if (fallbackIntent != null) {
+                        intent = fallbackIntent
                         c.restoreFlag = 0
                         c.updater().put(Favorites.INTENT, intent.toUri(0)).commit()
+                    } else if (c.hasRestoreFlag(WorkspaceItemInfo.FLAG_PRIME_KEEP_MISSING)) {
+                        validTarget = false
                     } else {
                         c.markDeleted(
                             "No Activities found for id=${c.id}, targetPkg=$targetPkg, component=$cn." +
@@ -366,6 +372,14 @@ class WorkspaceItemProcessor(
             )
             validTarget = false
         }
+        // A reinstalled app may publish its dynamic shortcuts only after first launch.
+        if (validTarget && c.itemType == Favorites.ITEM_TYPE_DEEP_SHORTCUT &&
+            c.hasRestoreFlag(WorkspaceItemInfo.FLAG_PRIME_KEEP_MISSING) &&
+            (!unlockedUsers[c.serialNumber] ||
+                retryDeepShortcutById(ShortcutKey.fromIntent(intent, c.user)) == null)
+        ) {
+            validTarget = false
+        }
         if (validTarget && !isPreArchivedShortcut) {
             FileLog.d(
                 TAG,
@@ -451,6 +465,12 @@ class WorkspaceItemProcessor(
             info.spanX = 1
             info.spanY = 1
             info.runtimeStatusFlags = info.runtimeStatusFlags or disabledState
+            if (info.hasStatusFlag(WorkspaceItemInfo.FLAG_PRIME_KEEP_MISSING) &&
+                !installingPkgs.containsKey(PackageUserKey(targetPkg, c.user))
+            ) {
+                info.runtimeStatusFlags =
+                    info.runtimeStatusFlags or ItemInfoWithIcon.FLAG_DISABLED_NOT_AVAILABLE
+            }
             if (isSafeMode && !appInfoWrapper.isSystem()) {
                 info.runtimeStatusFlags =
                     info.runtimeStatusFlags or ItemInfoWithIcon.FLAG_DISABLED_SAFEMODE
@@ -622,6 +642,7 @@ class WorkspaceItemProcessor(
                     ApplicationInfoWrapper(context, component.packageName, c.user).isArchived()
                 if (
                     !c.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_RESTORE_STARTED) &&
+                        !c.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_PRIME_KEEP_MISSING) &&
                         !isSafeMode &&
                         (si == null) &&
                         (lapi == null) &&

@@ -63,7 +63,7 @@ class LawnchairBackup(
         wallpaper = tmpWallpaper?.scaleDownToDisplaySize(context)
     }
 
-    suspend fun restore(selectedContents: Int) {
+    suspend fun restore(selectedContents: Int, keepMissingItems: Boolean = true) {
         val handlers = mutableMapOf<String, suspend (InputStream) -> Unit>()
         val contents = selectedContents and info.contents
         if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
@@ -134,6 +134,11 @@ class LawnchairBackup(
                 readZip(stagedHandlers)
                 check(hasWorkspace) { "Backup workspace database is missing" }
             }
+            if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                // Older archives do not contain individual widget customizations.
+                // Never reuse unrelated overrides from the destination device.
+                PrimeWidgetRestoreSettings.clearForImport(context)
+            }
             readZip(handlers, restoreAssets = contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS))
             if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
@@ -148,7 +153,8 @@ class LawnchairBackup(
                 // Apply the workspace on fresh startup, before Launcher3 opens its model.
                 if (hasRoom) PendingBackupRestore.stageRoom(context, stagedRoom)
                 if (hasDataStore) PendingBackupRestore.stageDataStore(context, stagedDataStore)
-                PendingBackupRestore.stageWorkspace(context, stagedWorkspace, dbName)
+                PrimeWidgetRestoreSettings.snapshot(context, stagedWorkspace)
+                PendingBackupRestore.stageWorkspace(context, stagedWorkspace, dbName, keepMissingItems)
             }
         } finally {
             stagedWorkspace.delete()
@@ -268,6 +274,9 @@ class LawnchairBackup(
             "prime_search_sources",
             "prime_drawer_search_sources",
             "prime_web_apps",
+            "prime_widget_margins",
+            "prime_widget_corners",
+            PrimeWidgetRestoreSettings.PENDING_PREFS,
         )
         private const val PREFS_DB_FILE_NAME = "preferences"
         private const val PREFS_DATASTORE_FILE_NAME = "preferences.preferences_pb"

@@ -63,7 +63,8 @@ class SessionFailureTask(val packageName: String, val user: UserHandle) : ModelU
             } else {
                 val removedItems =
                     dataModel.itemsIdMap.filter { info ->
-                        (info is WorkspaceItemInfo && info.hasPromiseIconUi()) &&
+                        (info is WorkspaceItemInfo && info.hasPromiseIconUi() &&
+                            !info.hasStatusFlag(WorkspaceItemInfo.FLAG_PRIME_KEEP_MISSING)) &&
                             user == info.user &&
                             TextUtils.equals(packageName, info.intent.getPackage())
                     }

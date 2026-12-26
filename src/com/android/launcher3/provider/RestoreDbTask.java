@@ -95,6 +95,21 @@ import java.util.stream.Collectors;
 public class RestoreDbTask {
 
     private static final String TAG = "RestoreDbTask";
+    private static final String PRIME_RESTORE_POLICY = "prime_restore_policy";
+    private static final String PRIME_KEEP_MISSING = "keep_missing";
+
+    /** Set only for a staged manual Prime restore, never for a normal OS restore. */
+    public static void setPrimeRestoreKeepMissing(Context context, boolean keep) {
+        if (!context.getSharedPreferences(PRIME_RESTORE_POLICY, Context.MODE_PRIVATE)
+                .edit().putBoolean(PRIME_KEEP_MISSING, keep).commit()) {
+            throw new IllegalStateException("Could not save manual restore policy");
+        }
+    }
+
+    private static boolean primeKeepMissing(Context context) {
+        return context.getSharedPreferences(PRIME_RESTORE_POLICY, Context.MODE_PRIVATE)
+                .getBoolean(PRIME_KEEP_MISSING, false);
+    }
     public static final String RESTORED_DEVICE_TYPE = "restored_task_pending";
     public static final String FIRST_LOAD_AFTER_RESTORE_KEY = "first_load_after_restore";
 
@@ -144,6 +159,8 @@ public class RestoreDbTask {
 
             // Set is pending to false irrespective of the result, so that it doesn't get
             // executed again.
+            context.getSharedPreferences(PRIME_RESTORE_POLICY, Context.MODE_PRIVATE)
+                    .edit().remove(PRIME_KEEP_MISSING).commit();
             LauncherPrefs.get(context).removeSync(RESTORE_DEVICE);
         };
     }
@@ -292,12 +309,22 @@ public class RestoreDbTask {
         values.put(Favorites.RESTORED, WorkspaceItemInfo.FLAG_RESTORED_ICON
                 | (keepAllIcons ? WorkspaceItemInfo.FLAG_RESTORE_STARTED : 0));
         db.update(Favorites.TABLE_NAME, values, null, null);
+        boolean primeKeep = primeKeepMissing(context);
+        if (primeKeep) {
+            values.put(Favorites.RESTORED, WorkspaceItemInfo.FLAG_RESTORED_ICON
+                    | WorkspaceItemInfo.FLAG_RESTORE_STARTED
+                    | WorkspaceItemInfo.FLAG_PRIME_KEEP_MISSING);
+            db.update(Favorites.TABLE_NAME, values, "itemType IN (?, ?)",
+                    new String[]{Integer.toString(Favorites.ITEM_TYPE_APPLICATION),
+                            Integer.toString(Favorites.ITEM_TYPE_DEEP_SHORTCUT)});
+        }
 
         // Mark widgets with appropriate restore flag.
         values.put(Favorites.RESTORED,  LauncherAppWidgetInfo.FLAG_ID_NOT_VALID
                 | LauncherAppWidgetInfo.FLAG_PROVIDER_NOT_READY
                 | LauncherAppWidgetInfo.FLAG_UI_NOT_READY
-                | (keepAllIcons ? LauncherAppWidgetInfo.FLAG_RESTORE_STARTED : 0));
+                | ((keepAllIcons || primeKeep) ? LauncherAppWidgetInfo.FLAG_RESTORE_STARTED : 0)
+                | (primeKeep ? LauncherAppWidgetInfo.FLAG_PRIME_KEEP_MISSING : 0));
         db.update(Favorites.TABLE_NAME, values, "itemType = ?",
                 new String[]{Integer.toString(Favorites.ITEM_TYPE_APPWIDGET)});
 

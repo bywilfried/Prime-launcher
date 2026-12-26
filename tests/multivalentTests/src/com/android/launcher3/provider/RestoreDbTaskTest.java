@@ -138,6 +138,48 @@ public class RestoreDbTaskTest {
     }
 
     @Test
+    public void testPrimeManualRestorePolicyOnlyMarksAppsAndWidgets() throws Exception {
+        long profileId = mContext.getSystemService(UserManager.class)
+                .getSerialNumberForUser(myUserHandle());
+        ModelDbController controller = getModelDbController(profileId);
+        mDb = controller.getDb();
+        int[] types = {Favorites.ITEM_TYPE_APPLICATION, Favorites.ITEM_TYPE_DEEP_SHORTCUT,
+                Favorites.ITEM_TYPE_APPWIDGET, Favorites.ITEM_TYPE_FOLDER};
+        for (int i = 0; i < types.length; i++) {
+            ContentValues values = new ContentValues();
+            values.put(Favorites._ID, i + 1);
+            values.put(Favorites.ITEM_TYPE, types[i]);
+            values.put(Favorites.PROFILE_ID, profileId);
+            mDb.insertOrThrow(Favorites.TABLE_NAME, null, values);
+        }
+        BackupManager bm = spy(new BackupManager(mContext));
+        try {
+            for (boolean keep : new boolean[]{true, false}) {
+                RestoreDbTask.setPrimeRestoreKeepMissing(mContext, keep);
+                mTask.sanitizeDB(mContext, controller, mDb, bm, mMockRestoreEventLogger);
+                try (Cursor cursor = mDb.rawQuery(
+                        "SELECT itemType, restored FROM favorites ORDER BY _id", null)) {
+                    assertEquals(types.length, cursor.getCount());
+                    while (cursor.moveToNext()) {
+                        int type = cursor.getInt(0);
+                        int status = cursor.getInt(1);
+                        if (type == Favorites.ITEM_TYPE_APPWIDGET) {
+                            assertEquals(keep, (status & com.android.launcher3.model.data
+                                    .LauncherAppWidgetInfo.FLAG_PRIME_KEEP_MISSING) != 0);
+                        } else {
+                            assertEquals(keep && type != Favorites.ITEM_TYPE_FOLDER,
+                                    (status & com.android.launcher3.model.data
+                                            .WorkspaceItemInfo.FLAG_PRIME_KEEP_MISSING) != 0);
+                        }
+                    }
+                }
+            }
+        } finally {
+            RestoreDbTask.setPrimeRestoreKeepMissing(mContext, false);
+        }
+    }
+
+    @Test
     public void testGetProfileId() throws Exception {
         mDb = getModelDbController(23).getDb();
         assertEquals(23, new RestoreDbTask().getDefaultProfileId(mDb));

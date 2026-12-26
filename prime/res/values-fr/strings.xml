@@ -899,4 +899,9 @@
     <string name="prime_folder_animation_slow">Lente</string>
     <string name="prime_folder_animation_normal">Normale</string>
     <string name="prime_folder_animation_fast">Rapide</string>
+    <string name="prime_restore_keep_missing">Conserver les applications et widgets manquants</string>
+    <string name="prime_restore_keep_missing_description">Conserver leurs emplacements sur l’accueil, dans le dock et les dossiers. Désactivez cette option pour supprimer les éléments indisponibles. Les catégories du tiroir restent enregistrées.</string>
+    <string name="prime_restore_app_missing">Application ou raccourci indisponible. Réinstallez l’application pour le retrouver.</string>
+    <string name="prime_restore_widget_missing">Widget indisponible. Réinstallez son application pour le retrouver.</string>
+    <string name="prime_restore_widget_placeholder">Widget indisponible : %1$s</string>
 </resources>

@@ -79,6 +79,7 @@ class ShortcutsChangedTask(
                     .query(ShortcutRequest.ALL)
                     .associateBy { it.id }
             val nonPinnedIds = matchingShortcutIds.toMutableSet()
+            var restoredPrimeShortcut = false
             val updatedWorkspaceItemInfos: List<ItemInfo>
             synchronized(dataModel) {
                 updatedWorkspaceItemInfos =
@@ -89,30 +90,43 @@ class ShortcutsChangedTask(
                                 return@updateAndCollectWorkspaceItemInfos false
                             val shortcutId =
                                 it.deepShortcutId ?: return@updateAndCollectWorkspaceItemInfos false
-                            val fullDetails =
-                                pinnedShortcuts[shortcutId]
-                                    ?: return@updateAndCollectWorkspaceItemInfos false
+                            val keepMissing = it.hasStatusFlag(WorkspaceItemInfo.FLAG_PRIME_KEEP_MISSING)
+                            val fullDetails = pinnedShortcuts[shortcutId]
+                                ?: return@updateAndCollectWorkspaceItemInfos false
 
-                            if (!fullDetails.isPinned && !Flags.restoreArchivedShortcuts())
+                            if (!fullDetails.isPinned && !Flags.restoreArchivedShortcuts() &&
+                                !keepMissing
+                            )
                                 return@updateAndCollectWorkspaceItemInfos false
 
                             nonPinnedIds.remove(shortcutId)
                             it.updateFromDeepShortcutInfo(fullDetails, context)
+                            if (keepMissing) {
+                                it.status = WorkspaceItemInfo.DEFAULT
+                                it.runtimeStatusFlags = it.runtimeStatusFlags and
+                                    WorkspaceItemInfo.FLAG_DISABLED_NOT_AVAILABLE.inv()
+                                restoredPrimeShortcut = true
+                            }
                             taskController.iconCache.getShortcutIcon(
                                 it,
                                 CacheableShortcutInfo(fullDetails, infoWrapper),
                             )
+                            if (keepMissing) taskController.getModelWriter().updateItemInDatabase(it)
                             true
                         },
                     )
             }
 
+            if (restoredPrimeShortcut) dataModel.updateShortcutPinnedState(context, user)
             taskController.bindUpdatedWorkspaceItems(updatedWorkspaceItemInfos)
             if (nonPinnedIds.isNotEmpty()) {
                 taskController.deleteAndBindComponentsRemoved(
                     ItemInfoMatcher.ofShortcutKeys(
                         nonPinnedIds.mapTo(mutableSetOf()) { ShortcutKey(packageName, user, it) }
-                    ),
+                    ).and {
+                        it !is WorkspaceItemInfo ||
+                            !it.hasStatusFlag(WorkspaceItemInfo.FLAG_PRIME_KEEP_MISSING)
+                    },
                     "removed because the shortcut is no longer available in shortcut service",
                 )
             }

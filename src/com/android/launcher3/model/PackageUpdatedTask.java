@@ -59,6 +59,7 @@ import com.android.launcher3.util.ItemInfoMatcher;
 import com.android.launcher3.util.PackageManagerHelper;
 import com.android.launcher3.util.PackageUserKey;
 import com.android.launcher3.util.SafeCloseable;
+import com.android.launcher3.widget.WidgetManagerHelper;
 
 import java.util.Arrays;
 import java.util.Collections;
@@ -257,6 +258,8 @@ public class PackageUpdatedTask implements ModelUpdateTask {
         final IntSet removedShortcuts = new IntSet();
         // Shortcuts to keep even if the corresponding app was removed
         final IntSet forceKeepShortcuts = new IntSet();
+        final java.util.concurrent.atomic.AtomicBoolean pinRestoredShortcut =
+                new java.util.concurrent.atomic.AtomicBoolean();
 
         // Update shortcut infos
         if (mOp == OP_ADD || flagOp != FlagOp.NO_OP) {
@@ -303,12 +306,24 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                             }
                         }
 
+                        if (itemInfo.hasStatusFlag(WorkspaceItemInfo.FLAG_PRIME_KEEP_MISSING)) {
+                            forceKeepShortcuts.add(itemInfo.id);
+                            if (!isNewApkAvailable) return false;
+                            if (pendingAliases.contains(cn)) return false;
+                            ComponentName replacement = aliasReplacements.get(cn);
+                            if (replacement != null && itemInfo.itemType == Favorites.ITEM_TYPE_APPLICATION) {
+                                itemInfo.intent = new Intent(itemInfo.intent).setComponent(replacement);
+                                cn = replacement;
+                            }
+                        }
+
                         if (itemInfo.isPromise() && isNewApkAvailable) {
                             boolean isTargetValid = !cn.getClassName().equals(
                                     IconCache.EMPTY_CLASS_NAME);
                             if (itemInfo.itemType == ITEM_TYPE_DEEP_SHORTCUT) {
                                 int requestQuery = ShortcutRequest.PINNED;
-                                if (Flags.restoreArchivedShortcuts()) {
+                                if (Flags.restoreArchivedShortcuts() || itemInfo.hasStatusFlag(
+                                        WorkspaceItemInfo.FLAG_PRIME_KEEP_MISSING)) {
                                     // Avoid race condition where shortcut service has no record of
                                     // unarchived shortcut being pinned after restore.
                                     // Launcher should be source-of-truth for if shortcut is pinned.
@@ -333,6 +348,9 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                                                 + ", isTargetValid=" + isTargetValid
                                                 + ", isArchived=" + itemInfo.isArchived());
                                     }
+                                    if (itemInfo.hasStatusFlag(WorkspaceItemInfo.FLAG_PRIME_KEEP_MISSING)) {
+                                        pinRestoredShortcut.set(true);
+                                    }
                                     itemInfo.updateFromDeepShortcutInfo(shortcut.get(0), context);
                                     infoUpdated = true;
                                 }
@@ -346,6 +364,9 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                                     || itemInfo.isArchived())) {
                                 if (updateWorkspaceItemIntent(context, itemInfo, packageName)) {
                                     infoUpdated = true;
+                                } else if (itemInfo.hasStatusFlag(
+                                        WorkspaceItemInfo.FLAG_PRIME_KEEP_MISSING)) {
+                                    return false;
                                 } else if (shouldRemoveRestoredShortcut(itemInfo)) {
                                     removedShortcuts.add(itemInfo.id);
                                     if (DEBUG) {
@@ -428,6 +449,15 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                     }
                     return infoUpdated || shortcutUpdated;
                 }, widget -> {
+                    if (widget.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_PRIME_KEEP_MISSING)
+                            && packageSet.contains(widget.providerName.getPackageName())) {
+                        forceKeepShortcuts.add(widget.id);
+                        // The app may return before the exact widget receiver is available.
+                        if (!isNewApkAvailable || new WidgetManagerHelper(context)
+                                .findProvider(widget.providerName, widget.user) == null) {
+                            return false;
+                        }
+                    }
                     if (widget.hasRestoreFlag(FLAG_PROVIDER_NOT_READY)
                             && packageSet.contains(widget.providerName.getPackageName())) {
                         widget.restoreStatus &=
@@ -446,6 +476,9 @@ public class PackageUpdatedTask implements ModelUpdateTask {
                 });
             }
 
+            if (pinRestoredShortcut.get()) {
+                dataModel.updateShortcutPinnedState(context, mUser);
+            }
             taskController.bindUpdatedWorkspaceItems(updatedItems);
             if (!removedShortcuts.isEmpty()) {
                 taskController.deleteAndBindComponentsRemoved(

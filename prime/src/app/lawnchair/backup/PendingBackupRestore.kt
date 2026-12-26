@@ -34,7 +34,7 @@ internal object PendingBackupRestore {
 
     /** Publish the validated workspace only after its full copy is safely staged. */
     @Synchronized
-    fun stageWorkspace(context: Context, source: File, dbName: String) {
+    fun stageWorkspace(context: Context, source: File, dbName: String, keepMissingItems: Boolean) {
         require(workspaceName.matches(dbName)) { "Invalid workspace database name" }
         val manifest = AtomicFile(workspaceManifest(context))
         val oldStage = runCatching {
@@ -45,7 +45,7 @@ internal object PendingBackupRestore {
         copyAtomic(source, target)
         val output = manifest.startWrite()
         try {
-            output.write(JSONObject().put("file", name).put("database", dbName).toString().toByteArray(Charsets.UTF_8))
+            output.write(JSONObject().put("file", name).put("database", dbName).put("keepMissingItems", keepMissingItems).toString().toByteArray(Charsets.UTF_8))
             manifest.finishWrite(output)
         } catch (error: Throwable) {
             manifest.failWrite(output)
@@ -91,6 +91,7 @@ internal object PendingBackupRestore {
             throw error
         }
         // Only now mark Launcher3 profile/widget remapping as pending.
+        RestoreDbTask.setPrimeRestoreKeepMissing(context, metadata.optBoolean("keepMissingItems", true))
         RestoreDbTask.setPending(context)
         manifest.delete()
         check(!marker.exists()) { "Unable to clear pending workspace restore" }

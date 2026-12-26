@@ -200,6 +200,11 @@ public class ItemClickHandler {
         }
 
         final LauncherAppWidgetInfo info = (LauncherAppWidgetInfo) v.getTag();
+        if (info.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_PRIME_KEEP_MISSING)
+                && info.hasRestoreFlag(LauncherAppWidgetInfo.FLAG_PROVIDER_NOT_READY)) {
+            Toast.makeText(launcher, R.string.prime_restore_widget_missing, Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (v.isReadyForClickSetup()) {
             LauncherAppWidgetProviderInfo appWidgetInfo = new WidgetManagerHelper(launcher)
                     .findProvider(info.providerName, info.user);
@@ -356,6 +361,11 @@ public class ItemClickHandler {
      * @param v The view that was clicked. Must be a tagged with a {@link WorkspaceItemInfo}.
      */
     public static void onClickAppShortcut(View v, WorkspaceItemInfo shortcut, Launcher launcher) {
+        if (shortcut.hasStatusFlag(WorkspaceItemInfo.FLAG_PRIME_KEEP_MISSING)
+                && (shortcut.runtimeStatusFlags & ItemInfoWithIcon.FLAG_INSTALL_SESSION_ACTIVE) == 0) {
+            Toast.makeText(launcher, R.string.prime_restore_app_missing, Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (shortcut.isDisabled() && handleDisabledItemClicked(shortcut, launcher)) {
             return;
         }
