@@ -331,6 +331,10 @@ public class FolderPagedView extends PagedView<PageIndicatorDots> implements Cli
             return icon;
         }
         ArrayList<View> views = new ArrayList<>(mFolder.getIconsInReadingOrder());
+        // The rank was resolved when the drag started and can get out of sync with the bound
+        // views when the folder contents change mid-drag, crashing on drop. Clamp it and
+        // append at the end when out of range, like Folder#onDropCompleted does.
+        rank = Utilities.boundToRange(rank, 0, views.size());
         views.add(rank, icon);
         arrangeChildren(views);
         return icon;
@@ -362,7 +366,11 @@ public class FolderPagedView extends PagedView<PageIndicatorDots> implements Cli
         } else {
             if (mFolder.isInAppDrawer()) {
                 icon = mViewCache.getView(R.layout.all_apps_folder_application, getContext(), null);
-                ((BubbleTextView) icon).applyFromItemInfoWithIcon((ItemInfoWithIcon) item);
+                if (item instanceof AppInfo appInfo) {
+                    ((BubbleTextView) icon).applyFromApplicationInfo(appInfo);
+                } else {
+                    ((BubbleTextView) icon).applyFromItemInfoWithIcon((ItemInfoWithIcon) item);
+                }
             } else {
                 icon = mViewCache.getView(R.layout.folder_application, getContext(), null);
                 // LC-Note: Allow creation of item from workspace and from other places

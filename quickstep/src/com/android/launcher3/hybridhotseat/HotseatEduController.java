@@ -89,10 +89,11 @@ public class HotseatEduController {
         int pageId = -1;
         int toRow = 0;
         for (int i = 0; i < workspace.getPageCount(); i++) {
-            CellLayout target = workspace.getScreenWithId(workspace.getScreenIdForPageIndex(i));
+            int screenId = workspace.getScreenIdForPageIndex(i);
+            CellLayout target = screenId >= 0 ? workspace.getScreenWithId(screenId) : null;
             if (target != null && target.makeSpaceForHotseatMigration(true)) {
                 toRow = mLauncher.getDeviceProfile().inv.numRows - 1;
-                pageId = i;
+                pageId = screenId;
                 break;
             }
         }
@@ -176,7 +177,9 @@ public class HotseatEduController {
     void showEdu() {
         CellLayout page = mHotseat.getCurrentPageLayout();
         int childCount = page != null ? page.getShortcutsAndWidgets().getChildCount() : 0;
-        CellLayout cellLayout = mLauncher.getWorkspace().getScreenWithId(Workspace.FIRST_SCREEN_ID);
+        int firstScreenId = mLauncher.getWorkspace().getScreenIdForPageIndex(0);
+        CellLayout cellLayout = firstScreenId >= 0
+                ? mLauncher.getWorkspace().getScreenWithId(firstScreenId) : null;
         // hotseat is already empty and does not require migration. show edu tip
         boolean requiresMigration = IntStream.range(0, childCount).anyMatch(i -> {
             View v = page.getShortcutsAndWidgets().getChildAt(i);

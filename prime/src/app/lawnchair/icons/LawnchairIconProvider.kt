@@ -184,10 +184,12 @@ class LawnchairIconProvider @Inject constructor(
                     // is clock app but icon might not be adaptive, fallback to static themed clock
                     val clockThemedData =
                         ThemeData(context.resources, R.drawable.themed_icon_static_clock)
-                    themedIcon = CustomAdaptiveIconDrawable(
-                        themedColors[0].toDrawable(),
-                        clockThemedData.loadPaddedDrawable().apply { setTint(themedColors[1]) },
-                    )
+                    themedIcon = clockThemedData.loadPaddedDrawable()?.let { foreground ->
+                        CustomAdaptiveIconDrawable(
+                            themedColors[0].toDrawable(),
+                            foreground.apply { setTint(themedColors[1]) },
+                        )
+                    }
                 }
 
                 packageName == mCalendar.packageName -> {
@@ -197,13 +199,11 @@ class LawnchairIconProvider @Inject constructor(
 
                 else -> {
                     // regular icon
-                    themedIcon = if (themeData != null) {
+                    themedIcon = themeData?.loadPaddedDrawable()?.let { foreground ->
                         CustomAdaptiveIconDrawable(
                             themedColors[0].toDrawable(),
-                            themeData.loadPaddedDrawable().apply { setTint(themedColors[1]) },
+                            foreground.apply { setTint(themedColors[1]) },
                         )
-                    } else {
-                        null
                     }
                 }
             }

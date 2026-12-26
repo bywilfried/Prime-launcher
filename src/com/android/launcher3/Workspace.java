@@ -2392,8 +2392,13 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                     CellLayoutLayoutParams lp = (CellLayoutLayoutParams) cell.getLayoutParams();
                     mTargetCell[0] = lp.getCellX();
                     mTargetCell[1] = lp.getCellY();
-                    CellLayout layout = (CellLayout) cell.getParent().getParent();
-                    layout.markCellsAsOccupiedForView(cell);
+                    // The cell can be detached from the workspace while the drag is in
+                    // progress (e.g. if the workspace rebound mid-drag); there is no
+                    // parent layout left to mark as occupied in that case.
+                    CellLayout layout = getParentCellLayoutForView(cell);
+                    if (layout != null) {
+                        layout.markCellsAsOccupiedForView(cell);
+                    }
                 }
             } else {
                 // When drag is cancelled, reattach content view back to its original parent.
@@ -2410,7 +2415,19 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 }
             }
 
-            final CellLayout parent = (CellLayout) cell.getParent().getParent();
+            // The dropped cell can be detached from the workspace at this point, e.g. a
+            // widget whose host view failed to re-attach in addInScreen after being
+            // detached from the drag view, or a view removed by a mid-drag rebind.
+            // Skip the drop animations and clean up the drag view instead of crashing.
+            final CellLayout parent = getParentCellLayoutForView(cell);
+            if (parent == null) {
+                d.deferDragViewCleanupPostAnimation = false;
+                cell.setVisibility(VISIBLE);
+                if (!mLauncher.isInState(EDIT_MODE)) {
+                    mLauncher.getStateManager().goToState(NORMAL, SPRING_LOADED_EXIT_DELAY);
+                }
+                return;
+            }
             if (d.dragView.hasDrawn()) {
                 if (droppedOnOriginalCellDuringTransition) {
                     // Animate the item to its original position, while simultaneously exiting
@@ -3236,6 +3253,16 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             cellLayout.onDropChild(view);
             cellLayout.getShortcutsAndWidgets().measureChild(view);
 
+            // addInScreen can fail to attach the view through any of its silent failure
+            // branches (unknown screen id, missing hotseat page, or addViewToCellLayout
+            // returning false). Animating a detached view into position then crashes with
+            // an NPE in DragLayer#animateViewIntoPosition when it dereferences the missing
+            // parent. Skip the drop animation and clean up the drag view instead; the item
+            // was already committed to the model above and reappears on the next bind.
+            if (!(view.getParent() instanceof ShortcutAndWidgetContainer)) {
+                d.deferDragViewCleanupPostAnimation = false;
+                return;
+            }
             if (d.dragView != null) {
                 // We wrap the animation call in the temporary set and reset of the current
                 // cellLayout to its final transform -- this means we animate the drag view to

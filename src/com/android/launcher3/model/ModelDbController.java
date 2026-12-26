@@ -622,7 +622,7 @@ public class ModelDbController {
         createDbIfNotExists();
 
         if (!(mContext instanceof PreviewContext)) {
-            LawnchairAppKt.getLawnchairApp(mContext).cleanUpDatabases();
+            LawnchairAppKt.getLawnchairApp(mContext).cleanUpDatabases(mOpenHelper.getDatabaseName());
         }
 
         if (mPrefs.get(getEmptyDbCreatedKey())) {

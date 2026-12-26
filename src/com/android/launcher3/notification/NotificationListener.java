@@ -270,7 +270,9 @@ public class NotificationListener extends NotificationListenerService {
         Log.i(TAG, "onListenerDisconnected");
         sIsConnected = false;
         app.lawnchair.prime.search.PrimeNotificationHistory.INSTANCE.markConnected(this, false);
-        mSettingsCache.unregister(NOTIFICATION_BADGING_URI, mNotificationSettingsChangedListener);
+        if (mSettingsCache != null) {
+            mSettingsCache.unregister(NOTIFICATION_BADGING_URI, mNotificationSettingsChangedListener);
+        }
         onNotificationFullRefresh();
     }
 
