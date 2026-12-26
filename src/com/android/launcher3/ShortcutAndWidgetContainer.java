@@ -60,6 +60,7 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
     private final int mContainerType;
     private final WallpaperManager mWallpaperManager;
 
+    private boolean mHasNegativeWidgetInsets;
     private int mCellWidth;
     private int mCellHeight;
     private Point mBorderSpace;
@@ -90,10 +91,19 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        boolean mAllowWidgetOverlap = PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getAllowWidgetOverlap());
-        setClipChildren(!mAllowWidgetOverlap);
-        setClipToPadding(!mAllowWidgetOverlap);
-        setClipToOutline(!mAllowWidgetOverlap);
+        updateWidgetOverflowClipping();
+    }
+
+    public boolean hasNegativeWidgetInsets() {
+        return mHasNegativeWidgetInsets;
+    }
+
+    private void updateWidgetOverflowClipping() {
+        boolean allowOverflow = mHasNegativeWidgetInsets
+                || PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getAllowWidgetOverlap());
+        setClipChildren(!allowOverflow);
+        setClipToPadding(!allowOverflow);
+        setClipToOutline(!allowOverflow);
     }
 
     public void setCellDimensions(int cellWidth, int cellHeight, int countX, int countY,
@@ -108,7 +118,8 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
     @Override
     protected int getChildDrawingOrder(int childCount, int drawingPosition) {
         if (mContainerType != WORKSPACE
-                || !PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getAllowWidgetOverlap())) {
+                || (!mHasNegativeWidgetInsets
+                    && !PreferenceCacheExtensionsKt.firstCached(mPreferenceManager2.getAllowWidgetOverlap()))) {
             return super.getChildDrawingOrder(childCount, drawingPosition);
         }
 
@@ -150,12 +161,16 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
         int heightSpecSize = MeasureSpec.getSize(heightMeasureSpec);
         setMeasuredDimension(widthSpecSize, heightSpecSize);
 
+        mHasNegativeWidgetInsets = false;
         for (int i = 0; i < count; i++) {
             View child = getChildAt(i);
             if (child.getVisibility() != GONE) {
                 measureChild(child);
             }
         }
+        // Explicit negative margins should be allowed to reach the page/screen edge even
+        // if cell occupancy overlap is disabled. The occupied grid spans stay unchanged.
+        updateWidgetOverflowClipping();
     }
 
     /**
@@ -171,10 +186,14 @@ public class ShortcutAndWidgetContainer extends ViewGroup implements FolderIcon.
     }
 
     private Rect getWidgetCellInsets(View child, DeviceProfile profile) {
-        if (child instanceof LauncherAppWidgetHostView) {
-            return ((LauncherAppWidgetHostView) child).getPrimeCellInsets();
-        }
-        return profile.widgetPadding;
+        Rect insets = child instanceof LauncherAppWidgetHostView
+                ? ((LauncherAppWidgetHostView) child).getPrimeCellInsets()
+                : profile.widgetPadding;
+        // Negative margins can reach adjacent cells even without the overlap option.
+        // Keep shortcuts above the widgets for both rendering and hit testing.
+        mHasNegativeWidgetInsets |= insets.left < 0 || insets.top < 0
+                || insets.right < 0 || insets.bottom < 0;
+        return insets;
     }
 
     public void setupLp(View child) {

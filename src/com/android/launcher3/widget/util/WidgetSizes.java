@@ -33,6 +33,7 @@ import com.android.launcher3.R;
 import com.android.launcher3.dagger.LauncherComponentProvider;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.model.WidgetItem;
+import com.android.launcher3.widget.PrimeWidgetMargins;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -44,11 +45,16 @@ public final class WidgetSizes {
      * Returns the list of all possible sizes, in dp, for a widget of given spans on this device.
      */
     public static ArrayList<SizeF> getWidgetSizesDp(Context context, int spanX, int spanY) {
+        return getWidgetSizesDp(context, spanX, spanY, null);
+    }
+
+    private static ArrayList<SizeF> getWidgetSizesDp(Context context, int spanX, int spanY,
+            int[] marginOverrides) {
         ArrayList<SizeF> sizes = new ArrayList<>(2);
         final float density = context.getResources().getDisplayMetrics().density;
 
         for (DeviceProfile profile : LauncherAppState.getIDP(context).supportedProfiles) {
-            Size widgetSizePx = getWidgetSizePx(profile, spanX, spanY);
+            Size widgetSizePx = getWidgetSizePx(profile, spanX, spanY, marginOverrides);
             sizes.add(new SizeF(widgetSizePx.getWidth() / density,
                     widgetSizePx.getHeight() / density));
         }
@@ -57,15 +63,37 @@ public final class WidgetSizes {
 
     /** Returns the size, in pixels, a widget of given spans & {@code profile}. */
     public static Size getWidgetSizePx(DeviceProfile profile, int spanX, int spanY) {
+        return getWidgetSizePx(profile, spanX, spanY, null);
+    }
+
+    private static Size getWidgetSizePx(DeviceProfile profile, int spanX, int spanY,
+            int[] marginOverrides) {
         final int hBorderSpacing = (spanX - 1) * profile.cellLayoutBorderSpacePx.x;
         final int vBorderSpacing = (spanY - 1) * profile.cellLayoutBorderSpacePx.y;
 
         Point cellSize = profile.getCellSize();
-        Rect padding = profile.widgetPadding;
-
+        Rect padding = new Rect(profile.widgetPadding);
+        if (marginOverrides != null) {
+            // Preserve the established behavior of nonnegative custom margins. Only replace
+            // the global inset where a negative factor is involved, once per side.
+            for (int i = 0; i < 4; i++) {
+                int override = marginOverrides[i];
+                if (override == PrimeWidgetMargins.INHERIT
+                        || (override >= 0 && profile.getPrimeGlobalWidgetPaddingFactor() >= 0f)) {
+                    continue;
+                }
+                int inset = profile.getPrimeWidgetPaddingForFactor(i, override / 100f);
+                switch (i) {
+                    case 0: padding.left = inset; break;
+                    case 1: padding.top = inset; break;
+                    case 2: padding.right = inset; break;
+                    case 3: padding.bottom = inset; break;
+                }
+            }
+        }
         return new Size(
-                (spanX * cellSize.x) + hBorderSpacing - padding.left - padding.right,
-                (spanY * cellSize.y) + vBorderSpacing - padding.top - padding.bottom);
+                Math.max(1, (spanX * cellSize.x) + hBorderSpacing - padding.left - padding.right),
+                Math.max(1, (spanY * cellSize.y) + vBorderSpacing - padding.top - padding.bottom));
     }
 
     /**
@@ -119,7 +147,12 @@ public final class WidgetSizes {
      */
     public static Bundle getWidgetSizeOptions(Context context, ComponentName provider, int spanX,
             int spanY) {
-        ArrayList<SizeF> paddedSizes = getWidgetSizesDp(context, spanX, spanY);
+        return getWidgetSizeOptions(context, provider, spanX, spanY, null);
+    }
+
+    public static Bundle getWidgetSizeOptions(Context context, ComponentName provider, int spanX,
+            int spanY, int[] marginOverrides) {
+        ArrayList<SizeF> paddedSizes = getWidgetSizesDp(context, spanX, spanY, marginOverrides);
         if (paddedSizes == null || paddedSizes.isEmpty()) {
             Log.e("LC-WidgetSizes", "Failed to get widget sizes for provider: " + provider);
             return null;

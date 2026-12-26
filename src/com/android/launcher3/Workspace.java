@@ -1661,6 +1661,17 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             mWallpaperOffset.jumpToFinal();
         }
         super.onLayout(changed, left, top, right, bottom);
+        // Permit an explicitly enlarged widget to extend past its page boundary.
+        // Leave the normal page clipping behavior in place when no widget overflows.
+        boolean hasNegativeMargins = false;
+        for (int i = 0; i < getChildCount(); i++) {
+            if (getChildAt(i) instanceof CellLayout page
+                    && page.getShortcutsAndWidgets().hasNegativeWidgetInsets()) {
+                hasNegativeMargins = true;
+                break;
+            }
+        }
+        setClipChildren(!hasNegativeMargins);
         updatePageAlphaValues();
     }
 
@@ -3304,11 +3315,23 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         if (info.itemType == LauncherSettings.Favorites.ITEM_TYPE_APPWIDGET) {
             DeviceProfile profile = mLauncher.getDeviceProfile();
             if (finalView instanceof NavigableAppWidgetHostView) {
-                Rect widgetPadding = profile.widgetPadding;
-                r.left -= widgetPadding.left;
-                r.right += widgetPadding.right;
-                r.top -= widgetPadding.top;
-                r.bottom += widgetPadding.bottom;
+                Rect widgetPadding = finalView instanceof LauncherAppWidgetHostView
+                        ? ((LauncherAppWidgetHostView) finalView).getPrimeCellInsets()
+                        : profile.widgetPadding;
+                if (widgetPadding.left < 0 || widgetPadding.top < 0
+                        || widgetPadding.right < 0 || widgetPadding.bottom < 0) {
+                    // Match the signed cell insets used by the final host view.
+                    r.left += widgetPadding.left;
+                    r.top += widgetPadding.top;
+                    r.right = Math.max(r.left + 1, r.right - widgetPadding.right);
+                    r.bottom = Math.max(r.top + 1, r.bottom - widgetPadding.bottom);
+                } else {
+                    // Preserve the existing drop animation for nonnegative margins.
+                    r.left -= profile.widgetPadding.left;
+                    r.right += profile.widgetPadding.right;
+                    r.top -= profile.widgetPadding.top;
+                    r.bottom += profile.widgetPadding.bottom;
+                }
             }
             PointF appWidgetScale = profile.getAppWidgetScale(null);
             Utilities.shrinkRect(r, appWidgetScale.x, appWidgetScale.y);

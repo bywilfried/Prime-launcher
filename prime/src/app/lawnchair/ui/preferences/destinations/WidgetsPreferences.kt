@@ -75,7 +75,7 @@ fun WidgetsPreferences(modifier: Modifier = Modifier) {
                 label = stringResource(id = R.string.widget_padding_label),
                 adapter = prefs2.widgetPaddingFactor.getAdapter(),
                 step = 0.05f,
-                valueRange = 0F..2F,
+                valueRange = -1F..2F,
                 showAsPercentage = true,
             )
         }

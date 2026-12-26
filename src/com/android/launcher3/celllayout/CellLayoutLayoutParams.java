@@ -152,8 +152,8 @@ public class CellLayoutLayoutParams extends ViewGroup.MarginLayoutParams {
             if (inset != null) {
                 x += inset.left;
                 y += inset.top;
-                width -= inset.left + inset.right;
-                height -= inset.top + inset.bottom;
+                width = Math.max(1, width - inset.left - inset.right);
+                height = Math.max(1, height - inset.top - inset.bottom);
             }
         }
     }

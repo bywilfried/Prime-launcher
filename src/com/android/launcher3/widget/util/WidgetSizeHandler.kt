@@ -24,6 +24,7 @@ import android.os.Bundle
 import android.util.SizeF
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.util.Executors
+import com.android.launcher3.widget.PrimeWidgetMargins
 import javax.inject.Inject
 
 /** Helper class for handling widget updates */
@@ -47,12 +48,21 @@ open class WidgetSizeHandler @Inject constructor(@ApplicationContext private val
     ) {
         Executors.UI_HELPER_EXECUTOR.execute {
             val widgetManager = AppWidgetManager.getInstance(context)
-            val sizeOptions = WidgetSizes.getWidgetSizeOptions(context, info.provider, spanX, spanY)
-            if (
-                sizeOptions.getWidgetSizeList() !=
-                    widgetManager.getAppWidgetOptions(widgetId).getWidgetSizeList()
-            )
+            val sizeOptions = WidgetSizes.getWidgetSizeOptions(
+                context, info.provider, spanX, spanY,
+                PrimeWidgetMargins.readOverrides(context, widgetId),
+            ) ?: return@execute
+            val previous = widgetManager.getAppWidgetOptions(widgetId)
+            val boundsChanged = listOf(
+                AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
+                AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
+                AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
+                AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
+            ).any { sizeOptions.getInt(it) != previous.getInt(it) }
+            // Android 11 has no size list: compare min/max in all Android versions.
+            if (boundsChanged || sizeOptions.getWidgetSizeList() != previous.getWidgetSizeList()) {
                 widgetManager.updateAppWidgetOptions(widgetId, sizeOptions)
+            }
         }
     }
 

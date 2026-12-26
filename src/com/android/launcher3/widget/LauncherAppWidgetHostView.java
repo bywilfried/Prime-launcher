@@ -100,8 +100,10 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
     private boolean mTrackingWidgetUpdate = false;
 
     private int mFocusRectOutsets = 0;
-    private static final String PRIME_WIDGET_MARGINS = "prime_widget_margins";
-    private final int[] mPrimeMarginsPercent = new int[4];
+    private int[] mPrimeMarginOverrides = {
+            PrimeWidgetMargins.INHERIT, PrimeWidgetMargins.INHERIT,
+            PrimeWidgetMargins.INHERIT, PrimeWidgetMargins.INHERIT};
+    @Nullable private int[] mPrimeMarginPreview;
 
     private static final String PRIME_WIDGET_CORNERS = "prime_widget_corners";
     @Nullable private Integer mPrimeCornerOverrideDp;
@@ -160,64 +162,83 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
     }
 
 
-    /** Individual widget margins use the same 0–200% scale as global widget margins. */
+    /** Individual widget margins use the same signed scale as global widget margins. */
     private int getPrimeGlobalMarginPercent() {
-        return Math.max(0, Math.min(200,
-                Math.round(mActivityContext.getDeviceProfile()
-                        .getPrimeGlobalWidgetPaddingFactor() * 100f)));
+        return PrimeWidgetMargins.clampPercent(Math.round(mActivityContext.getDeviceProfile()
+                .getPrimeGlobalWidgetPaddingFactor() * 100f));
+    }
+
+    private int[] getPrimeMarginFactors() {
+        return mPrimeMarginPreview != null ? mPrimeMarginPreview : mPrimeMarginOverrides;
     }
 
     public int[] getPrimeMarginsPercent() {
-        return mPrimeMarginsPercent.clone();
+        int[] values = getPrimeMarginFactors().clone();
+        int global = getPrimeGlobalMarginPercent();
+        for (int i = 0; i < values.length; i++) {
+            if (values[i] == PrimeWidgetMargins.INHERIT) values[i] = global;
+        }
+        return values;
     }
 
     public void previewPrimeMarginsPercent(int[] margins) {
         if (margins == null || margins.length != 4 || getAppWidgetId() <= 0) return;
-        boolean changed = false;
-        for (int i = 0; i < 4; i++) {
-            int value = Math.max(0, Math.min(200, margins[i]));
-            changed |= mPrimeMarginsPercent[i] != value;
-            mPrimeMarginsPercent[i] = value;
+        int[] previous = getPrimeMarginsPercent();
+        int global = getPrimeGlobalMarginPercent();
+        mPrimeMarginPreview = mPrimeMarginOverrides.clone();
+        for (int i = 0; i < margins.length; i++) {
+            int value = PrimeWidgetMargins.clampPercent(margins[i]);
+            int original = mPrimeMarginOverrides[i] == PrimeWidgetMargins.INHERIT
+                    ? global : mPrimeMarginOverrides[i];
+            if (value != original) mPrimeMarginPreview[i] = value;
         }
-        if (changed) {
+        if (!java.util.Arrays.equals(previous, getPrimeMarginsPercent())) {
             applyPrimeMargins();
             updatePrimeWidgetSizeOptions();
         }
     }
 
+    public void cancelPrimeMarginsPreview() {
+        if (mPrimeMarginPreview == null) return;
+        mPrimeMarginPreview = null;
+        applyPrimeMargins();
+        updatePrimeWidgetSizeOptions();
+    }
+
     public void setPrimeMarginsPercent(int[] margins) {
         if (margins == null || margins.length != 4 || getAppWidgetId() <= 0) return;
-        SharedPreferences.Editor editor = getContext().getSharedPreferences(
-                PRIME_WIDGET_MARGINS, Context.MODE_PRIVATE).edit();
-        for (int i = 0; i < 4; i++) {
-            mPrimeMarginsPercent[i] = Math.max(0, Math.min(200, margins[i]));
-            editor.putInt(getAppWidgetId() + "_factor_" + i, mPrimeMarginsPercent[i]);
+        int global = getPrimeGlobalMarginPercent();
+        // Keep untouched sides inherited instead of freezing the current global value.
+        for (int i = 0; i < margins.length; i++) {
+            int original = mPrimeMarginOverrides[i] == PrimeWidgetMargins.INHERIT
+                    ? global : mPrimeMarginOverrides[i];
+            int value = PrimeWidgetMargins.clampPercent(margins[i]);
+            if (value != original) mPrimeMarginOverrides[i] = value;
         }
-        editor.apply();
+        PrimeWidgetMargins.writeOverrides(getContext(), getAppWidgetId(), mPrimeMarginOverrides);
+        mPrimeMarginPreview = null;
         applyPrimeMargins();
         updatePrimeWidgetSizeOptions();
     }
 
     /** Reset to global margins and resume following future global changes. */
     public void resetPrimeMarginsToGlobal() {
-        SharedPreferences.Editor editor = getContext().getSharedPreferences(
-                PRIME_WIDGET_MARGINS, Context.MODE_PRIVATE).edit();
-        int global = getPrimeGlobalMarginPercent();
-        for (int i = 0; i < 4; i++) {
-            editor.remove(getAppWidgetId() + "_factor_" + i);
-            mPrimeMarginsPercent[i] = global;
-        }
-        editor.apply();
+        PrimeWidgetMargins.clearOverrides(getContext(), getAppWidgetId());
+        java.util.Arrays.fill(mPrimeMarginOverrides, PrimeWidgetMargins.INHERIT);
+        mPrimeMarginPreview = null;
         applyPrimeMargins();
         updatePrimeWidgetSizeOptions();
     }
 
-    /** Insets applied to the widget's grid cell, matching DeviceProfile.widgetPadding. */
+    /** Insets change the view bounds but not the occupied grid cells. */
     public Rect getPrimeCellInsets() {
+        com.android.launcher3.DeviceProfile profile = mActivityContext.getDeviceProfile();
+        int[] factors = getPrimeMarginFactors();
         Rect insets = new Rect();
-        for (int i = 0; i < 4; i++) {
-            int base = mActivityContext.getDeviceProfile().getPrimeUnscaledWidgetPadding(i);
-            int px = Math.round(base * mPrimeMarginsPercent[i] / 100f);
+        for (int i = 0; i < factors.length; i++) {
+            float factor = factors[i] == PrimeWidgetMargins.INHERIT
+                    ? profile.getPrimeGlobalWidgetPaddingFactor() : factors[i] / 100f;
+            int px = profile.getPrimeWidgetPaddingForFactor(i, factor);
             switch (i) {
                 case 0: insets.left = px; break;
                 case 1: insets.top = px; break;
@@ -237,14 +258,10 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
                 || !(getTag() instanceof LauncherAppWidgetInfo)) return;
         LauncherAppWidgetInfo info = (LauncherAppWidgetInfo) getTag();
         Bundle options = WidgetSizes.getWidgetSizeOptions(getContext(),
-                getAppWidgetInfo().provider, info.spanX, info.spanY);
+                getAppWidgetInfo().provider, info.spanX, info.spanY, getPrimeMarginFactors());
         if (options == null) return;
-        // WidgetSizes already reports the provider's usable dimensions, including
-        // the framework and global widget padding. Do not scale them again using
-        // Prime's per-widget padding: doing both clips RemoteViews (notably weather
-        // widgets), even when the advanced controls are at their neutral values.
-        // Re-sending the unmodified options also restores widgets previously
-        // affected by the double adjustment when their margins are reset.
+        // WidgetSizes replaces the global inset for negative overrides, never adds it twice.
+        // Existing nonnegative individual padding keeps its established provider behavior.
         AppWidgetManager.getInstance(getContext()).updateAppWidgetOptions(getAppWidgetId(), options);
     }
 
@@ -312,16 +329,8 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
         mPrimeCornerOverrideDp = appWidgetId > 0 && corners.contains(cornerKey)
                 ? Math.max(0, Math.min(32, corners.getInt(cornerKey, 0))) : null;
         mPrimeCornerPreviewDp = null;
-        SharedPreferences prefs = getContext().getSharedPreferences(
-                PRIME_WIDGET_MARGINS, Context.MODE_PRIVATE);
-        int global = getPrimeGlobalMarginPercent();
-        for (int i = 0; i < 4; i++) {
-            String key = appWidgetId + "_factor_" + i;
-            // Legacy signed percentages are intentionally not reused: they were
-            // offsets of widget dimensions, not global margin multipliers.
-            mPrimeMarginsPercent[i] = prefs.contains(key)
-                    ? Math.max(0, Math.min(200, prefs.getInt(key, global))) : global;
-        }
+        mPrimeMarginOverrides = PrimeWidgetMargins.readOverrides(getContext(), appWidgetId);
+        mPrimeMarginPreview = null;
         applyPrimeMargins();
         if (!mTrackingWidgetUpdate && appWidgetId != -1) {
             mTrackingWidgetUpdate = true;

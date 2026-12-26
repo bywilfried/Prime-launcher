@@ -71,15 +71,16 @@ object PrimeWidgetAppearanceDialog {
             title = R.string.widget_padding_label,
             onApply = {
                 if (!values.contentEquals(original)) widget.setPrimeMarginsPercent(values)
+                else widget.cancelPrimeMarginsPreview()
             },
             onReset = { widget.resetPrimeMarginsToGlobal() },
-            onCancel = { widget.previewPrimeMarginsPercent(original) },
+            onCancel = { widget.cancelPrimeMarginsPreview() },
         ) {
             labels.forEachIndexed { index, label ->
                 SliderPreference(
                     label = stringResource(label),
                     value = original[index] / 100f,
-                    valueRange = 0f..2f,
+                    valueRange = -1f..2f,
                     step = 0.05f,
                     showAsPercentage = true,
                     onValueChangeFinished = {},

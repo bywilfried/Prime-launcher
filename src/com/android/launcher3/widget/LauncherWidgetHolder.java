@@ -194,6 +194,7 @@ public class LauncherWidgetHolder {
     public void deleteAppWidgetId(int appWidgetId) {
         mWidgetHost.deleteAppWidgetId(appWidgetId);
         LauncherAppWidgetHostView.clearPrimeCornerOverride(mContext, appWidgetId);
+        PrimeWidgetMargins.clearOverrides(mContext, appWidgetId);
         mViews.remove(appWidgetId);
     }
 

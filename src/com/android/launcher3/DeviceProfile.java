@@ -103,6 +103,7 @@ public class DeviceProfile {
     private static final int DEFAULT_DOT_SIZE = 100;
     private static final float MIN_FOLDER_TEXT_SIZE_SP = 16f;
     private static final float MIN_WIDGET_PADDING_DP = 6f;
+    private static final float PRIME_NEGATIVE_WIDGET_MARGIN_DP = 32f;
 
     private static final float MAX_ASPECT_RATIO_FOR_ALTERNATE_EDIT_STATE = 1.5f;
 
@@ -385,7 +386,7 @@ public class DeviceProfile {
         workspacePaddingVerticalFactor = Utilities.boundToRange(PreferenceCacheExtensionsKt
                 .firstCached(preferenceManager2.getWorkspacePaddingVerticalFactor()), 0f, 2f);
         widgetPaddingFactor = Utilities.boundToRange(PreferenceCacheExtensionsKt
-                .firstCached(preferenceManager2.getWidgetPaddingFactor()), 0f, 2f);
+                .firstCached(preferenceManager2.getWidgetPaddingFactor()), -1f, 2f);
         drawerPaddingTopFactor = Utilities.boundToRange(PreferenceCacheExtensionsKt
                 .firstCached(preferenceManager2.getDrawerPaddingTopFactor()), 1f, 2f);
         this.inv = inv;
@@ -1499,11 +1500,11 @@ public class DeviceProfile {
             widgetPadding.setEmpty();
         }
         primeUnscaledWidgetPadding.set(widgetPadding);
-        // Lawnchair: scale widget padding by user factor (0 = remove, 1 = default).
-        widgetPadding.left = Math.round(widgetPadding.left * widgetPaddingFactor);
-        widgetPadding.right = Math.round(widgetPadding.right * widgetPaddingFactor);
-        widgetPadding.top = Math.round(widgetPadding.top * widgetPaddingFactor);
-        widgetPadding.bottom = Math.round(widgetPadding.bottom * widgetPaddingFactor);
+        // Prime: signed factors enlarge the host outside its occupied cells.
+        widgetPadding.left = getPrimeWidgetPaddingForFactor(0, widgetPaddingFactor);
+        widgetPadding.top = getPrimeWidgetPaddingForFactor(1, widgetPaddingFactor);
+        widgetPadding.right = getPrimeWidgetPaddingForFactor(2, widgetPaddingFactor);
+        widgetPadding.bottom = getPrimeWidgetPaddingForFactor(3, widgetPaddingFactor);
     }
 
     /**
@@ -1518,6 +1519,12 @@ public class DeviceProfile {
             case 3: return primeUnscaledWidgetPadding.bottom;
             default: return 0;
         }
+    }
+
+    public int getPrimeWidgetPaddingForFactor(int side, float factor) {
+        return com.android.launcher3.widget.PrimeWidgetMargins.scaleInset(
+                getPrimeUnscaledWidgetPadding(side),
+                Math.round(pxFromDp(PRIME_NEGATIVE_WIDGET_MARGIN_DP, mMetrics)), factor);
     }
 
     public float getPrimeGlobalWidgetPaddingFactor() {
