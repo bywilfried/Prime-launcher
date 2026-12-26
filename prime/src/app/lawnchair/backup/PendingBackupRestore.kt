@@ -3,6 +3,9 @@ package app.lawnchair.backup
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.util.AtomicFile
+import com.android.launcher3.provider.RestoreDbTask
+import org.json.JSONObject
+import java.util.UUID
 import java.io.File
 
 /** Apply staged files only before their owning singleton opens them in a new process. */
@@ -20,6 +23,80 @@ internal object PendingBackupRestore {
         } catch (error: Throwable) {
             atomic.failWrite(output)
             throw error
+        }
+    }
+
+    private fun workspaceManifest(context: Context) =
+        pending(context, "workspace-manifest.json")
+
+    private val workspaceName = Regex("launcher(?:_[A-Za-z0-9]+)*\\.db(?:_[ab])?")
+    private val stagedName = Regex("workspace-[A-Za-z0-9-]+\\.db")
+
+    /** Publish the validated workspace only after its full copy is safely staged. */
+    @Synchronized
+    fun stageWorkspace(context: Context, source: File, dbName: String) {
+        require(workspaceName.matches(dbName)) { "Invalid workspace database name" }
+        val manifest = AtomicFile(workspaceManifest(context))
+        val oldStage = runCatching {
+            JSONObject(String(manifest.readFully(), Charsets.UTF_8)).getString("file")
+        }.getOrNull()
+        val name = "workspace-${UUID.randomUUID()}.db"
+        val target = pending(context, name)
+        copyAtomic(source, target)
+        val output = manifest.startWrite()
+        try {
+            output.write(JSONObject().put("file", name).put("database", dbName).toString().toByteArray(Charsets.UTF_8))
+            manifest.finishWrite(output)
+        } catch (error: Throwable) {
+            manifest.failWrite(output)
+            target.delete()
+            throw error
+        }
+        if (oldStage != null && stagedName.matches(oldStage)) pending(context, oldStage).delete()
+    }
+
+    /**
+     * Called on fresh main-process startup, before Launcher3 or its model opens SQLite.
+     * Keep the old database and journal intact if the replacement cannot be written.
+     */
+    @Synchronized
+    fun applyWorkspace(context: Context) {
+        val marker = workspaceManifest(context)
+        val manifest = AtomicFile(marker)
+        val metadata = try {
+            JSONObject(String(manifest.readFully(), Charsets.UTF_8))
+        } catch (_: java.io.FileNotFoundException) {
+            return
+        }
+        val name = metadata.getString("file")
+        val dbName = metadata.getString("database")
+        require(stagedName.matches(name) && workspaceName.matches(dbName))
+        val source = pending(context, name)
+        require(source.isFile) { "Staged workspace is missing" }
+        val target = context.getDatabasePath(dbName)
+        val moved = mutableListOf<Pair<File, File>>()
+        try {
+            for (suffix in listOf("-wal", "-shm", "-journal")) {
+                val sidecar = File(target.path + suffix)
+                val saved = File(sidecar.path + ".prime-before-restore")
+                if (sidecar.exists()) {
+                    // A previous interrupted restore can leave a saved sidecar; keep it.
+                    check(!saved.exists() && sidecar.renameTo(saved)) { "Unable to preserve workspace journal" }
+                    moved += sidecar to saved
+                }
+            }
+            copyAtomic(source, target)
+        } catch (error: Throwable) {
+            moved.asReversed().forEach { (sidecar, saved) -> saved.renameTo(sidecar) }
+            throw error
+        }
+        // Only now mark Launcher3 profile/widget remapping as pending.
+        RestoreDbTask.setPending(context)
+        manifest.delete()
+        check(!marker.exists()) { "Unable to clear pending workspace restore" }
+        source.delete()
+        for (suffix in listOf("-wal", "-shm", "-journal")) {
+            File(target.path + suffix + ".prime-before-restore").delete()
         }
     }
 

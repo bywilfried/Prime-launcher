@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.profileinstaller.ProfileInstaller
 import app.lawnchair.backup.LawnchairBackup
+import app.lawnchair.backup.PendingBackupRestore
 import app.lawnchair.flowerpot.Flowerpot
 import app.lawnchair.preferences.PreferenceManager
 import app.lawnchair.ui.ModalBottomSheetContent
@@ -71,6 +72,16 @@ class LawnchairApp : LauncherApplication() {
     val isVibrateOnIconAnimation: Boolean by unsafeLazy { getSystemUiBoolean("config_vibrateOnIconAnimation", false) }
 
     override fun onCreate() {
+        // This runs before Launcher3 opens the workspace database. A restore must never
+        // overwrite a live SQLite connection in the previous process.
+        if (isMainProcess() && getSystemService(android.os.UserManager::class.java)?.isUserUnlocked == true) {
+            try {
+                PendingBackupRestore.applyWorkspace(this)
+            } catch (error: Exception) {
+                Log.e(TAG, "Workspace restore could not be applied", error)
+                android.widget.Toast.makeText(this, R.string.backup_restore_error, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
         super.onCreate()
         instance = this
         QuickStepContract.sRecentsDisabled = !recentsEnabled
@@ -88,14 +99,7 @@ class LawnchairApp : LauncherApplication() {
      * seconds after start, on a background thread. It is a no-op once written for this install.
      */
     private fun scheduleBaselineProfileInstall() {
-        val isMainProcess = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            Application.getProcessName() == packageName
-        } else {
-            // API 26–27 has no Application.getProcessName().
-            getSystemService(ActivityManager::class.java)?.runningAppProcesses
-                ?.any { it.pid == Process.myPid() && it.processName == packageName } == true
-        }
-        if (!isMainProcess) return
+        if (!isMainProcess()) return
         Executors.ORDERED_BG_EXECUTOR.handler.postDelayed(
             {
                 try {
@@ -120,6 +124,13 @@ class LawnchairApp : LauncherApplication() {
             },
             PROFILE_INSTALL_DELAY_MS,
         )
+    }
+
+    private fun isMainProcess(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        Application.getProcessName() == packageName
+    } else {
+        getSystemService(ActivityManager::class.java)?.runningAppProcesses
+            ?.any { it.pid == Process.myPid() && it.processName == packageName } == true
     }
 
     fun hideClockInStatusBar() {

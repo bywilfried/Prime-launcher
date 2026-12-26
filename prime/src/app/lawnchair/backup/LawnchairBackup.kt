@@ -24,7 +24,8 @@ import com.android.launcher3.LauncherFiles
 import com.android.launcher3.R
 import com.android.launcher3.model.PrimePinnedDrawerShortcuts
 import com.android.launcher3.model.DeviceGridState
-import com.android.launcher3.provider.RestoreDbTask
+import com.android.launcher3.util.Executors
+import java.util.concurrent.Callable
 import com.google.protobuf.Timestamp
 import java.io.File
 import java.io.FileInputStream
@@ -75,17 +76,6 @@ class LawnchairBackup(
             handlers[WEB_SHORTCUTS_FILE_NAME] = { input ->
                 PrimePinnedDrawerShortcuts.importBackup(context, input.bufferedReader().readText())
             }
-            handlers.putAll(
-                getFiles(context, forRestore = true)
-                    .filterKeys { it != PREFS_FILE_NAME && it != PREFS_DB_FILE_NAME && it != PREFS_DATASTORE_FILE_NAME }
-                    .mapValues { entry ->
-                    {
-                        val file = entry.value
-                        file.parentFile?.mkdirs()
-                        file.outputStream().use { out -> it.copyTo(out) }
-                    }
-                },
-            )
         }
         if (contents.hasFlag(INCLUDE_THEME_CUSTOMIZATIONS)) {
             handlers[THEME_FILE_NAME] = { PrimeThemeBackup.restore(context, it) }
@@ -98,28 +88,40 @@ class LawnchairBackup(
         }
         // Stage the workspace until all preferences have been restored. The archive's
         // entry order must not decide which grid-specific database receives the layout.
-        val stagedWorkspace = File(context.cacheDir, "prime-workspace-restore.db")
+        val stagedWorkspace = File.createTempFile("prime-workspace-restore-", ".db", context.cacheDir)
         val stagedRoom = File.createTempFile("prime-room-", ".db", context.cacheDir)
         val stagedDataStore = File.createTempFile("prime-datastore-", ".preferences_pb", context.cacheDir)
+        var hasWorkspace = false
         var hasRoom = false
         var hasDataStore = false
         try {
             if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
-                handlers[PREFS_DB_FILE_NAME] = { input ->
+                // Validate database entries before writing any live preferences, web shortcuts,
+                // themes or assets. Archive order must not affect database validation.
+                val stagedHandlers = mutableMapOf<String, suspend (InputStream) -> Unit>()
+                stagedHandlers[PREFS_DB_FILE_NAME] = { input ->
                     stagedRoom.outputStream().use { input.copyTo(it) }
+                    SQLiteDatabase.openDatabase(stagedRoom.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                        db.rawQuery("PRAGMA quick_check", null).use {
+                            require(it.moveToFirst() && it.getString(0) == "ok") { "Invalid preferences database" }
+                        }
+                    }
                     hasRoom = true
                 }
-                handlers[PREFS_DATASTORE_FILE_NAME] = { input ->
+                stagedHandlers[PREFS_DATASTORE_FILE_NAME] = { input ->
                     stagedDataStore.outputStream().use { input.copyTo(it) }
                     hasDataStore = true
                 }
-                handlers[LAUNCHER_DB_FILE_NAME] = { input ->
+                stagedHandlers[LAUNCHER_DB_FILE_NAME] = { input ->
                     stagedWorkspace.outputStream().use { output -> input.copyTo(output) }
                     SQLiteDatabase.openDatabase(
                         stagedWorkspace.absolutePath,
                         null,
                         SQLiteDatabase.OPEN_READONLY,
                     ).use { db ->
+                        db.rawQuery("PRAGMA quick_check", null).use {
+                            require(it.moveToFirst() && it.getString(0) == "ok") { "Invalid workspace database" }
+                        }
                         val count = DatabaseUtils.longForQuery(
                             db,
                             "SELECT COUNT(*) FROM favorites",
@@ -127,12 +129,14 @@ class LawnchairBackup(
                         )
                         require(count > 0L) { "Backup workspace database contains no items" }
                     }
+                    hasWorkspace = true
                 }
+                readZip(stagedHandlers)
+                check(hasWorkspace) { "Backup workspace database is missing" }
             }
             readZip(handlers, restoreAssets = contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS))
             if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
                 DeviceGridState(info.gridState).writeToPrefs(context, true)
-                check(stagedWorkspace.exists()) { "Backup workspace database is missing" }
 
                 // DB_FILE comes from the restored launcher preferences, not the
                 // pre-restore IDP, which may still reflect the default grid.
@@ -140,20 +144,11 @@ class LawnchairBackup(
                     .takeIf { it.isNotBlank() }
                     ?: LauncherAppState.getIDP(context).dbFile
                 require(dbName.isNotBlank()) { "Restored grid has no workspace database name" }
-                val target = context.getDatabasePath(dbName)
-                target.parentFile?.mkdirs()
-                check(context.deleteDatabase(dbName) || !target.exists()) {
-                    "Unable to replace the restored grid workspace database"
-                }
-                stagedWorkspace.inputStream().use { source ->
-                    target.outputStream().use { output -> source.copyTo(output) }
-                }
-
-                // Perform profile remapping and widget validation on the next launcher
-                // startup, after its existing SQLite connections have been closed.
+                // Keep all SQLite and DataStore connections in this process intact.
+                // Apply the workspace on fresh startup, before Launcher3 opens its model.
                 if (hasRoom) PendingBackupRestore.stageRoom(context, stagedRoom)
                 if (hasDataStore) PendingBackupRestore.stageDataStore(context, stagedDataStore)
-                RestoreDbTask.setPending(context)
+                PendingBackupRestore.stageWorkspace(context, stagedWorkspace, dbName)
             }
         } finally {
             stagedWorkspace.delete()
@@ -312,6 +307,24 @@ class LawnchairBackup(
             )
         }
 
+        private fun snapshotWorkspace(context: Context, expectedDbName: String): File =
+            Executors.MODEL_EXECUTOR.submit(Callable {
+                val database = LauncherAppState.getInstance(context).model.modelDbController.db
+                val source = File(database.path)
+                check(source.name == expectedDbName && source.isFile) { "Workspace grid changed during backup" }
+                database.rawQuery("PRAGMA wal_checkpoint(FULL)", null).use {
+                    check(it.moveToFirst() && it.getInt(0) == 0) { "Workspace database is busy" }
+                }
+                val snapshot = File.createTempFile("prime-workspace-backup-", ".db", context.cacheDir)
+                try {
+                    source.inputStream().use { input -> snapshot.outputStream().use { input.copyTo(it) } }
+                    snapshot
+                } catch (error: Throwable) {
+                    snapshot.delete()
+                    throw error
+                }
+            }).get()
+
         @SuppressLint("MissingPermission")
         suspend fun create(context: Context, contents: Int, screenshotBitmap: Bitmap, fileUri: Uri) {
             val idp = LauncherAppState.getIDP(context)
@@ -337,51 +350,61 @@ class LawnchairBackup(
             val pfd = context.contentResolver.openFileDescriptor(fileUri, "w")!!
             withContext(Dispatchers.IO) {
                 pfd.use {
-                    ZipOutputStream(FileOutputStream(pfd.fileDescriptor).buffered()).use { out ->
-                        out.putNextEntry(ZipEntry(INFO_FILE_NAME))
-                        info.writeTo(out)
+                    val workspaceSnapshot = if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                        snapshotWorkspace(context, idp.dbFile)
+                    } else null
+                    try {
+                        ZipOutputStream(FileOutputStream(pfd.fileDescriptor).buffered()).use { out ->
+                            out.putNextEntry(ZipEntry(INFO_FILE_NAME))
+                            info.writeTo(out)
 
-                        if (contents.hasFlag(INCLUDE_WALLPAPER)) {
-                            val wallpaperManager = WallpaperManager.getInstance(context)
-                            val wallpaperBitmap = wallpaperManager.drawable?.toBitmap()
-                            if (wallpaperBitmap != null) {
-                                out.putNextEntry(ZipEntry(WALLPAPER_FILE_NAME))
-                                wallpaperBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                            if (contents.hasFlag(INCLUDE_WALLPAPER)) {
+                                val wallpaperManager = WallpaperManager.getInstance(context)
+                                val wallpaperBitmap = wallpaperManager.drawable?.toBitmap()
+                                if (wallpaperBitmap != null) {
+                                    out.putNextEntry(ZipEntry(WALLPAPER_FILE_NAME))
+                                    wallpaperBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+                                }
                             }
-                        }
-                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
-                            out.putNextEntry(ZipEntry(SCREENSHOT_FILE_NAME))
-                            screenshotBitmap.compress(Bitmap.CompressFormat.PNG, 85, out)
-                        }
+                            if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                                out.putNextEntry(ZipEntry(SCREENSHOT_FILE_NAME))
+                                screenshotBitmap.compress(Bitmap.CompressFormat.PNG, 85, out)
+                            }
 
-                        if (contents.hasFlag(INCLUDE_THEME_CUSTOMIZATIONS)) {
-                            out.putNextEntry(ZipEntry(THEME_FILE_NAME))
-                            PrimeThemeBackup.write(context, out)
-                            out.closeEntry()
-                        }
-                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
-                            out.putNextEntry(ZipEntry(WEB_SHORTCUTS_FILE_NAME))
-                            out.write(PrimePinnedDrawerShortcuts.exportBackup(context).toByteArray(Charsets.UTF_8))
-                            out.closeEntry()
-                        }
-                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
-                            EXTRA_PREF_STORES.forEach { store ->
-                                out.putNextEntry(ZipEntry("$store.xml"))
-                                writeExtraPreferences(context.getSharedPreferences(store, Context.MODE_PRIVATE), out)
+                            if (contents.hasFlag(INCLUDE_THEME_CUSTOMIZATIONS)) {
+                                out.putNextEntry(ZipEntry(THEME_FILE_NAME))
+                                PrimeThemeBackup.write(context, out)
                                 out.closeEntry()
                             }
-                        }
-                        if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
-                            writeAssets(context, out)
-                            out.putNextEntry(ZipEntry(PREFS_FILE_NAME))
-                            writeExtraPreferences(LauncherPrefs.getPrefs(context), out)
-                            out.closeEntry()
-                            getFiles(context, forRestore = false).filterKeys { it != PREFS_FILE_NAME }.entries.forEach {
-                                if (!it.value.exists()) return@forEach
-                                out.putNextEntry(ZipEntry(it.key))
-                                it.value.inputStream().use { input -> input.copyTo(out) }
+                            if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                                out.putNextEntry(ZipEntry(WEB_SHORTCUTS_FILE_NAME))
+                                out.write(PrimePinnedDrawerShortcuts.exportBackup(context).toByteArray(Charsets.UTF_8))
+                                out.closeEntry()
+                            }
+                            if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                                EXTRA_PREF_STORES.forEach { store ->
+                                    out.putNextEntry(ZipEntry("$store.xml"))
+                                    writeExtraPreferences(context.getSharedPreferences(store, Context.MODE_PRIVATE), out)
+                                    out.closeEntry()
+                                }
+                            }
+                            if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
+                                writeAssets(context, out)
+                                out.putNextEntry(ZipEntry(PREFS_FILE_NAME))
+                                writeExtraPreferences(LauncherPrefs.getPrefs(context), out)
+                                out.closeEntry()
+                                getFiles(context, forRestore = false).filterKeys { it != PREFS_FILE_NAME }.entries.forEach {
+                                    val file = if (it.key == LAUNCHER_DB_FILE_NAME) {
+                                        requireNotNull(workspaceSnapshot)
+                                    } else it.value
+                                    if (!file.exists()) return@forEach
+                                    out.putNextEntry(ZipEntry(it.key))
+                                    file.inputStream().use { input -> input.copyTo(out) }
+                                }
                             }
                         }
+                    } finally {
+                        workspaceSnapshot?.delete()
                     }
                 }
             }
