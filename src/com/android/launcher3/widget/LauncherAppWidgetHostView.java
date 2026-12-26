@@ -103,6 +103,63 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
     private static final String PRIME_WIDGET_MARGINS = "prime_widget_margins";
     private final int[] mPrimeMarginsPercent = new int[4];
 
+    private static final String PRIME_WIDGET_CORNERS = "prime_widget_corners";
+    @Nullable private Integer mPrimeCornerOverrideDp;
+    @Nullable private Integer mPrimeCornerPreviewDp;
+
+    private SharedPreferences primeCornerPreferences() {
+        return getContext().getSharedPreferences(PRIME_WIDGET_CORNERS, Context.MODE_PRIVATE);
+    }
+
+    public int getPrimeCornerRadiusDp() {
+        if (mPrimeCornerPreviewDp != null) return mPrimeCornerPreviewDp;
+        if (mPrimeCornerOverrideDp != null) return mPrimeCornerOverrideDp;
+        return RoundedCornerEnforcement.getConfiguredRadiusDp(getContext());
+    }
+
+    @Override
+    protected float resolveCornerRadiusPx() {
+        return RoundedCornerEnforcement.radiusDpToPx(getPrimeCornerRadiusDp(),
+                getResources().getDisplayMetrics().density);
+    }
+
+    @Override
+    protected boolean respectProviderCornerOptOut() {
+        return mPrimeCornerOverrideDp == null && mPrimeCornerPreviewDp == null;
+    }
+
+    /** Live preview: do not write an override until the user applies it. */
+    public void previewPrimeCornerRadiusDp(int radiusDp) {
+        mPrimeCornerPreviewDp = Math.max(0, Math.min(32, radiusDp));
+        enforceRoundedCorners();
+    }
+
+    public void cancelPrimeCornerPreview() {
+        mPrimeCornerPreviewDp = null;
+        enforceRoundedCorners();
+    }
+
+    public void setPrimeCornerRadiusDp(int radiusDp) {
+        if (getAppWidgetId() <= 0) return;
+        mPrimeCornerOverrideDp = Math.max(0, Math.min(32, radiusDp));
+        primeCornerPreferences().edit().putInt(Integer.toString(getAppWidgetId()),
+                mPrimeCornerOverrideDp).apply();
+        cancelPrimeCornerPreview();
+    }
+
+    public void resetPrimeCornerRadiusToGlobal() {
+        clearPrimeCornerOverride(getContext(), getAppWidgetId());
+        mPrimeCornerOverrideDp = null;
+        cancelPrimeCornerPreview();
+    }
+
+    static void clearPrimeCornerOverride(Context context, int appWidgetId) {
+        if (appWidgetId <= 0) return;
+        context.getSharedPreferences(PRIME_WIDGET_CORNERS, Context.MODE_PRIVATE)
+                .edit().remove(Integer.toString(appWidgetId)).apply();
+    }
+
+
     /** Individual widget margins use the same 0–200% scale as global widget margins. */
     private int getPrimeGlobalMarginPercent() {
         return Math.max(0, Math.min(200,
@@ -112,6 +169,20 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
 
     public int[] getPrimeMarginsPercent() {
         return mPrimeMarginsPercent.clone();
+    }
+
+    public void previewPrimeMarginsPercent(int[] margins) {
+        if (margins == null || margins.length != 4 || getAppWidgetId() <= 0) return;
+        boolean changed = false;
+        for (int i = 0; i < 4; i++) {
+            int value = Math.max(0, Math.min(200, margins[i]));
+            changed |= mPrimeMarginsPercent[i] != value;
+            mPrimeMarginsPercent[i] = value;
+        }
+        if (changed) {
+            applyPrimeMargins();
+            updatePrimeWidgetSizeOptions();
+        }
     }
 
     public void setPrimeMarginsPercent(int[] margins) {
@@ -236,6 +307,11 @@ public class LauncherAppWidgetHostView extends BaseLauncherAppWidgetHostView
     @Override
     public void setAppWidget(int appWidgetId, AppWidgetProviderInfo info) {
         super.setAppWidget(appWidgetId, info);
+        String cornerKey = Integer.toString(appWidgetId);
+        SharedPreferences corners = primeCornerPreferences();
+        mPrimeCornerOverrideDp = appWidgetId > 0 && corners.contains(cornerKey)
+                ? Math.max(0, Math.min(32, corners.getInt(cornerKey, 0))) : null;
+        mPrimeCornerPreviewDp = null;
         SharedPreferences prefs = getContext().getSharedPreferences(
                 PRIME_WIDGET_MARGINS, Context.MODE_PRIVATE);
         int global = getPrimeGlobalMarginPercent();

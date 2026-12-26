@@ -119,17 +119,27 @@ public abstract class BaseLauncherAppWidgetHostView extends NavigableAppWidgetHo
         invalidateOutline();
     }
 
+    protected float resolveCornerRadiusPx() {
+        return RoundedCornerEnforcement.computeEnforcedRadius(getContext());
+    }
+
+    /** Respect a provider's opt-out unless the user explicitly customizes this widget. */
+    protected boolean respectProviderCornerOptOut() {
+        return true;
+    }
+
     @UiThread
-    private void enforceRoundedCorners() {
+    protected final void enforceRoundedCorners() {
         // Read the current setting on layout, including for already-bound widgets.
-        float radius = RoundedCornerEnforcement.computeEnforcedRadius(getContext());
+        float radius = resolveCornerRadiusPx();
         if (radius <= 0) {
             resetRoundedCorners();
             return;
         }
         View background = RoundedCornerEnforcement.findBackground(this);
         if (background == null
-                || RoundedCornerEnforcement.hasAppWidgetOptedOut(background)) {
+                || (respectProviderCornerOptOut()
+                    && RoundedCornerEnforcement.hasAppWidgetOptedOut(background))) {
             resetRoundedCorners();
             return;
         }

@@ -127,14 +127,17 @@ public class ItemLongClickListener {
                 com.android.launcher3.widget.LauncherAppWidgetProviderInfo
                 && ((com.android.launcher3.widget.LauncherAppWidgetProviderInfo)
                         widget.getAppWidgetInfo()).isReconfigurable();
-        String[] labels = reconfigurable
-                ? new String[]{"Redimensionner", "Marges du widget", "Personnaliser le widget"}
-                : new String[]{"Redimensionner", "Marges du widget"};
+        int[] labels = reconfigurable
+                ? new int[]{R.string.action_resize, R.string.widget_padding_label,
+                        R.string.force_rounded_widgets, R.string.widget_reconfigure_button_content_description}
+                : new int[]{R.string.action_resize, R.string.widget_padding_label,
+                        R.string.force_rounded_widgets};
         int[] icons = reconfigurable
                 ? new int[]{R.drawable.ic_widget_resize_outline,
-                        R.drawable.ic_widget_margins_dashed, R.drawable.ic_edit}
+                        R.drawable.ic_widget_margins_dashed, R.drawable.ic_widget_corners,
+                        R.drawable.ic_edit}
                 : new int[]{R.drawable.ic_widget_resize_outline,
-                        R.drawable.ic_widget_margins_dashed};
+                        R.drawable.ic_widget_margins_dashed, R.drawable.ic_widget_corners};
         for (int i = 0; i < labels.length; i++) {
             final int action = i;
             LinearLayout row = new LinearLayout(launcher);
@@ -167,7 +170,9 @@ public class ItemLongClickListener {
                         AppWidgetResizeFrame.showForWidget(widget,
                                 (com.android.launcher3.CellLayout) widget.getParent().getParent());
                     }
-                } else if (action == 2 && reconfigurable) {
+                } else if (action == 2) {
+                    app.lawnchair.widget.PrimeWidgetAppearanceDialog.showCorners(widget);
+                } else if (action == 3 && reconfigurable) {
                     launcher.setWaitingForResult(PendingRequestArgs.forWidgetInfo(
                             widget.getAppWidgetId(), null, info));
                     launcher.getAppWidgetHolder().startConfigActivity(

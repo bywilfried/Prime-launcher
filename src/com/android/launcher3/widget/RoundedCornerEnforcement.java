@@ -95,9 +95,14 @@ public class RoundedCornerEnforcement {
      * in the given context.
      */
     public static float computeEnforcedRadius(@NonNull Context context) {
+        return radiusDpToPx(getConfiguredRadiusDp(context),
+                context.getResources().getDisplayMetrics().density);
+    }
+
+    static int getConfiguredRadiusDp(@NonNull Context context) {
         PreferenceManager2 prefs = PreferenceManager2.getInstance(context);
         int radiusDp = PreferenceCacheExtensionsKt.firstCached(prefs.getWidgetCornerRadiusDp(), prefs);
-        return radiusDpToPx(radiusDp, context.getResources().getDisplayMetrics().density);
+        return Math.max(0, Math.min(32, radiusDp));
     }
 
     /** Keep imported preferences within the supported range, regardless of screen density. */
