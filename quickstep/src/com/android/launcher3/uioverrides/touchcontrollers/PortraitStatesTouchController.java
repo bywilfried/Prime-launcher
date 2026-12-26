@@ -67,6 +67,10 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
                     return false;
                 }
         }
+        if (mLauncher.getHotseat() != null
+                && mLauncher.getHotseat().isTouchOnCoverFolder(ev.getX(), ev.getY())) {
+            return false;
+        }
         // If we are swiping to all apps instead of overview, allow it from anywhere.
         boolean interceptAnywhere = mLauncher.isInState(NORMAL);
         if (mCurrentAnimation != null) {

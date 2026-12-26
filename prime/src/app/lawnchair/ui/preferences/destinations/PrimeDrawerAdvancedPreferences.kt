@@ -1,6 +1,13 @@
 package app.lawnchair.ui.preferences.destinations
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import app.lawnchair.util.appsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.material3.Text
@@ -95,6 +102,7 @@ fun PrimeDrawerFolderAdvancedPreference(tabId: String, folderId: String) {
     fun update(value: PrimeDrawerFolderVisualOverrides) {
         overrides.value = value
         repository.setFolderVisualOverrides(tabId, folderId, value)
+        PrimeFolderLongPressHelper.refreshDrawerFolderVisualOverrides(tabId, folderId)
     }
 
     PreferenceLayout(label = stringResource(id = R.string.folders_label), backArrowVisible = true) {
@@ -165,6 +173,7 @@ fun PrimeHomeFolderAdvancedPreference(folderId: Int, drawer: Boolean = false) {
             )
         }
         PreferenceGroup(heading = stringResource(R.string.prime_advanced_closed)) {
+            FolderCoverOptions(value, PrimeFolderLongPressHelper.getCoverCandidateKeys(folderId, drawer).toSet(), ::update)
             HomeFolderShapePreference(stringResource(id = R.string.folder_shape_label), value.shape, prefs2.folderShape.getAdapter().state.value, folderId, "folderShape", drawer)
             NullableFloatSlider(stringResource(id = R.string.folder_preview_bg_opacity_label), value.previewOpacity, prefs2.folderPreviewBackgroundOpacity.getAdapter().state.value, 0f..1f, 0.1f, true) { update(value.copy(previewOpacity = it)) }
             NullableSwitch(stringResource(R.string.prime_advanced_closed_label), value.showFolderLabel, true) { update(value.copy(showFolderLabel = it)) }
@@ -371,6 +380,9 @@ private fun PrimeFolderOptions(
     val prefs2 = preferenceManager2()
 
     PreferenceGroup(heading = stringResource(R.string.prime_advanced_closed)) {
+        val coverKeys = PrimeDrawerTabsRepository(context).getConfiguration().tabs
+            .firstOrNull { it.id == tabId }?.folders?.firstOrNull { it.id == folderId }?.apps.orEmpty()
+        FolderCoverOptions(value, coverKeys, update)
         NullableShapePreference(stringResource(id = R.string.folder_shape_label), value.shape, resolveInheritedShape(context, inherited.shape, prefs2.folderShape.getAdapter().state.value), tabId, "folderShape", folderId)
         NullableFloatSlider(stringResource(id = R.string.folder_preview_bg_opacity_label), value.previewOpacity, inherited.previewOpacity ?: prefs2.folderPreviewBackgroundOpacity.getAdapter().state.value, 0f..1f, 0.1f, showAsPercentage = true) {
             update(value.copy(previewOpacity = it))
@@ -556,4 +568,51 @@ private fun SliderPreference(
 @Composable
 private fun AdvancedPlaceholder(label: String, subtitle: String) {
     ClickablePreference(label = label + NOT_IMPLEMENTED, subtitle = subtitle, onClick = {})
+}
+
+/** A cover is a closed-folder presentation, not a second folder editor. */
+@Composable
+private fun FolderCoverOptions(
+    value: PrimeDrawerFolderVisualOverrides,
+    candidateKeys: Set<String>,
+    update: (PrimeDrawerFolderVisualOverrides) -> Unit,
+) {
+    val global = preferenceManager2().folderCoverMode.getAdapter().state.value
+    NullableSwitch(stringResource(R.string.prime_folder_cover_mode), value.coverMode, global) {
+        update(value.copy(coverMode = it))
+    }
+    if (value.coverMode ?: global) {
+        val apps by appsState()
+        val candidates = apps.filter { it.key.toString() in candidateKeys }
+        val selection = candidates.firstOrNull { it.key.toString() == value.coverAppKey }
+        val showPicker = remember { mutableStateOf(false) }
+        ClickablePreference(
+            label = stringResource(R.string.prime_folder_cover_app),
+            subtitle = selection?.label?.toString()
+                ?: if (value.coverAppKey == null) stringResource(R.string.prime_folder_cover_first)
+                else stringResource(R.string.prime_folder_cover_missing),
+            onClick = { showPicker.value = true },
+        )
+        if (showPicker.value) {
+            AlertDialog(
+                onDismissRequest = { showPicker.value = false },
+                title = { Text(stringResource(R.string.prime_folder_cover_app)) },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        TextButton(onClick = {
+                            update(value.copy(coverAppKey = null))
+                            showPicker.value = false
+                        }) { Text(stringResource(R.string.prime_folder_cover_first)) }
+                        candidates.forEach { app ->
+                            TextButton(onClick = {
+                                update(value.copy(coverAppKey = app.key.toString()))
+                                showPicker.value = false
+                            }) { Text(app.label.toString()) }
+                        }
+                    }
+                },
+                confirmButton = { TextButton(onClick = { showPicker.value = false }) { Text(stringResource(android.R.string.cancel)) } },
+            )
+        }
+    }
 }

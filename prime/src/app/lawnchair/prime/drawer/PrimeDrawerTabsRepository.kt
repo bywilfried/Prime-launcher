@@ -318,11 +318,30 @@ class PrimeDrawerTabsRepository(context: Context) {
                     folder.copy(
                         apps = folder.apps.mapTo(linkedSetOf(), ::remap),
                         customOrder = folder.customOrder.map(::remap).distinct(),
+                        visualOverrides = folder.visualOverrides.copy(
+                            coverAppKey = folder.visualOverrides.coverAppKey?.let(::remap),
+                        ),
                     )
                 },
             )
         })
         if (updated != configuration) saveConfiguration(updated)
+        // The cover selection uses a component key too. Preserve it when a verified alias
+        // changes, including workspace and ordinary drawer folders.
+        for (pref in listOf(PREF_HOME_FOLDER_OVERRIDES, PREF_DRAWER_FOLDER_OVERRIDES)) {
+            val root = runCatching { JSONObject(prefs.getString(pref, "{}")) }.getOrElse { JSONObject() }
+            var changed = false
+            for (id in root.keys()) {
+                val entry = root.optJSONObject(id) ?: continue
+                val old = entry.optStringOrNull("coverAppKey") ?: continue
+                val next = remap(old)
+                if (old != next) {
+                    entry.put("coverAppKey", next)
+                    changed = true
+                }
+            }
+            if (changed) prefs.edit { putString(pref, root.toString()) }
+        }
     }
 
     /** Used on a cold model load when the alias changed while Prime was not running. */
@@ -422,6 +441,8 @@ class PrimeDrawerTabsRepository(context: Context) {
         val category = tab.visualOverrides
         val own = folder.visualOverrides
         return folderThemeColors(PrimeDrawerFolderVisualOverrides(
+            coverMode = own.coverMode,
+            coverAppKey = own.coverAppKey,
             previewOpacity = own.previewOpacity ?: category.folderPreviewOpacity,
             backgroundOpacity = own.backgroundOpacity ?: category.folderBackgroundOpacity,            columns = own.columns ?: category.folderColumns,
             rows = own.rows ?: category.folderRows,
@@ -665,6 +686,8 @@ class PrimeDrawerTabsRepository(context: Context) {
     )
 
     private fun PrimeDrawerFolderVisualOverrides.toJson() = JSONObject().apply {
+        coverMode?.let { put("coverMode", it) }
+        coverAppKey?.let { put("coverAppKey", it) }
         previewOpacity?.let { put("previewOpacity", it.toDouble()) }
         backgroundOpacity?.let { put("backgroundOpacity", it.toDouble()) }
         columns?.let { put("columns", it) }
@@ -681,6 +704,8 @@ class PrimeDrawerTabsRepository(context: Context) {
     }
 
     private fun JSONObject?.toFolderVisualOverrides() = PrimeDrawerFolderVisualOverrides(
+        coverMode = this.optBooleanOrNull("coverMode"),
+        coverAppKey = this.optStringOrNull("coverAppKey"),
         previewOpacity = this.optFloatOrNull("previewOpacity"),
         backgroundOpacity = this.optFloatOrNull("backgroundOpacity"),
         columns = this.optIntOrNull("columns"),
@@ -845,4 +870,6 @@ data class PrimeDrawerFolderVisualOverrides(
     val openColor: Int? = null,
     val textColor: Int? = null,
     val closedLabelColor: Int? = null,
+    val coverMode: Boolean? = null,
+    val coverAppKey: String? = null,
 )

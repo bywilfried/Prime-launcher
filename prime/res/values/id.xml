@@ -27,4 +27,5 @@
     <item type="id" name="qsbIconTintSecondary" />
     <item type="id" name="qsbIconTintTertiary" />
     <item type="id" name="qsbIconTintQuaternary" />
+    <item type="id" name="prime_action_open_cover_folder" />
 </resources>

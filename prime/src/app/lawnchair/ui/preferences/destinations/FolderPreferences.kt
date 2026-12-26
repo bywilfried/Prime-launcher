@@ -51,6 +51,11 @@ fun FolderPreferences(
             ?.label?.invoke()
             ?: stringResource(id = R.string.custom)
         PreferenceGroup(heading = stringResource(id = R.string.general_label)) {
+            SwitchPreference(
+                adapter = prefs2.folderCoverMode.getAdapter(),
+                label = stringResource(R.string.prime_folder_cover_mode),
+                description = stringResource(R.string.prime_folder_cover_description),
+            )
             NavigationActionPreference(
                 label = stringResource(id = R.string.folder_shape_label),
                 destination = GeneralIconShape(ShapeRoute.FOLDER_SHAPE),

@@ -154,6 +154,28 @@ public final class PrimeFolderLongPressHelper {
         });
     }
 
+    /** Available while the folder icon is bound; no persistent references to a view. */
+    public static java.util.List<String> getCoverCandidateKeys(int folderId, boolean drawer) {
+        Map<Integer, WeakReference<FolderIcon>> icons = drawer
+                ? DEFAULT_DRAWER_FOLDER_ICONS : HOME_FOLDER_ICONS;
+        FolderIcon icon;
+        synchronized (icons) {
+            WeakReference<FolderIcon> reference = icons.get(folderId);
+            icon = reference == null ? null : reference.get();
+        }
+        java.util.List<String> keys = new ArrayList<>();
+        if (icon == null || icon.mInfo == null) return keys;
+        for (ItemInfo item : icon.mInfo.getContents()) {
+            if ((item instanceof AppInfo || item instanceof com.android.launcher3.model.data.WorkspaceItemInfo)
+                    && item.getTargetComponent() != null) {
+                keys.add(new ComponentKey(item.getTargetComponent(), item.user).toString());
+            }
+        }
+        return keys;
+    }
+
+    public boolean isLongPressActive() { return mLongPressActive; }
+
     public static boolean shouldHandle(FolderIcon icon) {
         if (!icon.isInAppDrawer()) return true;
         // Tabs folders and Lawnchair's regular drawer folders share the same interaction layer.
@@ -257,6 +279,10 @@ public final class PrimeFolderLongPressHelper {
         ActivityContext activity = ActivityContext.lookupContext(mIcon.getContext());
         if (activity == null) return;
         ArrayList<OptionsPopupView.OptionItem> items = new ArrayList<>();
+        if (mIcon.hasConfiguredVerticalIconSwipeGesture()) {
+            items.add(option(mIcon.getContext().getString(R.string.prime_folder_cover_open),
+                    mIcon.getContext().getDrawable(android.R.drawable.ic_menu_view), v -> mIcon.openCoverFolder()));
+        }
         items.add(option(mIcon.getContext().getString(R.string.prime_edit_folder),
                 mIcon.getContext().getDrawable(android.R.drawable.ic_menu_edit), v -> {
             // A Prime drawer FolderInfo can be the source object of a drag to Workspace and can
