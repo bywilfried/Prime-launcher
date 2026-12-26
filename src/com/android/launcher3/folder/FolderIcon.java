@@ -97,8 +97,6 @@ import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.prime.drawer.PrimeFolderLongPressHelper;
 import app.lawnchair.prime.drawer.PrimeFolderCoverMode;
 import com.android.launcher3.model.data.ItemInfoWithIcon;
-import android.view.ViewConfiguration;
-import android.view.accessibility.AccessibilityNodeInfo;
 import app.lawnchair.prime.drawer.PrimeDrawerFolderVisualOverrides;
 import app.lawnchair.icons.shape.IconShape;
 
@@ -117,10 +115,6 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     private PrimeFolderLongPressHelper mPrimeLongPressHelper;
     private ItemInfoWithIcon mCoverItem;
     private PreviewItemDrawingParams mCoverParams;
-    private float mCoverDownX;
-    private float mCoverDownY;
-    private boolean mCoverTracking;
-    private boolean mCoverSwiped;
 
     static final int DROP_IN_ANIMATION_DURATION = 400;
 
@@ -760,18 +754,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
         mPreviewItemManager.recomputePreviewDrawingParams();
 
-        if (mCoverParams != null && mCoverParams.drawable != null
-                && !mAnimating && !mBackground.drawingDelegated()) {
-            Rect bounds = new Rect();
-            mBackground.getBounds(bounds);
-            Drawable drawable = mCoverParams.drawable;
-            int side = Math.max(1, drawable.getBounds().width());
-            // Use the effective folder preview/child size, including the independent dock or
-            // drawer sizing and Prime's existing fitted icon renderer.
-            int left = bounds.centerX() - side / 2;
-            int top = bounds.centerY() - side / 2;
-            drawable.setBounds(left, top, left + side, top + side);
-            drawable.draw(canvas);
+        if (!mAnimating && !mBackground.drawingDelegated() && drawCoverIcon(canvas)) {
             drawDot(canvas);
             return;
         }
@@ -931,36 +914,24 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         invalidate();
     }
 
-    public ItemInfoWithIcon getCoverItem() {
-        return mCoverItem;
-    }
-
-    public boolean hasConfiguredVerticalIconSwipeGesture() {
-        return mCoverItem != null;
-    }
-
-    public boolean openCoverFolder() {
-        if (mFolder == null || mFolder.isOpen() || mFolder.isDestroyed()) return false;
-        mFolder.animateOpen();
-        StatsLogManager.newInstance(getContext()).logger().withItemInfo(mInfo)
-                .log(StatsLogManager.LauncherEvent.LAUNCHER_FOLDER_OPEN);
+    /**
+     * Draw the same cover for the idle folder and its adaptive drag representation.
+     * The Drawable keeps its original local bounds to avoid affecting preview/cache reuse.
+     */
+    public boolean drawCoverIcon(Canvas canvas) {
+        if (mCoverParams == null || mCoverParams.drawable == null) return false;
+        Rect bounds = new Rect();
+        mBackground.getBounds(bounds);
+        if (bounds.isEmpty()) return false;
+        Drawable drawable = mCoverParams.drawable;
+        Rect drawableBounds = drawable.getBounds();
+        if (drawableBounds.isEmpty()) return false;
+        canvas.save();
+        canvas.translate(bounds.exactCenterX() - drawableBounds.exactCenterX(),
+                bounds.exactCenterY() - drawableBounds.exactCenterY());
+        drawable.draw(canvas);
+        canvas.restore();
         return true;
-    }
-
-    @Override
-    public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
-        super.onInitializeAccessibilityNodeInfo(info);
-        if (hasConfiguredVerticalIconSwipeGesture()) {
-            info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
-                    R.id.prime_action_open_cover_folder,
-                    getContext().getString(R.string.prime_folder_cover_open)));
-        }
-    }
-
-    @Override
-    public boolean performAccessibilityAction(int action, android.os.Bundle arguments) {
-        if (action == R.id.prime_action_open_cover_folder) return openCoverFolder();
-        return super.performAccessibilityAction(action, arguments);
     }
 
     public void onTitleChanged(CharSequence title) {
@@ -973,54 +944,6 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         if (event.getAction() == MotionEvent.ACTION_DOWN
                 && shouldIgnoreTouchDown(event.getX(), event.getY())) {
             return false;
-        }
-
-        int action = event.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN) {
-            mCoverTracking = hasConfiguredVerticalIconSwipeGesture();
-            mCoverSwiped = false;
-            mCoverDownX = event.getX();
-            mCoverDownY = event.getY();
-            // The drawer RecyclerView otherwise consumes upward swipes before a cover sees them.
-            // Release immediately on non-cover directions or when the long press turns into drag.
-            if (mCoverTracking && isInAppDrawer() && getParent() != null) {
-                getParent().requestDisallowInterceptTouchEvent(true);
-            }
-        }
-        if (mCoverTracking && action == MotionEvent.ACTION_MOVE
-                && !mPrimeLongPressHelper.isLongPressActive()) {
-            float dx = event.getX() - mCoverDownX;
-            float dy = event.getY() - mCoverDownY;
-            int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop() * 2;
-            if (!mCoverSwiped && -dy > slop && -dy > Math.abs(dx)) {
-                mCoverSwiped = true;
-                cancelLongPress();
-                MotionEvent cancel = MotionEvent.obtain(event);
-                cancel.setAction(MotionEvent.ACTION_CANCEL);
-                super.onTouchEvent(cancel);
-                mLongPressHelper.onTouchEvent(cancel);
-                mPrimeLongPressHelper.onTouchEvent(cancel);
-                cancel.recycle();
-                setPressed(false);
-            } else if (!mCoverSwiped && (dy > slop || Math.abs(dx) > slop)) {
-                mCoverTracking = false;
-                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
-            }
-        }
-        if (mCoverSwiped) {
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-                mCoverSwiped = false;
-                mCoverTracking = false;
-                if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
-                if (action == MotionEvent.ACTION_UP) openCoverFolder();
-            }
-            return true;
-        }
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
-            if (mCoverTracking && !mPrimeLongPressHelper.isLongPressActive() && getParent() != null) {
-                getParent().requestDisallowInterceptTouchEvent(false);
-            }
-            mCoverTracking = false;
         }
 
         // Call the superclass onTouchEvent first, because sometimes it changes the state to

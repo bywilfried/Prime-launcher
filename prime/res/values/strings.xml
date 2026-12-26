@@ -1223,9 +1223,8 @@
     <string name="prime_smart_legacy_icons">Smart icon adaptation</string>
     <string name="prime_smart_legacy_icons_description">Fill the selected shape for icons with an existing background, including gradients and clearly embedded tiles. Keep standalone logos safe.</string>
     <string name="prime_folder_cover_mode">Folder cover mode</string>
-    <string name="prime_folder_cover_description">Tap the cover app to launch it. Swipe up or use Open folder in the long-press menu to open the folder.</string>
+    <string name="prime_folder_cover_description">Show one app icon instead of the folder preview. Tapping still opens the folder.</string>
     <string name="prime_folder_cover_app">Cover app</string>
     <string name="prime_folder_cover_first">First app in folder</string>
-    <string name="prime_folder_cover_missing">Selected app unavailable — opens the folder</string>
-    <string name="prime_folder_cover_open">Open folder</string>
+    <string name="prime_folder_cover_missing">Selected app unavailable — shows the folder preview</string>
 </resources>

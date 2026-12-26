@@ -163,14 +163,19 @@ public class FolderAdaptiveIcon extends AdaptiveIconDrawable {
         // Draw foreground
         foregroundCanvas.save();
         foregroundCanvas.translate(previewShiftX, previewShiftY);
-        icon.getPreviewItemManager().draw(foregroundCanvas);
+        final boolean hasCover = icon.drawCoverIcon(foregroundCanvas);
+        if (!hasCover) {
+            icon.getPreviewItemManager().draw(foregroundCanvas);
+        }
         foregroundCanvas.restore();
 
-        // Draw background
-        backgroundCanvas.save();
-        backgroundCanvas.translate(previewShiftX, previewShiftY);
-        icon.getFolderBackground().drawBackground(backgroundCanvas);
-        backgroundCanvas.restore();
+        // A covered folder uses the app icon alone, just like its stationary representation.
+        if (!hasCover) {
+            backgroundCanvas.save();
+            backgroundCanvas.translate(previewShiftX, previewShiftY);
+            icon.getFolderBackground().drawBackground(backgroundCanvas);
+            backgroundCanvas.restore();
+        }
     }
 
     @Override

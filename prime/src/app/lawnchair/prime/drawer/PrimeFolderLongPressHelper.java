@@ -174,8 +174,6 @@ public final class PrimeFolderLongPressHelper {
         return keys;
     }
 
-    public boolean isLongPressActive() { return mLongPressActive; }
-
     public static boolean shouldHandle(FolderIcon icon) {
         if (!icon.isInAppDrawer()) return true;
         // Tabs folders and Lawnchair's regular drawer folders share the same interaction layer.
@@ -279,10 +277,6 @@ public final class PrimeFolderLongPressHelper {
         ActivityContext activity = ActivityContext.lookupContext(mIcon.getContext());
         if (activity == null) return;
         ArrayList<OptionsPopupView.OptionItem> items = new ArrayList<>();
-        if (mIcon.hasConfiguredVerticalIconSwipeGesture()) {
-            items.add(option(mIcon.getContext().getString(R.string.prime_folder_cover_open),
-                    mIcon.getContext().getDrawable(android.R.drawable.ic_menu_view), v -> mIcon.openCoverFolder()));
-        }
         items.add(option(mIcon.getContext().getString(R.string.prime_edit_folder),
                 mIcon.getContext().getDrawable(android.R.drawable.ic_menu_edit), v -> {
             // A Prime drawer FolderInfo can be the source object of a drag to Workspace and can

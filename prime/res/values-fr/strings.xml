@@ -857,9 +857,8 @@
     <string name="prime_smart_legacy_icons">Adaptation intelligente des icônes</string>
     <string name="prime_smart_legacy_icons_description">Remplit la forme choisie pour les icônes avec un fond intégré, y compris les dégradés et les formes imbriquées identifiables. Protège les logos seuls.</string>
     <string name="prime_folder_cover_mode">Mode couverture des dossiers</string>
-    <string name="prime_folder_cover_description">Touchez l’application de couverture pour la lancer. Balayez vers le haut ou utilisez Ouvrir le dossier dans le menu d’appui long.</string>
+    <string name="prime_folder_cover_description">Affichez l’icône d’une application à la place de l’aperçu. Un appui ouvre toujours le dossier.</string>
     <string name="prime_folder_cover_app">Application de couverture</string>
     <string name="prime_folder_cover_first">Première application du dossier</string>
-    <string name="prime_folder_cover_missing">Application sélectionnée indisponible — ouvre le dossier</string>
-    <string name="prime_folder_cover_open">Ouvrir le dossier</string>
+    <string name="prime_folder_cover_missing">Application sélectionnée indisponible — affiche l’aperçu du dossier</string>
 </resources>

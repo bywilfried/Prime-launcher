@@ -94,7 +94,7 @@ class VerticalSwipeTouchController(
             launcher.dragLayer.mapCoordInSelfToDescendant(it, coord)
             it.isTouchOnIconWithSwipeGesture(coord[0], coord[1], true)
         } ?: false
-        if (isIconSwipe || launcher.hotseat?.isTouchOnCoverFolder(ev.x, ev.y) == true) {
+        if (isIconSwipe) {
             return false
         }
         // FolderIcon owns long-press -> drag. If this controller arms on the same ACTION_DOWN,

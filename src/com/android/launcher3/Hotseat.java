@@ -279,20 +279,6 @@ public class Hotseat extends FrameLayout implements Insettable {
     }
 
     /** Returns all dock page layouts. */
-    public boolean isTouchOnCoverFolder(float dragLayerX, float dragLayerY) {
-        if (!(mActivity instanceof Launcher launcher)) return false;
-        for (CellLayout page : getPageLayouts()) {
-            if (page == null) continue;
-            float[] coord = new float[] {dragLayerX, dragLayerY};
-            launcher.getDragLayer().mapCoordInSelfToDescendant(page, coord);
-            if (!Utilities.pointInView(page, coord[0], coord[1], 0)) continue;
-            View touched = Workspace.findIconInCellLayout(page, coord[0], coord[1]);
-            if (touched instanceof com.android.launcher3.folder.FolderIcon folderIcon
-                    && folderIcon.hasConfiguredVerticalIconSwipeGesture()) return true;
-        }
-        return false;
-    }
-
     public CellLayout[] getPageLayouts() {
         int count = mPagedView.getPageCount();
         CellLayout[] pages = new CellLayout[count];
