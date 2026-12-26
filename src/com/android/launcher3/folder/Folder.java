@@ -19,7 +19,9 @@ package com.android.launcher3.folder;
 import static android.text.TextUtils.isEmpty;
 
 import static com.android.launcher3.Flags.enableLauncherVisualRefresh;
-import static com.android.launcher3.LauncherAnimUtils.SCALE_PROPERTY;
+import static com.android.launcher3.LauncherAnimUtils.SCALE_INDEX_FOLDER_ANIM;
+import static com.android.launcher3.LauncherAnimUtils.WORKSPACE_SCALE_PROPERTY_FACTORY;
+import static com.android.launcher3.LauncherAnimUtils.HOTSEAT_SCALE_PROPERTY_FACTORY;
 import static com.android.launcher3.LauncherAnimUtils.SPRING_LOADED_EXIT_DELAY;
 import static com.android.launcher3.LauncherState.EDIT_MODE;
 import static com.android.launcher3.LauncherState.NORMAL;
@@ -1080,6 +1082,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         AnimatorSet animatorSet = shouldKeepSingleItemFolder() && getItemCount() <= 1
                 ? new AnimatorSet()
                 : getFolderAnimationManager().createAnimatorSet(/* isOpening */ true);
+        app.lawnchair.animation.FolderAnimationTiming.apply(getContext(), animatorSet);
 
         animatorSet.addListener(new AnimatorListenerAdapter() {
             @Override
@@ -1203,6 +1206,12 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     @Override
     protected void handleClose(boolean animate) {
+        // Cancelling an in-flight close runs its completion listener synchronously.
+        // Do not unbind or replace the folder a second time.
+        if (mIsAnimatingClosed) {
+            cancelRunningAnimations();
+            return;
+        }
         mIsOpen = false;
         mContent.setCanAnnouncePageDescriptionForFolder(false);
 
@@ -1256,6 +1265,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         cancelRunningAnimations();
         AnimatorSet animatorSet = getFolderAnimationManager()
                 .createAnimatorSet(/* isOpening */ false);
+        app.lawnchair.animation.FolderAnimationTiming.apply(getContext(), animatorSet);
 
         animatorSet.addListener(new AnimatorListenerAdapter() {
             @Override
@@ -1356,8 +1366,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             scrim.setScrimColors(
                     launcher.getStateManager().getState().getWorkspaceScrimColor(launcher));
         }
-        SCALE_PROPERTY.set(launcher.getWorkspace(), 1f);
-        SCALE_PROPERTY.set(launcher.getHotseat(), 1f);
+        if (Flags.enableLauncherIconShapes() && Flags.enableExpressiveFolderExpansion()) {
+            WORKSPACE_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_FOLDER_ANIM).set(launcher.getWorkspace(), 1f);
+            HOTSEAT_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_FOLDER_ANIM).set(launcher.getHotseat(), 1f);
+        }
         // Clear any stuck workspace/hotseat RenderEffect if we are not in a depth-blur state.
         // Expressive folder open/close can race with All Apps depth blur and leave icons blurred.
         if (Utilities.ATLEAST_S
@@ -2256,8 +2268,15 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
             int count = canvas.save();
             canvas.clipPath(mClipPath);
             mBackground.draw(canvas);
+            boolean clipContent = Flags.enableLauncherIconShapes()
+                    && Flags.enableExpressiveFolderExpansion() && !mIsAnimatingClosed;
+            if (clipContent) {
+                super.dispatchDraw(canvas);
+            }
             canvas.restoreToCount(count);
-            super.dispatchDraw(canvas);
+            if (!clipContent) {
+                super.dispatchDraw(canvas);
+            }
         } else {
             mBackground.draw(canvas);
             super.dispatchDraw(canvas);

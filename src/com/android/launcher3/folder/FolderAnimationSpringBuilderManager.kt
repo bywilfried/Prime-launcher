@@ -19,6 +19,7 @@ import android.animation.AnimatorSet
 import android.view.View
 import com.android.launcher3.BubbleTextView
 import com.android.launcher3.Hotseat
+import com.android.launcher3.LauncherAnimUtils
 import com.android.launcher3.Workspace
 import com.android.launcher3.apppairs.AppPairIcon
 import com.android.launcher3.folder.ClipRevealData.Factory.getClipRevealData
@@ -65,10 +66,8 @@ class FolderAnimationSpringBuilderManager(
         workspace.setPivotToScaleWithSelf(hotseat)
         // Since we scale down workspace/hotseat when opening folder,
         // need to have initial values to find starting folder icon location
-        workspace.scaleX = 1f
-        workspace.scaleY = 1f
-        hotseat.scaleX = 1f
-        hotseat.scaleY = 1f
+        LauncherAnimUtils.WORKSPACE_SCALE_PROPERTY_FACTORY.get(LauncherAnimUtils.SCALE_INDEX_FOLDER_ANIM).set(workspace, 1f)
+        LauncherAnimUtils.HOTSEAT_SCALE_PROPERTY_FACTORY.get(LauncherAnimUtils.SCALE_INDEX_FOLDER_ANIM).set(hotseat, 1f)
     }
 
     companion object {

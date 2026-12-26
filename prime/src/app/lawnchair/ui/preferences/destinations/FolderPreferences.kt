@@ -25,6 +25,8 @@ import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
+import app.lawnchair.ui.preferences.components.controls.ListPreference
+import app.lawnchair.ui.preferences.components.controls.ListPreferenceEntry
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
 import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.ExpandAndShrink
@@ -51,6 +53,15 @@ fun FolderPreferences(
             ?.label?.invoke()
             ?: stringResource(id = R.string.custom)
         PreferenceGroup(heading = stringResource(id = R.string.general_label)) {
+            ListPreference(
+                adapter = prefs2.folderAnimationSpeed.getAdapter(),
+                label = stringResource(R.string.prime_folder_animation_speed),
+                entries = listOf(
+                    ListPreferenceEntry("slow") { stringResource(R.string.prime_folder_animation_slow) },
+                    ListPreferenceEntry("normal") { stringResource(R.string.prime_folder_animation_normal) },
+                    ListPreferenceEntry("fast") { stringResource(R.string.prime_folder_animation_fast) },
+                ),
+            )
             val coverEnabled = prefs2.folderCoverMode.getAdapter()
             val art = prefs2.folderCoverArt.getAdapter()
             val style = prefs2.folderCoverStyle.getAdapter()

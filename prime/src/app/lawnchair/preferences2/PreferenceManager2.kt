@@ -527,6 +527,11 @@ class PreferenceManager2 @Inject constructor(
         onSet = { reloadHelper.reloadGrid() },
     )
 
+    val folderAnimationSpeed = preference(
+        key = stringPreferencesKey(name = "folder_animation_speed"),
+        defaultValue = "normal",
+    )
+
     val folderCoverMode = preference(
         key = booleanPreferencesKey(name = "prime_folder_cover_mode"),
         defaultValue = false,

@@ -19,7 +19,9 @@ package com.android.launcher3.folder
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import com.android.launcher3.Launcher
-import com.android.launcher3.LauncherAnimUtils.SCALE_PROPERTY
+import com.android.launcher3.LauncherAnimUtils.WORKSPACE_SCALE_PROPERTY_FACTORY
+import com.android.launcher3.LauncherAnimUtils.HOTSEAT_SCALE_PROPERTY_FACTORY
+import com.android.launcher3.LauncherAnimUtils.SCALE_INDEX_FOLDER_ANIM
 import com.android.launcher3.Utilities
 import com.android.launcher3.views.ScrimView
 
@@ -55,8 +57,8 @@ class FolderScrimAnimationListener(
         )
         // Also reset scale here: close animations can be cancelled without going through
         // Folder.closeComplete's restore path, leaving workspace/hotseat visually dimmed/scaled.
-        SCALE_PROPERTY.set(launcher.workspace, 1f)
-        SCALE_PROPERTY.set(launcher.hotseat, 1f)
+        WORKSPACE_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_FOLDER_ANIM).set(launcher.workspace, 1f)
+        HOTSEAT_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_FOLDER_ANIM).set(launcher.hotseat, 1f)
         if (Utilities.ATLEAST_S && launcher.stateManager.state.getDepth(launcher) == 0f) {
             launcher.depthBlurTargets.forEach { it.setRenderEffect(null) }
         }

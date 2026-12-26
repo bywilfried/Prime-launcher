@@ -84,7 +84,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             return FolderSpringAnimatorSet(animatorSet)
         }
 
-        private fun playSpringAnimation(
+        private fun <T : View> playSpringAnimation(
             context: Context,
             animatorSet: AnimatorSet,
             isOpening: Boolean,
@@ -94,8 +94,8 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
             startValue: Float,
             endValue: Float,
             minVisibleChange: Float,
-            property: Property<View, Float>,
-            view: View,
+            property: Property<in T, Float>,
+            view: T,
         ) {
             val animatorBuilder =
                 SpringAnimationBuilder(context)
@@ -106,7 +106,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                     .setMinimumVisibleChange(minVisibleChange)
 
             val animator =
-                animatorBuilder.build(view, property as FloatProperty<View>).apply {
+                animatorBuilder.build(view, property as FloatProperty<T>).apply {
                     setStartDelay(startDelay.toLong())
                 }
             animatorSet.play(animator)
@@ -332,16 +332,19 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                         !isOpening,
                     )
                 )
-                // animated contents of folder with the folder background
-                animatorSet.play(
-                    shapeDelegate.createRevealAnimator(
-                        folder.content,
-                        contentStart,
-                        contentEnd,
-                        finalRadius,
-                        !isOpening,
+                // Opening content is clipped by Folder.dispatchDraw. Closing uses its
+                // own reveal to allow preview icons to protrude past the folder background.
+                if (!isOpening) {
+                    animatorSet.play(
+                        shapeDelegate.createRevealAnimator(
+                            folder.content,
+                            contentStart,
+                            contentEnd,
+                            finalRadius,
+                            true,
+                        )
                     )
-                )
+                }
             }
         }
 
@@ -385,7 +388,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                 startValue = 1f,
                 endValue = LAUNCHER_SCALE,
                 minVisibleChange = MIN_VISIBLE_CHANGE_SCALE,
-                property = SCALE_PROPERTY,
+                property = LauncherAnimUtils.WORKSPACE_SCALE_PROPERTY_FACTORY.get(LauncherAnimUtils.SCALE_INDEX_FOLDER_ANIM),
                 view = workspace,
             )
             playSpringAnimation(
@@ -398,7 +401,7 @@ class FolderSpringAnimatorSet(val animatorSet: AnimatorSet) {
                 startValue = 1f,
                 endValue = LAUNCHER_SCALE,
                 minVisibleChange = MIN_VISIBLE_CHANGE_SCALE,
-                property = SCALE_PROPERTY,
+                property = LauncherAnimUtils.HOTSEAT_SCALE_PROPERTY_FACTORY.get(LauncherAnimUtils.SCALE_INDEX_FOLDER_ANIM),
                 view = hotseat,
             )
             animatorSet.addListener(FolderScrimAnimationListener(scrimView, isOpening, launcher))

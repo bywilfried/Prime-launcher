@@ -895,4 +895,8 @@
     <string name="prime_tilt_dragging">Incliner pendant un déplacement</string>
     <string name="prime_tilt_dragging_description">Changer de page pendant le déplacement d’une application ou d’un widget</string>
     <string name="prime_tilt_sensitivity">Sensibilité de l’inclinaison</string>
+    <string name="prime_folder_animation_speed">Vitesse d’animation des dossiers</string>
+    <string name="prime_folder_animation_slow">Lente</string>
+    <string name="prime_folder_animation_normal">Normale</string>
+    <string name="prime_folder_animation_fast">Rapide</string>
 </resources>

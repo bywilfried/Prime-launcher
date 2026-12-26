@@ -1261,4 +1261,8 @@
     <string name="prime_tilt_dragging">Tilt while moving items</string>
     <string name="prime_tilt_dragging_description">Change pages while dragging an app or widget</string>
     <string name="prime_tilt_sensitivity">Tilt sensitivity</string>
+    <string name="prime_folder_animation_speed">Folder animation speed</string>
+    <string name="prime_folder_animation_slow">Slow</string>
+    <string name="prime_folder_animation_normal">Normal</string>
+    <string name="prime_folder_animation_fast">Fast</string>
 </resources>
