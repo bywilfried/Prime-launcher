@@ -22,7 +22,7 @@ plugins {
 allprojects {
     plugins.withType(AndroidBasePlugin).configureEach {
         android {
-            buildToolsVersion "37.0.0"
+            buildToolsVersion = "37.0.0"
             compileSdk {
                 version = release(37) {
                     minorApiLevel = 2
@@ -34,8 +34,8 @@ allprojects {
                 vectorDrawables.useSupportLibrary = true
             }
             lint {
-                abortOnError true
-                checkReleaseBuilds false
+                abortOnError = true
+                checkReleaseBuilds = false
             }
             compileOptions {
                 sourceCompatibility = libs.versions.jdkRelease.get()
@@ -167,11 +167,11 @@ final def quickstepMinSdk = "35"
 final def quickstepMaxSdk = "36"
 
 android {
-    namespace "com.android.launcher3"
+    namespace = "com.android.launcher3"
     defaultConfig {
-        applicationId "com.bywilfried.prime.fdroid"
-        versionCode primeReleaseCode.toInteger()
-        versionName primeBaseVersion
+        applicationId = "com.bywilfried.prime.fdroid"
+        versionCode = primeReleaseCode.toInteger()
+        versionName = primeBaseVersion
         buildConfigField "String", "VERSION_DISPLAY_NAME", "\"${primeReleaseDisplayVersion}\""
         buildConfigField "String", "MAJOR_VERSION", "\"${majorVersion}\""
         buildConfigField "String", "COMMIT_HASH", "\"${buildCommit}\""
@@ -184,33 +184,37 @@ android {
     }
 
     androidResources {
-        generateLocaleConfig true
+        generateLocaleConfig = true
     }
 
     buildFeatures {
-        aidl true
-        buildConfig true
-        resValues true
+        aidl = true
+        buildConfig = true
+        resValues = true
     }
 
-    packagingOptions.resources.excludes += [
-        "**/*.proto",
-        "**/*.bin",
-        "**/*.java",
-        "**/*.properties",
-        "**/*.version",
-        "**/*.*_module",
-        "com/**",
-        "google/**",
-        "kotlin/**",
-        "kotlinx/**",
-        "okhttp3/**",
-        "META-INF/services/**",
-        "META-INF/com/**",
-        "META-INF/licenses/**",
-        "META-INF/AL2.0",
-        "META-INF/LGPL2.1",
-    ]
+    packaging {
+        resources {
+            excludes += [
+                "**/*.proto",
+                "**/*.bin",
+                "**/*.java",
+                "**/*.properties",
+                "**/*.version",
+                "**/*.*_module",
+                "com/**",
+                "google/**",
+                "kotlin/**",
+                "kotlinx/**",
+                "okhttp3/**",
+                "META-INF/services/**",
+                "META-INF/com/**",
+                "META-INF/licenses/**",
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1",
+            ]
+        }
+    }
 
     // Load all proguard configs from AOSP
     def proguardFilesFromAosp = allprojects.collect { proj ->
@@ -226,10 +230,10 @@ android {
         def keystoreProperties = new Properties()
         keystoreProperties.load(rootProject.file("keystore.properties").newInputStream())
         releaseSigning = signingConfigs.create("release") {
-            keyAlias keystoreProperties['keyAlias']
-            keyPassword keystoreProperties['keyPassword']
-            storeFile rootProject.file(keystoreProperties['storeFile'])
-            storePassword keystoreProperties['storePassword']
+            keyAlias = keystoreProperties['keyAlias']
+            keyPassword = keystoreProperties['keyPassword']
+            storeFile = rootProject.file(keystoreProperties['storeFile'])
+            storePassword = keystoreProperties['storePassword']
         }
     } catch (Exception ignored) {
         releaseSigning = primeStable ? null : signingConfigs.debug
@@ -237,14 +241,14 @@ android {
 
     buildTypes {
         all {
-            signingConfig releaseSigning
-            pseudoLocalesEnabled true
+            signingConfig = releaseSigning
+            pseudoLocalesEnabled = true
         }
 
         debug {
-            versionNameSuffix primeDevSuffix
+            versionNameSuffix = primeDevSuffix
             buildConfigField "String", "VERSION_DISPLAY_NAME", "\"${primeDevDisplayVersion}\""
-            applicationIdSuffix ".debug"
+            applicationIdSuffix = ".debug"
             resValue("string", "derived_app_name", "Prime Launcher (Dev)")
 
             manifestPlaceholders.quickstepMinSdk = "0"
@@ -255,15 +259,15 @@ android {
 
         release {
             resValue("string", "derived_app_name", providers.gradleProperty("primeFdroidCheck").orNull == "true" ? "Prime Launcher (F-Droid Check)" : "Prime Launcher")
-            minifyEnabled true
-            shrinkResources true
-            pseudoLocalesEnabled false
+            minifyEnabled = true
+            shrinkResources = true
+            pseudoLocalesEnabled = false
             proguardFiles proguardFilesFromAosp + "proguard.pro"
         }
     }
 
     compileOptions {
-        coreLibraryDesugaringEnabled true
+        coreLibraryDesugaringEnabled = true
     }
 
     dependenciesInfo {
@@ -276,33 +280,33 @@ android {
 
     productFlavors {
         prime {
-            dimension "app"
+            dimension = "app"
         }
 
         withQuickstep {
-            dimension "recents"
+            dimension = "recents"
             minSdk = 26
         }
 
         github {
-            applicationId (primeStable ? 'com.bywilfried.prime.stable' : 'com.bywilfried.prime')
-            dimension "channel"
+            applicationId = (primeStable ? 'com.bywilfried.prime.stable' : 'com.bywilfried.prime')
+            dimension = "channel"
         }
 
         fdroid {
-            applicationId "com.bywilfried.prime.fdroid"
-            dimension "channel"
+            applicationId = "com.bywilfried.prime.fdroid"
+            dimension = "channel"
         }
 
         nightly {
-            applicationId 'com.bywilfried.prime.nightly'
-            dimension "channel"
+            applicationId = 'com.bywilfried.prime.nightly'
+            dimension = "channel"
         }
 
         play {
-            applicationId "com.bywilfried.prime.play"
-            dimension "channel"
-            isDefault true
+            applicationId = "com.bywilfried.prime.play"
+            dimension = "channel"
+            isDefault = true
         }
 
         configureEach {
@@ -453,7 +457,6 @@ dependencies {
     implementation fileTree(dir: FRAMEWORK_PREBUILTS_DIR, include: 'SystemUI-statsd-16.jar')
     implementation fileTree(dir: FRAMEWORK_PREBUILTS_DIR, include: 'WindowManager-Shell-16.jar')
     withQuickstepCompileOnly fileTree(dir: FRAMEWORK_PREBUILTS_DIR, include: 'framework-16.jar')
-    baselineProfile projects.baselineProfile
 
     coreLibraryDesugaring libs.android.desugarJdkLibs
 
@@ -486,10 +489,8 @@ dependencies {
     implementation libs.compose.runtime.livedata
     implementation libs.compose.material3
     implementation libs.compose.material3.windowSizeClass
-    implementation libs.androidx.activity.compose
     implementation libs.androidx.lifecycle.viewmodel.compose
     implementation libs.androidx.navigation.compose
-    implementation libs.androidx.constraintlayout
     implementation libs.androidx.palette.ktx
     implementation libs.androidx.slice.core
     implementation libs.bundles.accompanist
@@ -500,7 +501,6 @@ dependencies {
     implementation libs.xdrop.fuzzywuzzy
 
     implementation libs.bundles.opto
-    implementation libs.androidx.datastore.preferences
 
     implementation libs.bundles.retrofit
 
