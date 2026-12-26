@@ -2,6 +2,7 @@ package app.lawnchair.gestures
 
 import android.graphics.PointF
 import android.view.MotionEvent
+import android.view.ViewConfiguration
 import androidx.lifecycle.lifecycleScope
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.gestures.config.GestureHandlerConfig
@@ -39,6 +40,10 @@ class VerticalSwipeTouchController(
     private var pointerCount = 0
     private var maxPointerCount = 0
     private var triggered = false
+    private val touchSlop = ViewConfiguration.get(launcher).scaledTouchSlop
+    private var downOnPagedDock = false
+    private var downX = 0f
+    private var downY = 0f
 
     init {
         launcher.lifecycleScope.launch {
@@ -64,11 +69,24 @@ class VerticalSwipeTouchController(
             currentMillis = 0L
             currentVelocity = 0f
             currentDisplacement = 0f
+            downOnPagedDock = false
             noIntercept = !canInterceptTouch(ev)
             if (noIntercept) {
                 return false
             }
+            downOnPagedDock = isOnPagedDock(ev)
+            downX = ev.x
+            downY = ev.y
             detector.setDetectableScrollConditions(getSwipeDirection(), false)
+        } else if (ev.actionMasked == MotionEvent.ACTION_MOVE && ev.pointerCount == 1 &&
+            maxPointerCount == 1 && downOnPagedDock && !noIntercept &&
+            HorizontalSwipeFilter.isHorizontalSwipe(ev.x - downX, ev.y - downY, touchSlop / 2f)
+        ) {
+            noIntercept = true
+            val cancel = MotionEvent.obtain(ev)
+            cancel.action = MotionEvent.ACTION_CANCEL
+            detector.onTouchEvent(cancel)
+            cancel.recycle()
         }
         if (noIntercept) {
             return false
@@ -82,6 +100,11 @@ class VerticalSwipeTouchController(
         pointerCount = ev.pointerCount
         maxPointerCount = maxOf(maxPointerCount, ev.pointerCount)
         return detector.onTouchEvent(ev)
+    }
+
+    private fun isOnPagedDock(ev: MotionEvent): Boolean {
+        val hotseat = launcher.hotseat ?: return false
+        return hotseat.pagedView.isPagingEnabled && launcher.dragLayer.isEventOverView(hotseat, ev)
     }
 
     private fun canInterceptTouch(ev: MotionEvent): Boolean {

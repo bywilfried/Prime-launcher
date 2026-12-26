@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.content.pm.SuspendDialogInfo
 import android.graphics.Rect
 import android.graphics.RectF
@@ -153,16 +154,31 @@ class LawnchairShortcut {
                 OpenInStore(activity, itemInfo, originalView, packageName, installer)
             }
 
+        private const val SUSPEND_APPS_PERMISSION = "android.permission.SUSPEND_APPS"
+        private const val INTERACT_ACROSS_USERS_FULL_PERMISSION = "android.permission.INTERACT_ACROSS_USERS_FULL"
+
         val PAUSE_APPS = SystemShortcut.Factory { activity: LawnchairLauncher, itemInfo: ItemInfo, originalView: View ->
+            if (!Utilities.ATLEAST_Q) return@Factory null
+            val context = activity.asContext()
+            if (context.checkCallingOrSelfPermission(SUSPEND_APPS_PERMISSION) != PackageManager.PERMISSION_GRANTED) return@Factory null
+            if (itemInfo.user.identifier != context.userId &&
+                (!Utilities.ATLEAST_U || context.checkCallingOrSelfPermission(INTERACT_ACROSS_USERS_FULL_PERMISSION) != PackageManager.PERMISSION_GRANTED)
+            ) return@Factory null
             val targetCmp = itemInfo.targetComponent
             val packageName = targetCmp?.packageName ?: return@Factory null
 
-            if (ApplicationInfoWrapper(
-                    activity.asContext(),
-                    packageName,
-                    itemInfo.user,
-                ).isSuspended()
-            ) {
+            val unavailable = try {
+                val unsuspendable = AppGlobals.getPackageManager().getUnsuspendablePackagesForUser(
+                    arrayOf(packageName), itemInfo.user.identifier,
+                )
+                packageName in unsuspendable || ApplicationInfoWrapper(context, packageName, itemInfo.user).isSuspended()
+            } catch (e: Exception) {
+                Log.w("LawnchairShortcut", "Unable to query suspension permission for $packageName", e)
+                true
+            } catch (e: LinkageError) {
+                true
+            }
+            if (unavailable) {
                 return@Factory null
             }
 
@@ -252,11 +268,14 @@ class LawnchairShortcut {
         @SuppressLint("NewApi")
         override fun onClick(view: View) {
             val context = view.context
-            val appLabel = ApplicationInfoWrapper(
-                context,
-                mItemInfo.targetComponent?.packageName ?: "",
-                mItemInfo.user,
-            ).toString()
+            val packageName = mItemInfo.targetComponent?.packageName ?: return
+            val launcherApps = context.getSystemService(LauncherApps::class.java) ?: return
+            val appLabel = try {
+                context.packageManager.getApplicationLabel(launcherApps.getApplicationInfo(packageName, 0, mItemInfo.user))
+            } catch (_: Exception) {
+                Toast.makeText(context, R.string.activity_not_available, Toast.LENGTH_SHORT).show()
+                return
+            }
             AlertDialog.Builder(context)
                 .setIcon(R.drawable.ic_hourglass_top)
                 .setTitle(context.getString(R.string.pause_apps_dialog_title, appLabel))
@@ -265,7 +284,7 @@ class LawnchairShortcut {
                 .setPositiveButton(R.string.pause) { _, _ ->
                     try {
                         AppGlobals.getPackageManager().setPackagesSuspendedAsUser(
-                            arrayOf(mItemInfo.targetComponent?.packageName ?: ""),
+                            arrayOf(packageName),
                             true, null, null,
                             SuspendDialogInfo.Builder()
                                 .setIcon(R.drawable.ic_hourglass_top)
@@ -280,6 +299,7 @@ class LawnchairShortcut {
                         )
                     } catch (e: Throwable) {
                         Log.e("LawnchairShortcut", "Failed to pause app", e)
+                        Toast.makeText(context, R.string.activity_not_available, Toast.LENGTH_SHORT).show()
                     }
                 }
                 .show()

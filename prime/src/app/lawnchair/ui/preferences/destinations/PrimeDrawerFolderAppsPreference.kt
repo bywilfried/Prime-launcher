@@ -14,6 +14,7 @@ import app.lawnchair.data.folder.FolderEntry
 import app.lawnchair.prime.drawer.PrimeDrawerTabsRepository
 import app.lawnchair.util.appsState
 import com.android.launcher3.util.ComponentKey
+import com.android.launcher3.util.LabelComparator
 
 @Composable
 fun PrimeDrawerFolderAppsPreference(tabId: String, folderId: String) {
@@ -48,11 +49,11 @@ fun PrimeDrawerFolderAppsPreference(tabId: String, folderId: String) {
             itemComponentKeys = if (folder.sortMode == "custom") {
                 folder.customOrder.filter(folder.apps::contains) + folder.apps.filterNot(folder.customOrder::contains)
             } else {
-                folder.apps.sortedBy { key -> apps.firstOrNull { it.key.toString() == key }?.label?.lowercase() ?: key }
+                folder.apps.sortedWith(compareBy(LabelComparator()) { key -> apps.firstOrNull { it.key.toString() == key }?.label ?: key })
             },
         ),
         apps = categoryApps,
-        allFolderPackages = emptySet(),
+        allFolderItemKeys = emptySet(),
         onUpdate = { _, componentKeys ->
             repository.setFolderApps(
                 tabId,

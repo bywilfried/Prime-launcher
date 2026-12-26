@@ -56,15 +56,24 @@ class WallpaperCarouselView @JvmOverloads constructor(
     }
 
     private fun observeWallpapers() {
-        // StateFlow starts with an empty list while wallpapers are loaded from disk.
-        // observeOnce consumed that initial value and never rendered the loaded images.
+        // Null means loading, while an empty list means no readable recent wallpapers.
+        // Keep the popup's initial loading height until the first real result arrives.
         viewScope.launch {
             viewModel.wallpapers.collectLatest { wallpapers ->
-                if (wallpapers.isEmpty()) {
-                    loadingView.visibility = VISIBLE
-                } else {
-                    visibility = VISIBLE
-                    displayWallpapers(wallpapers)
+                when {
+                    wallpapers == null -> {
+                        visibility = VISIBLE
+                        loadingView.visibility = VISIBLE
+                    }
+                    wallpapers.isEmpty() -> {
+                        removeAllViews()
+                        visibility = GONE
+                    }
+                    else -> {
+                        visibility = VISIBLE
+                        currentItemIndex = currentItemIndex.coerceIn(0, wallpapers.lastIndex)
+                        displayWallpapers(wallpapers)
+                    }
                 }
             }
         }
@@ -91,6 +100,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
     }
 
     private fun calculateItemWidth(totalWidth: Int, itemCount: Int, firstItemWidth: Double): Double {
+        if (itemCount <= 1) return totalWidth.toDouble()
         val remainingWidth = totalWidth - firstItemWidth
         val marginBetweenItems = totalWidth * 0.03
         return (remainingWidth - (marginBetweenItems * (itemCount - 1))) / (itemCount - 1)
@@ -215,7 +225,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        viewModel.wallpapers.value.takeIf { it.isNotEmpty() }?.let { displayWallpapers(it) }
+        viewModel.wallpapers.value?.takeIf { it.isNotEmpty() }?.let { displayWallpapers(it) }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {

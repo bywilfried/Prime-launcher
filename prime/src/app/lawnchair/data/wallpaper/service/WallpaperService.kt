@@ -50,7 +50,7 @@ class WallpaperService @Inject constructor(
 
         val checksum = calculateChecksum(imageData)
 
-        val existingWallpapers = dao.getTopWallpapers()
+        val existingWallpapers = loadTopWallpapers()
 
         if (existingWallpapers.any { it.checksum == checksum }) {
             Log.d("WallpaperService", "Wallpaper already exists with checksum: $checksum")
@@ -90,7 +90,7 @@ class WallpaperService @Inject constructor(
     }
 
     suspend fun updateWallpaperRank(selectedWallpaper: Wallpaper) {
-        val topWallpapers = dao.getTopWallpapers()
+        val topWallpapers = loadTopWallpapers()
         val currentTime = System.currentTimeMillis()
 
         dao.updateWallpaper(selectedWallpaper.id, rank = 0, timestamp = currentTime)
@@ -102,16 +102,29 @@ class WallpaperService @Inject constructor(
         }
     }
 
-    fun getTopWallpapers(): List<Wallpaper> = runBlocking {
-        val wallpapers = dao.getTopWallpapers()
-        wallpapers.ifEmpty { emptyList() }
+    fun getTopWallpapers(): List<Wallpaper> = runBlocking { loadTopWallpapers() }
+
+    /** Filter stale history rows, without touching files outside Prime's wallpaper storage. */
+    suspend fun loadTopWallpapers(): List<Wallpaper> {
+        val directory = File(context.filesDir, "wallpapers").canonicalFile
+        // Removing a missing entry may reveal an older history entry outside the first four.
+        while (true) {
+            val entries = dao.getTopWallpapers()
+            val (valid, invalid) = entries.partition {
+                runCatching {
+                    val file = File(it.imagePath).canonicalFile
+                    file.parentFile == directory && file.isFile && file.canRead()
+                }.getOrDefault(false)
+            }
+            if (invalid.isEmpty()) return valid
+            invalid.forEach { dao.deleteWallpaper(it.id) }
+        }
     }
 
     private fun deleteWallpaperFile(imagePath: String) {
-        val file = File(imagePath)
-        if (file.exists()) {
-            file.delete()
-        }
+        val directory = File(context.filesDir, "wallpapers").canonicalFile
+        val file = File(imagePath).canonicalFile
+        if (file.parentFile == directory && file.isFile) file.delete()
     }
 
     private fun saveImageToAppStorage(imageData: ByteArray): String {

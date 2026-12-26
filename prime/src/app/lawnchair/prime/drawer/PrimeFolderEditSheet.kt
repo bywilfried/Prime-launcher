@@ -154,7 +154,7 @@ object PrimeFolderEditSheet {
                     itemComponentKeys = selected,
                 ),
                 apps = apps,
-                allFolderPackages = emptySet(),
+                allFolderItemKeys = emptySet(),
                 onUpdate = { _, componentKeys ->
                     PrimeFolderLongPressHelper.setWorkspaceAppsFromSheet(icon, componentKeys)
                 },

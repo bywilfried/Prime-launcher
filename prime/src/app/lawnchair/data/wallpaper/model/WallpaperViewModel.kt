@@ -17,8 +17,8 @@ import kotlinx.coroutines.sync.withLock
 class WallpaperViewModel(application: Application) : AndroidViewModel(application) {
     private val wallpaperManagerCompat = WallpaperManagerCompat.INSTANCE.get(application)
 
-    val wallpapers: StateFlow<List<Wallpaper>>
-        field = MutableStateFlow<List<Wallpaper>>(emptyList())
+    val wallpapers: StateFlow<List<Wallpaper>?>
+        field = MutableStateFlow<List<Wallpaper>?>(null)
 
     private val mutex = Mutex()
 
@@ -46,11 +46,11 @@ class WallpaperViewModel(application: Application) : AndroidViewModel(applicatio
 
     private suspend fun refreshWallpapers() {
         val topWallpapers = withContext(Dispatchers.IO) {
-            var entries = wallpaperManagerCompat.service.dao.getTopWallpapers()
+            var entries = wallpaperManagerCompat.service.loadTopWallpapers()
             if (entries.isEmpty()) {
                 // A restored launcher can have a wallpaper but no local carousel history.
                 wallpaperManagerCompat.service.saveWallpaper(wallpaperManagerCompat.wallpaperManager)
-                entries = wallpaperManagerCompat.service.dao.getTopWallpapers()
+                entries = wallpaperManagerCompat.service.loadTopWallpapers()
             }
             entries
         }
