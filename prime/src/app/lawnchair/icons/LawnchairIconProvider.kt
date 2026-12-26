@@ -13,11 +13,13 @@ import android.content.Intent.ACTION_TIMEZONE_CHANGED
 import android.content.Intent.ACTION_TIME_CHANGED
 import android.content.Intent.ACTION_TIME_TICK
 import android.content.IntentFilter
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.ComponentInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageItemInfo
 import android.content.res.Resources
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.UserHandle
@@ -36,6 +38,7 @@ import app.lawnchair.util.MultiSafeCloseable
 import app.lawnchair.util.isPackageInstalled
 import app.lawnchair.util.requireSystemService
 import com.android.launcher3.R
+import com.android.launcher3.Utilities
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.graphics.ThemeManager
@@ -143,75 +146,99 @@ class LawnchairIconProvider @Inject constructor(
         info: PackageItemInfo,
         appInfo: ApplicationInfo,
         iconDpi: Int,
+    ): Drawable = getIconInternal(info, appInfo, iconDpi, null)
+
+    /** Prime renders home/drawer shapes independently. A non-themed surface must get
+     * the original icon even when another surface uses a monochrome version. */
+    fun getIconForPrimeSurface(info: ActivityInfo, iconDpi: Int, useTheme: Boolean): Drawable =
+        getIconInternal(info, info.applicationInfo, iconDpi, useTheme)
+
+    private fun getIconInternal(
+        info: PackageItemInfo,
+        appInfo: ApplicationInfo,
+        iconDpi: Int,
+        surfaceTheme: Boolean?,
     ): Drawable {
         val packageName = appInfo.packageName
         val user = UserHandle.getUserHandleForUid(appInfo.uid)
         val componentName = resolveComponentName(info, appInfo, user)
-
-        var iconEntry: IconEntry? = null
-        if (componentName != null) {
-            iconEntry = resolveIconEntry(componentName, user)
-        }
-
-        var iconPackEntry = iconEntry
-
-        val themeData = getThemeDataForPackage(packageName)
-        var themedIcon: Drawable? = null
-
-        val themedColors = ThemedIconDrawable.getColors(context)
-
-        if (iconEntry != null) {
-            val clock = iconPackProvider.getClockMetadata(iconEntry)
-
-            if (iconEntry.type == IconType.Calendar) {
-                iconPackEntry = iconEntry.resolveDynamicCalendar(getDay())
-            }
-
-            when {
-                !themedIconsEnabled -> {
-                    // theming is disabled, don't populate theme data
-                    themedIcon = null
-                }
-
-                clock != null -> {
-                    // the icon supports dynamic clock, use dynamic themed clock
-                    themedIcon =
-                        ClockDrawableWrapper.forPackage(mContext, mClock.packageName, iconDpi)
-                            ?.getMonochrome()
-                }
-
-                packageName == mClock.packageName -> {
-                    // is clock app but icon might not be adaptive, fallback to static themed clock
-                    val clockThemedData =
-                        ThemeData(context.resources, R.drawable.themed_icon_static_clock)
-                    themedIcon = clockThemedData.loadPaddedDrawable()?.let { foreground ->
-                        CustomAdaptiveIconDrawable(
-                            themedColors[0].toDrawable(),
-                            foreground.apply { setTint(themedColors[1]) },
-                        )
-                    }
-                }
-
-                packageName == mCalendar.packageName -> {
-                    // calendar app, apply the dynamic calendar icon
-                    themedIcon = loadCalendarDrawable(iconDpi, themeData)
-                }
-
-                else -> {
-                    // regular icon
-                    themedIcon = themeData?.loadPaddedDrawable()?.let { foreground ->
-                        CustomAdaptiveIconDrawable(
-                            themedColors[0].toDrawable(),
-                            foreground.apply { setTint(themedColors[1]) },
-                        )
-                    }
-                }
-            }
-        }
-
+        val iconEntry = componentName?.let { resolveIconEntry(it, user) }
+        val iconPackEntry = if (iconEntry?.type == IconType.Calendar) {
+            iconEntry.resolveDynamicCalendar(getDay())
+        } else iconEntry
         val iconPackIcon = iconPackEntry?.let { iconPackProvider.getDrawable(it, iconDpi, user) }
+        val base = iconPackIcon ?: super.getIcon(info, appInfo, iconDpi)
+        if (!themedIconsEnabled || surfaceTheme == false) return base
 
-        return themedIcon ?: iconPackIcon ?: super.getIcon(info, appInfo, iconDpi)
+        // Obtain the system icon only when we need its monochrome or dynamic layer.
+        val systemIcon = if (iconPackIcon != null) super.getIcon(info, appInfo, iconDpi) else base
+        // Preserve the clock's extender/animation on Android versions supporting it.
+        if (base is ClockDrawableWrapper && (surfaceTheme == null ||
+                (Utilities.ATLEAST_T && base.monochrome != null))) return base
+
+        val isCalendar = packageName == mCalendar?.packageName || iconEntry?.type == IconType.Calendar
+        val isClock = packageName == mClock?.packageName ||
+            iconEntry?.let { iconPackProvider.getClockMetadata(it) } != null
+        val nativeMono = runCatching {
+            when {
+                isCalendar || isClock -> monochromeLayer(systemIcon)
+                    ?: (info as? ActivityInfo)?.let { ThemedIconCompat.getThemedIcon(context, it) }
+                info is ActivityInfo -> ThemedIconCompat.getThemedIcon(context, info)
+                componentName != null -> ThemedIconCompat.getThemedIcon(context, componentName)
+                else -> monochromeLayer(systemIcon)
+            }
+        }.getOrNull()
+        val packMono = runCatching {
+            val themeData = getThemeDataForPackage(packageName)
+            if (isCalendar && themeData is PrimeThemeData) themeData.loadForDay(getDay())
+            else themeData?.loadPaddedDrawable()
+        }.getOrNull()
+        val mono = (if (prefs.prioritizeThemedIconPack.get()) packMono ?: nativeMono
+            else nativeMono ?: packMono)
+            ?: (if (isClock) runCatching {
+                ThemeData(context.resources, R.drawable.themed_icon_static_clock).loadPaddedDrawable()
+            }.getOrNull() else null)
+            ?: return base
+
+        if (surfaceTheme == true) {
+            // Explicitly render the theme on the selected surface, including Android 11.
+            return renderMonochrome(mono)
+        }
+        if (Utilities.ATLEAST_T && base is AdaptiveIconDrawable && iconPackIcon == null) {
+            // Preserve the original background/foreground in the shared icon cache.
+            // Existing BaseIconFactory can produce its themed bitmap separately.
+            return CustomAdaptiveIconDrawable(base.background, base.foreground, mono)
+        }
+        // On older Android, the existing bitmap cache has no independent monochrome
+        // layer. Only use the precolored icon globally when both surfaces are themed.
+        if (prefs.drawerThemedIcons.get()) return renderMonochrome(mono)
+        return base
+    }
+
+    private fun renderMonochrome(mono: Drawable): Drawable {
+        val colors = ThemedIconDrawable.getColors(context)
+        val foreground = mono.constantState?.newDrawable()?.mutate() ?: mono.mutate()
+        foreground.setTint(colors[1])
+        return CustomAdaptiveIconDrawable(colors[0].toDrawable(), foreground)
+    }
+
+    private fun monochromeLayer(drawable: Drawable): Drawable? =
+        (drawable as? CustomAdaptiveIconDrawable)?.monochrome
+            ?: if (Utilities.ATLEAST_T && drawable is AdaptiveIconDrawable) drawable.monochrome else null
+
+    /** Calendar packs may provide one monochrome resource per day instead of a static drawable. */
+    private class PrimeThemeData(private val resources: Resources, private val resId: Int) :
+        ThemeData(resources, resId) {
+        fun loadForDay(day: Int): Drawable? {
+            if (resources.getResourceTypeName(resId) != "array") return loadPaddedDrawable()
+            val array = resources.obtainTypedArray(resId)
+            val dayRes = try {
+                array.getResourceId(day, 0)
+            } finally {
+                array.recycle()
+            }
+            return if (dayRes != 0) ThemeData(resources, dayRes).loadPaddedDrawable() else null
+        }
     }
 
     override fun getStateForApp(info: ApplicationInfo?): String {
@@ -228,6 +255,8 @@ class LawnchairIconProvider @Inject constructor(
             "ti=${prefs.themedIcons.get()}," +
             "dti=${prefs.drawerThemedIcons.get()}," +
             "fm=${prefs.forceIconMonochrome.get()}," +
+            "mono-v2=${prefs.prioritizeThemedIconPack.get()}:" +
+            (if (themedIconsEnabled) runCatching { ThemedIconDrawable.getColors(context).joinToString(",") }.getOrDefault("") else "") + "," +
             "tb=${prefs.tintIconPackBackgrounds.get()}," +
             // Explicitly invalidate persisted app bitmaps even if the package
             // and icon shape did not change between launcher builds.
@@ -266,7 +295,7 @@ class LawnchairIconProvider @Inject constructor(
                             val pkg = parser.getAttributeValue(null, ATTR_PACKAGE)
                             val iconId = parser.getAttributeResourceValue(null, ATTR_DRAWABLE, 0)
                             if (iconId != 0 && pkg.isNotEmpty()) {
-                                this[pkg] = ThemeData(resources, iconId)
+                                this[pkg] = PrimeThemeData(resources, iconId)
                             }
                         }
                     }

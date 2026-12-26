@@ -9,89 +9,72 @@ import android.content.res.Resources
 import android.content.res.XmlResourceParser
 import android.graphics.drawable.Drawable
 import android.util.Log
-import java.io.IOException
+import android.util.Xml
 import org.xmlpull.v1.XmlPullParser
-import org.xmlpull.v1.XmlPullParserException
 
+/** Read app-supplied monochrome layers on Android versions before native themed icons. */
 object ThemedIconCompat {
     const val TAG = "ThemedIconCompat"
 
-    fun getThemedIcon(
-        context: Context,
-        componentName: ComponentName,
-    ): Drawable? {
-        val activityInfo = resolveActivityInfo(context, componentName) ?: return null
-        val drawable = getMonochromeIconResource(
-            context,
-            activityInfo,
-        ) ?: return null
-
-        return drawable
-    }
-
-    private fun resolveActivityInfo(context: Context, componentName: ComponentName): ActivityInfo? {
-        return try {
-            context.packageManager.getActivityInfo(
-                componentName,
-                0,
-            )
-        } catch (e: PackageManager.NameNotFoundException) {
-            // Handle the case where the activity is not found
-            null
+    fun getThemedIcon(context: Context, componentName: ComponentName): Drawable? {
+        val info = try {
+            context.packageManager.getActivityInfo(componentName, 0)
+        } catch (_: PackageManager.NameNotFoundException) {
+            return null
         }
+        return getThemedIcon(context, info)
     }
 
     @SuppressLint("UseCompatLoadingForDrawables")
-    private fun getMonochromeIconResource(context: Context, activityInfo: ActivityInfo): Drawable? {
-        val iconResource = activityInfo.applicationInfo.icon
-
+    fun getThemedIcon(context: Context, activityInfo: ActivityInfo): Drawable? {
         val resources = try {
-            context.packageManager.getResourcesForApplication(activityInfo.packageName)
-        } catch (e: PackageManager.NameNotFoundException) {
-            Log.e(TAG, e.toString())
+            context.packageManager.getResourcesForApplication(activityInfo.applicationInfo)
+        } catch (_: PackageManager.NameNotFoundException) {
             return null
         }
-        var xmlParser: XmlResourceParser? = null
-        try {
-            xmlParser = resources.getXml(iconResource)
-            if (!xmlParser.skipToNextTag()) return null
-
-            if (xmlParser.name != "adaptive-icon") {
-                return null
-            }
-
-            while (xmlParser.skipToNextTag()) {
-                if (xmlParser.name == "monochrome") {
-                    val drawable = xmlParser.getAttributeResourceValue(
-                        "http://schemas.android.com/apk/res/android",
-                        "drawable",
-                        0,
-                    )
-                    if (drawable == 0) return null
-
-                    return resources.getDrawable(drawable, null)
+        // An activity/alias can have an icon of its own. Try it before the package default.
+        val iconIds = intArrayOf(activityInfo.icon, activityInfo.applicationInfo.icon)
+        for (id in iconIds.distinct()) {
+            if (id == 0) continue
+            try {
+                resources.getXml(id).use { parser ->
+                    while (parser.eventType != XmlPullParser.START_TAG &&
+                        parser.eventType != XmlPullParser.END_DOCUMENT
+                    ) parser.next()
+                    if (parser.name != "adaptive-icon") return@use
+                    val outerDepth = parser.depth
+                    while (parser.next() != XmlPullParser.END_DOCUMENT) {
+                        if (parser.eventType == XmlPullParser.END_TAG && parser.depth <= outerDepth) break
+                        if (parser.eventType == XmlPullParser.START_TAG &&
+                            parser.depth == outerDepth + 1 && parser.name == "monochrome"
+                        ) {
+                            // Reference and inline vector/shape XML are both valid.
+                            parseMonochrome(resources, parser)?.let { return it }
+                            break
+                        }
+                    }
                 }
+            } catch (_: Resources.NotFoundException) {
+                // Bitmap and missing resources have no XML monochrome layer.
+            } catch (e: Exception) {
+                Log.d(TAG, "No usable monochrome layer for ${activityInfo.packageName}: ${e.javaClass.simpleName}")
             }
-        } catch (e: Resources.NotFoundException) {
-            Log.e(TAG, e.toString())
-            return null
-        } catch (e: IOException) {
-            Log.e(TAG, e.toString())
-            return null
-        } catch (e: XmlPullParserException) {
-            Log.e(TAG, e.toString())
-            return null
-        } finally {
-            xmlParser?.close()
         }
-
         return null
     }
-}
 
-fun XmlPullParser.skipToNextTag(): Boolean {
-    while (next() != XmlPullParser.END_DOCUMENT) {
-        if (eventType == XmlPullParser.START_TAG) return true
+    private fun parseMonochrome(resources: Resources, parser: XmlResourceParser): Drawable? {
+        val resourceId = parser.getAttributeResourceValue(
+            "http://schemas.android.com/apk/res/android", "drawable", 0,
+        )
+        if (resourceId != 0) return resources.getDrawable(resourceId, null)
+        val depth = parser.depth
+        while (parser.next() != XmlPullParser.END_DOCUMENT) {
+            if (parser.eventType == XmlPullParser.END_TAG && parser.depth <= depth) return null
+            if (parser.eventType == XmlPullParser.START_TAG && parser.depth == depth + 1) {
+                return Drawable.createFromXmlInner(resources, parser, Xml.asAttributeSet(parser), null)
+            }
+        }
+        return null
     }
-    return false
 }

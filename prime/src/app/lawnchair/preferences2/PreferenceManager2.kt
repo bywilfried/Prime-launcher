@@ -900,6 +900,21 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = GestureHandlerConfig.Sleep,
     )
 
+    val primeTiltNavigation = preference(
+        key = booleanPreferencesKey("prime_tilt_navigation"),
+        defaultValue = false,
+    )
+
+    val primeTiltWhileDragging = preference(
+        key = booleanPreferencesKey("prime_tilt_while_dragging"),
+        defaultValue = false,
+    )
+
+    val primeTiltSensitivity = preference(
+        key = floatPreferencesKey("prime_tilt_sensitivity"),
+        defaultValue = 0.5f,
+    )
+
     val sleepMode = preference(
         key = stringPreferencesKey(name = "sleep_mode"),
         defaultValue = SleepMode.AUTO,

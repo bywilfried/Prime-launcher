@@ -1,6 +1,8 @@
 package app.lawnchair.ui.preferences.destinations
 
 import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorManager
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
@@ -11,6 +13,8 @@ import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.ui.preferences.LocalIsExpandedScreen
 import app.lawnchair.ui.preferences.components.GestureHandlerPreference
 import app.lawnchair.ui.preferences.components.controls.ListPreference
+import app.lawnchair.ui.preferences.components.controls.SliderPreference
+import app.lawnchair.ui.preferences.components.controls.SwitchPreference
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import com.android.launcher3.R
@@ -25,6 +29,12 @@ fun GesturePreferences(
         .getInt("page_count", 1)
     val multiplePages = pageCount > 1
     val feedEnabled = prefs.enableFeed.getAdapter().state.value
+    val tiltNavigation = prefs.primeTiltNavigation.getAdapter()
+    val tiltDragging = prefs.primeTiltWhileDragging.getAdapter()
+    val sensorManager = context.getSystemService(SensorManager::class.java)
+    val motionAvailable = sensorManager?.getDefaultSensor(Sensor.TYPE_GRAVITY) != null ||
+        sensorManager?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null
+
     PreferenceLayout(
         label = stringResource(id = R.string.gestures_label),
         backArrowVisible = !LocalIsExpandedScreen.current,
@@ -95,6 +105,30 @@ fun GesturePreferences(
                 adapter = prefs.backPressGestureHandler.getAdapter(),
                 label = stringResource(id = R.string.gesture_back_tap),
             )
+        }
+        PreferenceGroup(heading = stringResource(R.string.prime_tilt_heading)) {
+            SwitchPreference(
+                adapter = tiltNavigation,
+                label = stringResource(R.string.prime_tilt_navigation),
+                description = stringResource(R.string.prime_tilt_navigation_description),
+                enabled = motionAvailable,
+            )
+            SwitchPreference(
+                adapter = tiltDragging,
+                label = stringResource(R.string.prime_tilt_dragging),
+                description = stringResource(R.string.prime_tilt_dragging_description),
+                enabled = motionAvailable,
+            )
+            if (tiltNavigation.state.value || tiltDragging.state.value) {
+                SliderPreference(
+                    adapter = prefs.primeTiltSensitivity.getAdapter(),
+                    label = stringResource(R.string.prime_tilt_sensitivity),
+                    valueRange = 0f..1f,
+                    step = 0.1f,
+                    showAsPercentage = true,
+                    enabled = motionAvailable,
+                )
+            }
         }
         PreferenceGroup(heading = stringResource(id = R.string.sleep_mode_label)) {
             ListPreference(

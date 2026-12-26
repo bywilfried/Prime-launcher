@@ -16,7 +16,11 @@ import com.android.launcher3.graphics.ThemeManager
 import com.android.launcher3.icons.LauncherIcons
 import com.android.launcher3.icons.mono.MonoIconThemeController
 import com.android.launcher3.util.DaggerSingletonTracker
+import com.android.launcher3.util.DisplayController
 import com.android.launcher3.util.LooperExecutor
+import app.lawnchair.theme.ThemeProvider
+import app.lawnchair.theme.ThemeColorInvalidation
+import com.android.launcher3.icons.mono.ThemedIconDrawable
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.MainScope
@@ -51,6 +55,7 @@ constructor(
         prefs1.shadowBGIcons,
         prefs1.coloredBackgroundLightness,
         prefs1.forceIconMonochrome,
+        prefs1.prioritizeThemedIconPack,
     )
 
     private val prefListener = PreferenceChangeListener {
@@ -70,10 +75,29 @@ constructor(
             .launchIn(scope)
 
         statePrefs1.forEach { it.addListener(prefListener) }
+        val themeProvider = ThemeProvider.INSTANCE.get(context)
+        val paletteListener = ThemeProvider.ColorSchemeChangeListener {
+            uiExecutor.execute { verifyIconState() }
+        }
+        val semanticListener = ThemeColorInvalidation.Listener {
+            uiExecutor.execute { verifyIconState() }
+        }
+        val displayController = DisplayController.INSTANCE.get(context)
+        val displayListener = DisplayController.DisplayInfoChangeListener { _, _, flags ->
+            if (flags and DisplayController.CHANGE_NIGHT_MODE != 0) {
+                uiExecutor.execute { verifyIconState() }
+            }
+        }
+        displayController.addChangeListener(displayListener)
+        themeProvider.addListener(paletteListener)
+        ThemeColorInvalidation.addListener(semanticListener)
 
         lifecycle.addCloseable {
             scope.cancel()
             statePrefs1.forEach { it.removeListener(prefListener) }
+            displayController.removeChangeListener(displayListener)
+            themeProvider.removeListener(paletteListener)
+            ThemeColorInvalidation.removeListener(semanticListener)
         }
     }
 
@@ -105,7 +129,10 @@ constructor(
         val currentPrefs1State = prefs1State()
         val appShapeKey = currentAppShape.getHashString() + currentPrefs1State
         val folderShapeKey = currentFolderShape.getHashString() + currentPrefs1State
-        val combinedKey = "$appShapeKey:$folderShapeKey"
+        val paletteKey = if (prefs1.themedIcons.get()) {
+            runCatching { ThemedIconDrawable.getColors(context).joinToString(",") }.getOrDefault("")
+        } else ""
+        val combinedKey = "$appShapeKey:$folderShapeKey:$paletteKey"
 
         val appShape =
             if (oldState != null && (oldState.iconShape as? PathShapeDelegate)?.iconShape == currentAppShape) {

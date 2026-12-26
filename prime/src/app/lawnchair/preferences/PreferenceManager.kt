@@ -72,6 +72,7 @@ class PreferenceManager @Inject constructor(
 
     val iconPackPackage = StringPref("pref_iconPackPackage", "", reloadIcons)
     val themedIconPackPackage = StringPref("pref_themedIconPackPackage", "", reloadIcons)
+    val prioritizeThemedIconPack = BoolPref("prime_prioritize_themed_icon_pack", false, reloadIcons)
     val allowRotation = BoolPref("pref_allowRotation", false)
     val wrapAdaptiveIcons = BoolPref("prefs_wrapAdaptive", true)
     val smartLegacyIcons = BoolPref("prime_smart_legacy_icons", true)

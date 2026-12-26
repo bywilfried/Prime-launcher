@@ -131,6 +131,7 @@ fun IconPackPreferences(
     val drawerThemedIconsEnabled = drawerThemedIconsAdapter.state.value
     val tintIconpack = prefs.tintIconPackBackgrounds.getAdapter()
     val forceMonochromeAdapter = prefs.forceIconMonochrome.getAdapter()
+    val themedPriorityAdapter = prefs.prioritizeThemedIconPack.getAdapter()
 
     PreferenceLayout(
         label = stringResource(id = R.string.icon_style_label),
@@ -156,7 +157,7 @@ fun IconPackPreferences(
                             wallpaper = wallpaper,
                             modifier = Modifier.fillMaxSize(),
                         )
-                        key(iconPackAdapter.state.value, themedIconPackAdapter.state.value, themedIconsAdapter.state.value, tintIconpack.state.value) {
+                        key(iconPackAdapter.state.value, themedIconPackAdapter.state.value, themedIconsAdapter.state.value, tintIconpack.state.value, themedPriorityAdapter.state.value) {
                             DummyLauncherLayout(
                                 idp = invariantDeviceProfile(),
                                 modifier = Modifier.fillMaxSize(),
@@ -233,7 +234,6 @@ fun IconPackPreferences(
                             }
                             PreferenceGroup {
                                 ListPreference(
-                                    enabled = themedIconsAvailable,
                                     label = stringResource(id = R.string.themed_icon_title),
                                     entries = ThemedIconsState.entries.map {
                                         ListPreferenceEntry(
@@ -252,15 +252,18 @@ fun IconPackPreferences(
                                         iconPackAdapter.onChange(newValue = iconPackAdapter.state.value)
                                         themedIconPackAdapter.onChange(newValue = themedIconPackAdapter.state.value)
                                     },
-                                    description = if (themedIconsAvailable.not()) {
-                                        stringResource(id = R.string.lawnicons_not_installed_description)
-                                    } else {
-                                        null
-                                    },
                                 )
                                 ExpandAndShrink(
                                     visible = themedIconsAdapter.state.value,
                                 ) {
+                                    ListPreference(
+                                        adapter = themedPriorityAdapter,
+                                        label = stringResource(R.string.prime_themed_priority),
+                                        entries = listOf(
+                                            ListPreferenceEntry(false) { stringResource(R.string.prime_themed_native_first) },
+                                            ListPreferenceEntry(true) { stringResource(R.string.prime_themed_pack_first) },
+                                        ),
+                                    )
                                     SwitchPreference(
                                         label = stringResource(id = R.string.force_monochrome_label),
                                         description = stringResource(id = R.string.force_monochrome_description),

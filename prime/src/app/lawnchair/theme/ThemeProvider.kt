@@ -29,6 +29,8 @@ import dev.kdrag0n.colorkt.Color
 import dev.kdrag0n.colorkt.conversion.ConversionGraph.convert
 import dev.kdrag0n.colorkt.rgb.Srgb
 import dev.kdrag0n.monet.theme.ColorScheme
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,11 +43,11 @@ class ThemeProvider @Inject constructor(
     private val wallpaperManager = WallpaperManagerCompat.INSTANCE.get(context)
     private val coroutineScope = CoroutineScope(Dispatchers.Default)
 
-    private var accentColor: ColorOption = preferenceManager2.accentColor.firstCached()
-    private var colorStyle: ColorStyle = preferenceManager2.colorStyle.firstCached()
+    @Volatile private var accentColor: ColorOption = preferenceManager2.accentColor.firstCached()
+    @Volatile private var colorStyle: ColorStyle = preferenceManager2.colorStyle.firstCached()
 
-    private val colorSchemeMap = HashMap<Pair<Int, Style>, ColorScheme>()
-    private val listeners = mutableListOf<ColorSchemeChangeListener>()
+    private val colorSchemeMap = ConcurrentHashMap<Pair<Int, Style>, ColorScheme>()
+    private val listeners = CopyOnWriteArrayList<ColorSchemeChangeListener>()
 
     init {
         if (Utilities.ATLEAST_S) {
@@ -144,7 +146,7 @@ class ThemeProvider @Inject constructor(
         val INSTANCE = DaggerSingletonObject(LauncherAppComponent::getThemeProvider)
     }
 
-    sealed interface ColorSchemeChangeListener {
+    fun interface ColorSchemeChangeListener {
         fun onColorSchemeChanged()
     }
 }

@@ -1252,4 +1252,13 @@
     <string name="prime_cover_symbol_phone">Phone</string>
     <string name="prime_cover_symbol_downloads">Downloads</string>
     <string name="prime_cover_search_apps">Search apps</string>
+    <string name="prime_themed_priority">Themed icon source priority</string>
+    <string name="prime_themed_native_first">App icons first</string>
+    <string name="prime_themed_pack_first">Themed icon pack first</string>
+    <string name="prime_tilt_heading">Tilt gestures</string>
+    <string name="prime_tilt_navigation">Tilt to change pages</string>
+    <string name="prime_tilt_navigation_description">Tilt the phone left or right while on the home screen</string>
+    <string name="prime_tilt_dragging">Tilt while moving items</string>
+    <string name="prime_tilt_dragging_description">Change pages while dragging an app or widget</string>
+    <string name="prime_tilt_sensitivity">Tilt sensitivity</string>
 </resources>

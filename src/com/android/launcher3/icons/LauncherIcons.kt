@@ -296,7 +296,8 @@ internal constructor(
             // The Prime mask is applied independently by getShapePath().
             // ExtendedBitmapDrawable carries the icon-pack marker; its constant state
             // can otherwise unwrap it into a plain BitmapDrawable.
-            val isolated = if (drawable is ExtendedBitmapDrawable && drawable.isFromIconPack) {
+            val isolated = if (drawable is ClockDrawableWrapper ||
+                (drawable is ExtendedBitmapDrawable && drawable.isFromIconPack)) {
                 drawable
             } else {
                 drawable.constantState?.newDrawable()?.mutate() ?: drawable
@@ -305,7 +306,7 @@ internal constructor(
             // *entire* foreground layer uniformly (80% width/height), never
             // crop its alpha bounds or scale the adaptive background.
             // Other shapes retain the original Android rendering unchanged.
-            val source = if (shape.key == "diamond" && isolated is AdaptiveIconDrawable &&
+            val source = if (shape.key == "diamond" && isolated is AdaptiveIconDrawable && isolated !is ClockDrawableWrapper &&
                 isolated.foreground != null) {
                 AdaptiveIconDrawable(
                     isolated.background,
@@ -324,14 +325,23 @@ internal constructor(
                 // A per-icon bitmap fingerprint lets us compare before/after
                 // builds and identify a stale downstream cache.
                 val output = info.icon
-                val sampleStep = maxOf(1, output.width / 16)
+                val readable = if (output.config == Bitmap.Config.HARDWARE) {
+                    output.copy(Bitmap.Config.ARGB_8888, false)
+                } else output
                 var fingerprint = 17
                 var nonTransparent = 0
-                for (y in 0 until output.height step sampleStep) {
-                    for (x in 0 until output.width step sampleStep) {
-                        val pixel = output.getPixel(x, y)
-                        fingerprint = 31 * fingerprint + pixel
-                        if ((pixel ushr 24) != 0) nonTransparent++
+                if (readable != null) {
+                    try {
+                        val sampleStep = maxOf(1, readable.width / 16)
+                        for (y in 0 until readable.height step sampleStep) {
+                            for (x in 0 until readable.width step sampleStep) {
+                                val pixel = readable.getPixel(x, y)
+                                fingerprint = 31 * fingerprint + pixel
+                                if ((pixel ushr 24) != 0) nonTransparent++
+                            }
+                        }
+                    } finally {
+                        if (readable !== output) readable.recycle()
                     }
                 }
                 PrimeDebugLog.d(

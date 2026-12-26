@@ -206,7 +206,16 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
             return stableId + "|" + shape + "|" + iconSize + "|" + useTheme
                     + "|" + prefs.getSmartLegacyIcons().get()
                     + "|" + prefs.getWrapAdaptiveIcons().get()
-                    + "|" + prefs.getTransparentIconBackground().get();
+                    + "|" + prefs.getTransparentIconBackground().get()
+                    + "|" + prefs.getIconPackPackage().get()
+                    + "|" + prefs.getThemedIconPackPackage().get()
+                    + "|" + prefs.getThemedIcons().get()
+                    + "|" + prefs.getPrioritizeThemedIconPack().get()
+                    + "|" + prefs.getForceIconMonochrome().get()
+                    + (useTheme && prefs.getThemedIcons().get()
+                            ? "|" + java.util.Arrays.toString(
+                                    com.android.launcher3.icons.mono.ThemedIconDrawable.getColors(context))
+                            : "");
         }
 
         @Nullable
@@ -302,11 +311,14 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                         android.content.pm.ActivityInfo activityInfo =
                                 launcher.getPackageManager().getActivityInfo(
                                         launchActivity.getComponentName(), 0);
-                        Drawable providerIcon = LauncherAppState.getInstance(launcher)
-                                .getIconCache().getIconProvider().getIcon(
-                                        activityInfo,
-                                        LauncherAppState.getInstance(launcher)
-                                                .getInvariantDeviceProfile().fillResIconDpi);
+                        com.android.launcher3.icons.IconProvider provider =
+                                LauncherAppState.getInstance(launcher).getIconCache().getIconProvider();
+                        int dpi = LauncherAppState.getInstance(launcher)
+                                .getInvariantDeviceProfile().fillResIconDpi;
+                        Drawable providerIcon = provider instanceof app.lawnchair.icons.LawnchairIconProvider
+                                ? ((app.lawnchair.icons.LawnchairIconProvider) provider)
+                                        .getIconForPrimeSurface(activityInfo, dpi, useTheme)
+                                : provider.getIcon(activityInfo, dpi);
                         if (providerIcon != null) {
                             source = providerIcon;
                             PrimeDebugLog.d("PrimeIconCompare",

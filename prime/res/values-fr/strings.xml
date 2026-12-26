@@ -886,4 +886,13 @@
     <string name="prime_cover_symbol_phone">Téléphone</string>
     <string name="prime_cover_symbol_downloads">Téléchargements</string>
     <string name="prime_cover_search_apps">Rechercher des applications</string>
+    <string name="prime_themed_priority">Priorité des sources thématiques</string>
+    <string name="prime_themed_native_first">Icônes natives en premier</string>
+    <string name="prime_themed_pack_first">Pack thématique en premier</string>
+    <string name="prime_tilt_heading">Gestes d’inclinaison</string>
+    <string name="prime_tilt_navigation">Incliner pour changer de page</string>
+    <string name="prime_tilt_navigation_description">Incliner le téléphone à gauche ou à droite sur l’accueil</string>
+    <string name="prime_tilt_dragging">Incliner pendant un déplacement</string>
+    <string name="prime_tilt_dragging_description">Changer de page pendant le déplacement d’une application ou d’un widget</string>
+    <string name="prime_tilt_sensitivity">Sensibilité de l’inclinaison</string>
 </resources>

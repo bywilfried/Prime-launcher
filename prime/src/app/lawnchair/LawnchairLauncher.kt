@@ -38,6 +38,7 @@ import app.lawnchair.compat.LawnchairQuickstepCompat
 import app.lawnchair.data.AppDatabase
 import app.lawnchair.data.wallpaper.service.WallpaperService
 import app.lawnchair.gestures.GestureController
+import app.lawnchair.gestures.PrimeTiltController
 import app.lawnchair.gestures.WorkspaceExtraGestureController
 import app.lawnchair.gestures.VerticalSwipeTouchController
 import app.lawnchair.gestures.config.GestureHandlerConfig
@@ -109,6 +110,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     private val defaultOverlay by unsafeLazy { OverlayCallbackImpl(this) }
     private val prefs by unsafeLazy { PreferenceManager.getInstance(this) }
     private val preferenceManager2 by unsafeLazy { PreferenceManager2.getInstance(this) }
+    private var primeTiltController: PrimeTiltController? = null
     private val insetsController: WindowInsetsControllerCompat by lazy {
         val window = launcher.window
             ?: throw Exception("WindowInsetsControllerCompat not available.")
@@ -605,6 +607,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onPause() {
+        primeTiltController?.stop()
         HomeScreenDiagnostics.pause(this)
         // Snapshot workspace page count before the settings activity takes focus.
         getSharedPreferences("prime_workspace_gestures", Context.MODE_PRIVATE)
@@ -617,6 +620,8 @@ class LawnchairLauncher : QuickstepLauncher() {
     override fun onResume() {
         HomeScreenDiagnostics.resume(this)
         super.onResume()
+        if (primeTiltController == null) primeTiltController = PrimeTiltController(this)
+        primeTiltController?.start()
         restartIfPending()
         refreshPredictionContainersFromModel()
         HomeScreenDiagnostics.observe(this)
@@ -641,8 +646,19 @@ class LawnchairLauncher : QuickstepLauncher() {
         )
     }
 
+    override fun finishBindingItems(pagesBoundFirst: com.android.launcher3.util.IntSet?) {
+        super.finishBindingItems(pagesBoundFirst)
+        primeTiltController?.refresh()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        primeTiltController?.refresh()
+    }
+
     override fun onStateSetEnd(state: LauncherState) {
         super.onStateSetEnd(state)
+        primeTiltController?.refresh()
         if (returnToHomeScreenSettings && state != LauncherState.EDIT_MODE) {
             returnToHomeScreenSettings = false
             if (state == LauncherState.NORMAL && hasBeenResumed()) {
@@ -653,6 +669,8 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onDestroy() {
+        primeTiltController?.stop()
+        primeTiltController = null
         HomeScreenDiagnostics.event(this, "activity.destroy changingConfig=$isChangingConfigurations finishing=$isFinishing taskId=$taskId")
         HomeScreenDiagnostics.memory(this, "destroy", true)
         super.onDestroy()
