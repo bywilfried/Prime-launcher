@@ -362,9 +362,9 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = setOf(),
     )
 
-    val roundedWidgets = preference(
-        key = booleanPreferencesKey(name = "rounded_widgets"),
-        defaultValue = context.resources.getBoolean(R.bool.config_default_rounded_widgets),
+    val widgetCornerRadiusDp = preference(
+        key = intPreferencesKey(name = "prime_widget_corner_radius_dp"),
+        defaultValue = 8,
         onSet = { reloadHelper.reloadGrid() },
     )
 
@@ -1162,6 +1162,21 @@ class PreferenceManager2 @Inject constructor(
             produceMigrations = {
                 listOf(
                     SharedPreferencesMigration(context = it).produceMigration(),
+                    object : DataMigration<Preferences> {
+                        private val legacyKey = booleanPreferencesKey("rounded_widgets")
+                        private val radiusKey = intPreferencesKey("prime_widget_corner_radius_dp")
+
+                        override suspend fun shouldMigrate(currentData: Preferences): Boolean =
+                            currentData[radiusKey] == null && currentData[legacyKey] != null
+
+                        override suspend fun migrate(currentData: Preferences): Preferences =
+                            currentData.toMutablePreferences().apply {
+                                // Keep an explicit opt-out; enabled widgets use Prime's new subtle default.
+                                this[radiusKey] = if (currentData[legacyKey] == false) 0 else 8
+                            }
+
+                        override suspend fun cleanUp() = Unit
+                    },
                     object : DataMigration<Preferences> {
                         private val migrationKey = booleanPreferencesKey("prime_notification_dot_legacy_reset_v1")
                         private val dotKey = stringPreferencesKey("notification_dot_color")

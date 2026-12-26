@@ -135,7 +135,9 @@ public class PendingItemDragHelper extends DragPreviewProvider {
             if (mWidgetPreviewInfo != null) {
                 if (mWidgetPreviewInfo.previewBitmap != null) {
                     Drawable drawable = new FastBitmapDrawable(mWidgetPreviewInfo.previewBitmap);
-                    drawable = new RoundDrawableWrapper(drawable, mEnforcedRoundedCornersForWidget);
+                    if (mEnforcedRoundedCornersForWidget > 0) {
+                        drawable = new RoundDrawableWrapper(drawable, mEnforcedRoundedCornersForWidget);
+                    }
                     preview = drawable;
                     if (drawable.getIntrinsicWidth() > 0
                             && drawable.getIntrinsicHeight() > 0) {
@@ -177,7 +179,7 @@ public class PendingItemDragHelper extends DragPreviewProvider {
                         launcher.getDeviceProfile()).generateWidgetPreview(createWidgetInfo.info,
                         maxWidth, previewSizeBeforeScale));
                 // LC-Note: Respect the "Rounded corners" setting.
-                if (RoundedCornerEnforcement.isRoundedCornerEnabled(launcher)) {
+                if (mEnforcedRoundedCornersForWidget > 0) {
                     p = new RoundDrawableWrapper(p, mEnforcedRoundedCornersForWidget);
                 }
                 preview = p;

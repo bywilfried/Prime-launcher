@@ -48,7 +48,7 @@ public abstract class BaseLauncherAppWidgetHostView extends NavigableAppWidgetHo
     protected final LayoutInflater mInflater;
 
     private final Rect mEnforcedRectangle = new Rect();
-    private final float mEnforcedCornerRadius;
+    private float mEnforcedCornerRadius;
     private final ViewOutlineProvider mCornerRadiusEnforcementOutline = new ViewOutlineProvider() {
         @Override
         public void getOutline(View view, Outline outline) {
@@ -72,7 +72,6 @@ public abstract class BaseLauncherAppWidgetHostView extends NavigableAppWidgetHo
         setClipToOutline(true);
 
         mInflater = LayoutInflater.from(context);
-        mEnforcedCornerRadius = RoundedCornerEnforcement.computeEnforcedRadius(getContext());
         mColorExtractor = LocalColorExtractor.newInstance(getContext());
     }
 
@@ -114,15 +113,17 @@ public abstract class BaseLauncherAppWidgetHostView extends NavigableAppWidgetHo
 
     @UiThread
     private void resetRoundedCorners() {
+        mEnforcedCornerRadius = 0f;
         setOutlineProvider(VIEW_OUTLINE_PROVIDER);
         mIsCornerRadiusEnforced = false;
+        invalidateOutline();
     }
 
     @UiThread
     private void enforceRoundedCorners() {
-        // LC-Note: Respect the "Rounded corners" setting.
-        if (mEnforcedCornerRadius <= 0
-                || !RoundedCornerEnforcement.isRoundedCornerEnabled(getContext())) {
+        // Read the current setting on layout, including for already-bound widgets.
+        float radius = RoundedCornerEnforcement.computeEnforcedRadius(getContext());
+        if (radius <= 0) {
             resetRoundedCorners();
             return;
         }
@@ -135,6 +136,12 @@ public abstract class BaseLauncherAppWidgetHostView extends NavigableAppWidgetHo
         RoundedCornerEnforcement.computeRoundedRectangle(this,
                 background,
                 mEnforcedRectangle);
+        mEnforcedCornerRadius = RoundedCornerEnforcement.clampRadiusToBounds(
+                radius, mEnforcedRectangle);
+        if (mEnforcedCornerRadius <= 0) {
+            resetRoundedCorners();
+            return;
+        }
         setOutlineProvider(mCornerRadiusEnforcementOutline);
         mIsCornerRadiusEnforced = true;
         invalidateOutline();

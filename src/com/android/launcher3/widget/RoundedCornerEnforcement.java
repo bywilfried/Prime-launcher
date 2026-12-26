@@ -16,11 +16,8 @@
 
 package com.android.launcher3.widget;
 
-import static com.android.launcher3.Flags.useSystemRadiusForAppWidgets;
-
 import android.appwidget.AppWidgetHostView;
 import android.content.Context;
-import android.content.res.Resources;
 import android.graphics.Rect;
 import android.view.View;
 import android.view.ViewGroup;
@@ -28,10 +25,6 @@ import android.view.ViewGroup;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-
-import com.android.launcher3.R;
-
-import com.android.launcher3.Utilities;
 
 import app.lawnchair.preferences2.PreferenceCacheExtensionsKt;
 import app.lawnchair.preferences2.PreferenceManager2;
@@ -76,12 +69,6 @@ public class RoundedCornerEnforcement {
         return background.getId() == android.R.id.background && background.getClipToOutline();
     }
 
-    /** LC-Note: Whether the user wants rounded corners to be enforced on app widgets. */
-    public static boolean isRoundedCornerEnabled(@NonNull Context context) {
-        PreferenceManager2 prefs = PreferenceManager2.getInstance(context);
-        return PreferenceCacheExtensionsKt.firstCached(prefs.getRoundedWidgets(), prefs);
-    }
-
     /**
      * Computes the rounded rectangle needed for this app widget.
      *
@@ -108,17 +95,19 @@ public class RoundedCornerEnforcement {
      * in the given context.
      */
     public static float computeEnforcedRadius(@NonNull Context context) {
-        Resources res = context.getResources();
-        if (!Utilities.ATLEAST_S) {
-            return res.getDimension(R.dimen.enforced_rounded_corner_max_radius);
-        }
-        float systemRadius = res.getDimension(android.R.dimen.system_app_widget_background_radius);
-        if (useSystemRadiusForAppWidgets()) {
-            return systemRadius;
-        }
+        PreferenceManager2 prefs = PreferenceManager2.getInstance(context);
+        int radiusDp = PreferenceCacheExtensionsKt.firstCached(prefs.getWidgetCornerRadiusDp(), prefs);
+        return radiusDpToPx(radiusDp, context.getResources().getDisplayMetrics().density);
+    }
 
-        float defaultRadius = res.getDimension(R.dimen.enforced_rounded_corner_max_radius);
-        return Math.min(defaultRadius, systemRadius);
+    /** Keep imported preferences within the supported range, regardless of screen density. */
+    static float radiusDpToPx(int radiusDp, float density) {
+        return Math.max(0, Math.min(32, radiusDp)) * density;
+    }
+
+    /** Android outlines must not use a radius greater than half the smaller edge. */
+    static float clampRadiusToBounds(float radius, @NonNull Rect bounds) {
+        return Math.max(0f, Math.min(radius, Math.min(bounds.width(), bounds.height()) / 2f));
     }
 
     private static List<View> findViewsWithId(View view, @IdRes int viewId) {

@@ -50,9 +50,12 @@ fun WidgetsPreferences(modifier: Modifier = Modifier) {
                 label = stringResource(id = R.string.show_widget_suggestions_label),
                 description = stringResource(id = R.string.show_widget_suggestions_description),
             )
-            SwitchPreference(
-                adapter = prefs2.roundedWidgets.getAdapter(),
+            SliderPreference(
+                adapter = prefs2.widgetCornerRadiusDp.getAdapter(),
                 label = stringResource(id = R.string.force_rounded_widgets),
+                valueRange = 0..32,
+                step = 2,
+                showUnit = "dp",
             )
             SwitchPreference(
                 adapter = prefs2.allowWidgetOverlap.getAdapter(),
