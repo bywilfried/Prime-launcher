@@ -320,12 +320,27 @@ public class PreviewBackground extends DelegatedCellDrawing {
         return mDotColor;
     }
 
+    private final Path mPrimeGlassPath = new Path();
+
     public void drawBackground(Canvas canvas) {
         mPaint.setStyle(Paint.Style.FILL);
         mPaint.setColor(mPrimeColor != null ? mPrimeColor : getBgColor());
         mPaint.setAlpha(Math.round(255 * mPrimeOpacity));
 
-        getShape().drawShape(canvas, getOffsetX(), getOffsetY(), getScaledRadius(), mPaint);
+        boolean glassDrawn = false;
+        // Never sample the wallpaper behind drawer folders or drag bitmap snapshots.
+        if (canvas.isHardwareAccelerated() && mDrawingDelegate == null
+                && mInvalidateDelegate instanceof FolderIcon icon
+                && icon.mInfo != null && !icon.isInAppDrawer()
+                && app.lawnchair.theme.blur.HomeBackdrop.current() != null) {
+            mPrimeGlassPath.reset();
+            getShape().addToPath(mPrimeGlassPath, getOffsetX(), getOffsetY(), getScaledRadius());
+            glassDrawn = app.lawnchair.theme.blur.PrimeGlass.drawFolderPreview(
+                    canvas, icon, mPrimeGlassPath, mPaint.getColor(), mPaint.getAlpha(), mPaint);
+        }
+        if (!glassDrawn) {
+            getShape().drawShape(canvas, getOffsetX(), getOffsetY(), getScaledRadius(), mPaint);
+        }
         drawShadow(canvas);
         mPaint.setAlpha(255);
     }

@@ -199,6 +199,12 @@ class PreferenceManager @Inject constructor(
 
     val hotseatBGAlpha = IntPref("pref_hotseatBGTransparency", 100, recreate)
 
+    // Independent from the historical wallpaper/depth blur.
+    val primeGlassEnabled = BoolPref("pref_prime_glass_enabled", false, recreate)
+    val primeGlassDock = BoolPref("pref_prime_glass_dock", true, recreate)
+    val primeGlassFolderPreview = BoolPref("pref_prime_glass_folder_preview", true, recreate)
+    val primeGlassRadius = IntPref("pref_prime_glass_radius", 24, recreate)
+    val primeGlassTint = IntPref("pref_prime_glass_tint", 40, recreate)
     val enableWallpaperBlur = BoolPref("pref_enableWallpaperBlur", false, recreate)
     val wallpaperBlur = IntPref("pref_wallpaperBlur", 25, recreate)
     val wallpaperBlurFactorThreshold = FloatPref("pref_wallpaperBlurFactor", 3.0F, recreate)

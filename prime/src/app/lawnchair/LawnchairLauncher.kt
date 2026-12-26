@@ -181,6 +181,7 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
     }
 
+    private var primeGlassBackdrop: app.lawnchair.theme.blur.HomeBackdrop? = null
     private lateinit var colorScheme: ColorScheme
     private var hasBackGesture = false
     private var returnToHomeScreenSettings = false
@@ -193,6 +194,7 @@ class LawnchairLauncher : QuickstepLauncher() {
         HomeScreenDiagnostics.event(this, "activity.create restored=${savedInstanceState != null}")
         layoutInflater.factory2 = LawnchairLayoutFactory(this)
         super.onCreate(savedInstanceState)
+        primeGlassBackdrop = app.lawnchair.theme.blur.HomeBackdrop.start(this)
         openHomeScreenEditorFromSettings(intent)
         lastPrimeNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
 
@@ -296,6 +298,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        primeGlassBackdrop?.onWindowSizeChanged()
         val newNightMode = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
         if (lastPrimeNightMode != newNightMode) {
             lastPrimeNightMode = newNightMode
@@ -620,6 +623,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     override fun onResume() {
         HomeScreenDiagnostics.resume(this)
         super.onResume()
+        primeGlassBackdrop?.onResume()
         if (primeTiltController == null) primeTiltController = PrimeTiltController(this)
         primeTiltController?.start()
         restartIfPending()
@@ -669,6 +673,8 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onDestroy() {
+        app.lawnchair.theme.blur.HomeBackdrop.stop(primeGlassBackdrop)
+        primeGlassBackdrop = null
         primeTiltController?.stop()
         primeTiltController = null
         HomeScreenDiagnostics.event(this, "activity.destroy changingConfig=$isChangingConfigurations finishing=$isFinishing taskId=$taskId")

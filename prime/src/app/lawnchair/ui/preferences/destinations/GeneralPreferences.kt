@@ -247,6 +247,11 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 destination = ThemeCustomization(),
                 subtitle = "Modifier les couleurs du thème sélectionné",
             )
+            NavigationActionPreference(
+                label = stringResource(R.string.prime_glass_title),
+                destination = app.lawnchair.ui.preferences.navigation.PrimeGlass,
+                subtitle = stringResource(R.string.prime_glass_summary),
+            )
         }
 
         val notificationEnabled by remember { notificationDotsEnabled(context) }.collectAsStateWithLifecycle(initialValue = false)
