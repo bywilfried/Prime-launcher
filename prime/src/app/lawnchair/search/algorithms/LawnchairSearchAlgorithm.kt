@@ -74,9 +74,7 @@ sealed class LawnchairSearchAlgorithm(
         roundBottom = true,
     )
 
-    protected fun transformSearchResults(results: List<SearchTargetCompat>): List<SearchAdapterItem> {
-        val filtered = results
-            .asSequence()
+    private fun List<SearchTargetCompat>.filterRenderable(): List<SearchTargetCompat> = asSequence()
             .filter { target ->
                 // Virtual browser shortcuts intentionally use Prime's package.
                 // Keep those application results, but continue hiding Prime's
@@ -89,6 +87,9 @@ sealed class LawnchairSearchAlgorithm(
             .filter { LawnchairSearchAdapterProvider.viewTypeMap[it.layoutType] != null }
             .removeDuplicateDividers()
             .toList()
+
+    protected fun transformSearchResults(results: List<SearchTargetCompat>): List<SearchAdapterItem> {
+        val filtered = results.filterRenderable()
 
         val appAndShortcutIndices = findAppAndShorcutIndices(filtered)
         val smallIconIndices = findIndices(filtered, SMALL_ICON_HORIZONTAL_TEXT)
@@ -133,17 +134,11 @@ sealed class LawnchairSearchAlgorithm(
     }
 
     protected fun setFirstItemQuickLaunch(searchTargets: List<SearchTargetCompat>) {
-        val hasQuickLaunch = searchTargets.any { it.extras.getBoolean(EXTRA_QUICK_LAUNCH, false) }
-        if (!hasQuickLaunch) {
-            // check if we have a header or spacer item. if so, we skip as there isn't any relevant
-            // action to be applied
-            val target = searchTargets.getOrNull(
-                searchTargets.indexOfFirst { it.layoutType != TEXT_HEADER },
-            )
-            target?.extras?.apply {
-                putBoolean(EXTRA_QUICK_LAUNCH, true)
-            }
+        val candidates = searchTargets.filterRenderable().filter {
+            it.layoutType != TEXT_HEADER && it.layoutType != EMPTY_DIVIDER
         }
+        if (candidates.any { it.extras.getBoolean(EXTRA_QUICK_LAUNCH, false) }) return
+        candidates.firstOrNull()?.extras?.putBoolean(EXTRA_QUICK_LAUNCH, true)
     }
 
     private fun findIndices(filtered: List<SearchTargetCompat>, layoutType: String): List<Int> {
