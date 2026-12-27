@@ -53,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.lawnchair.icons.shape.IconShape
 import app.lawnchair.icons.shape.IconShapeManager
+import app.lawnchair.icons.shape.IconShapeSelection
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences2.asState
@@ -139,12 +140,31 @@ private fun ShapeTabContent(currentTab: ShapeRoute) {
     val preferenceManager2 = preferenceManager2()
     val entries = remember { iconShapeEntries(context) }
     val shapeAdapter = when (currentTab) {
-        ShapeRoute.APP_SHAPE -> preferenceManager2.iconShape.getAdapter()
-        ShapeRoute.FOLDER_SHAPE -> preferenceManager2.folderShape.getAdapter()
+        ShapeRoute.APP_SHAPE -> preferenceManager2.iconShapeSelection.getAdapter()
+        ShapeRoute.FOLDER_SHAPE -> preferenceManager2.folderShapeSelection.getAdapter()
     }
     val customShape by when (currentTab) {
         ShapeRoute.APP_SHAPE -> preferenceManager2.customIconShape.asState()
         ShapeRoute.FOLDER_SHAPE -> preferenceManager2.customFolderShape.asState()
+    }
+
+    val appShape by preferenceManager2.iconShape.asState()
+    PreferenceGroup(heading = stringResource(R.string.general_label)) {
+        ShapeModeOption(
+            label = stringResource(R.string.prime_shape_default),
+            selected = shapeAdapter.state.value == IconShapeSelection.DEFAULT,
+            shape = if (currentTab == ShapeRoute.APP_SHAPE) IconShapeSelection.defaultApp(context)
+                else IconShapeSelection.defaultFolder(context),
+            onClick = { shapeAdapter.onChange(IconShapeSelection.DEFAULT) },
+        )
+        if (currentTab == ShapeRoute.FOLDER_SHAPE) {
+            ShapeModeOption(
+                label = stringResource(R.string.prime_shape_same_as_apps),
+                selected = shapeAdapter.state.value == IconShapeSelection.SAME_AS_APPS,
+                shape = appShape,
+                onClick = { shapeAdapter.onChange(IconShapeSelection.SAME_AS_APPS) },
+            )
+        }
     }
 
     PreferenceGroup(
@@ -170,7 +190,7 @@ private fun ShapeTabContent(currentTab: ShapeRoute) {
                 enabled = item.enabled,
                 startWidget = {
                     RadioButton(
-                        selected = item.value == shapeAdapter.state.value,
+                        selected = item.value.toString() == shapeAdapter.state.value,
                         onClick = null,
                         enabled = item.enabled,
                     )
@@ -179,7 +199,7 @@ private fun ShapeTabContent(currentTab: ShapeRoute) {
                     IconShapePreview(iconShape = item.value)
                 },
                 onClick = if (item.enabled) {
-                    { shapeAdapter.onChange(newValue = item.value) }
+                    { shapeAdapter.onChange(newValue = item.value.toString()) }
                 } else {
                     null
                 },
@@ -190,7 +210,7 @@ private fun ShapeTabContent(currentTab: ShapeRoute) {
 
 @Composable
 private fun CustomIconShapePreferenceOption(
-    iconShapeAdapter: PreferenceAdapter<IconShape>,
+    iconShapeAdapter: PreferenceAdapter<String>,
     customIconShape: IconShape,
     modifier: Modifier = Modifier,
 ) {
@@ -199,7 +219,7 @@ private fun CustomIconShapePreferenceOption(
         modifier = modifier,
         startWidget = {
             RadioButton(
-                selected = IconShape.isCustomShape(iconShapeAdapter.state.value),
+                selected = customIconShape.toString() == iconShapeAdapter.state.value,
                 onClick = null,
             )
         },
@@ -207,7 +227,7 @@ private fun CustomIconShapePreferenceOption(
             IconShapePreview(iconShape = customIconShape)
         },
         onClick = {
-            iconShapeAdapter.onChange(newValue = customIconShape)
+            iconShapeAdapter.onChange(newValue = customIconShape.toString())
         },
     )
 }
@@ -249,12 +269,44 @@ private fun ModifyCustomIconShapePreference(
 
 
 @Composable
+private fun ShapeModeOption(label: String, selected: Boolean, shape: IconShape, onClick: () -> Unit) {
+    PreferenceTemplate(
+        title = { Text(label) },
+        startWidget = { RadioButton(selected = selected, onClick = null) },
+        endWidget = { IconShapePreview(iconShape = shape) },
+        onClick = onClick,
+    )
+}
+
+@Composable
+fun shapeSelectionLabel(value: String): String {
+    val context = LocalContext.current
+    return when (value) {
+        IconShapeSelection.DEFAULT -> stringResource(R.string.prime_shape_default)
+        IconShapeSelection.SAME_AS_APPS -> stringResource(R.string.prime_shape_same_as_apps)
+        else -> iconShapeEntries(context).firstOrNull { it.value.toString() == value }
+            ?.label?.invoke() ?: stringResource(R.string.custom)
+    }
+}
+
+@Composable
+fun effectiveGlobalFolderShape(): IconShape {
+    val context = LocalContext.current
+    val prefs = preferenceManager2()
+    val selected by prefs.folderShapeSelection.asState()
+    val appShape by prefs.iconShape.asState()
+    return IconShapeSelection.resolveFolder(selected, context, appShape)
+}
+
+@Composable
 fun PrimeShapeSelection(
     label: String,
-    selectedShape: IconShape,
-    inherited: Boolean,
-    onSelect: (IconShape?) -> Unit,
+    selectedValue: String?,
+    inheritedShape: IconShape,
+    onSelect: (String?) -> Unit,
     modifier: Modifier = Modifier,
+    sameAsAppsShape: IconShape? = null,
+    customShape: IconShape? = null,
 ) {
     val context = LocalContext.current
     val entries = remember { iconShapeEntries(context) }
@@ -264,13 +316,30 @@ fun PrimeShapeSelection(
         modifier = modifier,
     ) {
         PreferenceGroup(heading = stringResource(id = R.string.general_label)) {
-            PreferenceTemplate(
-                title = { Text("Utiliser la valeur parente") },
-                startWidget = {
-                    RadioButton(selected = inherited, onClick = null)
-                },
+            ShapeModeOption(
+                label = stringResource(R.string.prime_shape_inherit),
+                selected = selectedValue == null,
+                shape = inheritedShape,
                 onClick = { onSelect(null) },
             )
+            sameAsAppsShape?.let { shape ->
+                ShapeModeOption(
+                    label = stringResource(R.string.prime_shape_same_as_apps),
+                    selected = selectedValue == IconShapeSelection.SAME_AS_APPS,
+                    shape = shape,
+                    onClick = { onSelect(IconShapeSelection.SAME_AS_APPS) },
+                )
+            }
+        }
+        customShape?.let { shape ->
+            PreferenceGroup(heading = stringResource(R.string.custom)) {
+                ShapeModeOption(
+                    label = stringResource(R.string.custom),
+                    selected = selectedValue == shape.toString(),
+                    shape = shape,
+                    onClick = { onSelect(shape.toString()) },
+                )
+            }
         }
         PreferenceGroup(heading = stringResource(id = R.string.presets)) {
             entries.forEach { item ->
@@ -279,14 +348,14 @@ fun PrimeShapeSelection(
                     enabled = item.enabled,
                     startWidget = {
                         RadioButton(
-                            selected = !inherited && item.value.toString() == selectedShape.toString(),
+                            selected = item.value.toString() == selectedValue,
                             onClick = null,
                             enabled = item.enabled,
                         )
                     },
                     endWidget = { IconShapePreview(iconShape = item.value) },
                     onClick = if (item.enabled) {
-                        { onSelect(item.value) }
+                        { onSelect(item.value.toString()) }
                     } else null,
                 )
             }

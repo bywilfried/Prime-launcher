@@ -16,8 +16,10 @@
 
 package app.lawnchair.ui.preferences
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -30,6 +32,7 @@ import app.lawnchair.ui.preferences.navigation.PreferenceRoute
 import app.lawnchair.ui.theme.EdgeToEdge
 import app.lawnchair.ui.theme.LawnchairTheme
 import com.android.launcher3.LauncherPrefs
+import com.android.launcher3.R
 import com.google.accompanist.adaptive.calculateDisplayFeatures
 import kotlinx.serialization.json.Json
 
@@ -37,6 +40,16 @@ class PreferenceActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Recents can prefer the task description over the activity's manifest icon.
+        // Set the dedicated settings icon explicitly on Android 9 and newer.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            @Suppress("DEPRECATION")
+            setTaskDescription(ActivityManager.TaskDescription(
+                getString(R.string.settings_button_text),
+                R.mipmap.prime_settings_icon,
+                0,
+            ))
+        }
         enableEdgeToEdge()
 
         val initialRoute: PreferenceRoute? = intent.getStringExtra(EXTRA_DESTINATION_ROUTE)?.let { routeString ->

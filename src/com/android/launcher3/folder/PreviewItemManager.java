@@ -406,6 +406,10 @@ public class PreviewItemManager {
 
     @VisibleForTesting
     public void setDrawable(PreviewItemDrawingParams p, ItemInfo item) {
+        setDrawable(p, item, false);
+    }
+
+    public void setDrawable(PreviewItemDrawingParams p, ItemInfo item, boolean folderCover) {
         // Lawnchair: Find the correct folder size depending on which parent owned them
         int iconSize = getChildIconSize();
         if (item instanceof WorkspaceItemInfo wii) {
@@ -436,8 +440,10 @@ public class PreviewItemManager {
                 childShape = IconShape.Companion.fromString(
                         overrides.getChildIconShape(), mContext);
             }
+            IconShape renderShape = folderCover
+                    ? mIcon.getFolderBackground().getCoverIconShape() : childShape;
             Drawable fitted = BubbleTextView.renderPrimeIconForExternalView(
-                    mContext, info, iconSize, childShape);
+                    mContext, info, iconSize, renderShape);
             if (fitted != null) {
                 p.drawable = fitted;
                 p.drawable.setBounds(0, 0, iconSize, iconSize);
@@ -455,7 +461,7 @@ public class PreviewItemManager {
             LauncherAppState.getInstance(mContext).getIconCache().updateIconInBackground(
                     newInfo -> {
                         if (p.item == newInfo) {
-                            setDrawable(p, newInfo);
+                            setDrawable(p, newInfo, folderCover);
                             mIcon.invalidate();
                         }
                     }, info, DESKTOP_ICON_FLAG);

@@ -92,7 +92,8 @@ import app.lawnchair.ui.preferences.destinations.SelectAppsForDrawerFolder
 import app.lawnchair.ui.preferences.destinations.SelectIconPreference
 import app.lawnchair.ui.preferences.destinations.ShapePreference
 import app.lawnchair.ui.preferences.destinations.PrimeShapeSelection
-import app.lawnchair.icons.shape.IconShape
+import app.lawnchair.icons.shape.IconShapeSelection
+import app.lawnchair.ui.preferences.destinations.effectiveGlobalFolderShape
 import app.lawnchair.preferences2.preferenceManager2
 import app.lawnchair.preferences2.ReloadHelper
 import app.lawnchair.preferences2.firstCached
@@ -360,22 +361,25 @@ fun PreferenceNavigation(
                 "folderChildIcon" -> stored.childIconShape
                 else -> stored.shape
             }
-            val inherited = if (route.shapeKey == "folderShape") prefs2.folderShape.firstCached() else prefs2.iconShape.firstCached()
-            var selected by remember(route.folderId, route.shapeKey) {
-                mutableStateOf(current?.let { IconShape.fromString(it, context) } ?: inherited)
-            }
+            val appShape by prefs2.iconShape.asState()
+            val isFolderShape = route.shapeKey == "folderShape"
+            val inherited = if (isFolderShape) effectiveGlobalFolderShape() else appShape
+            val customShape by if (isFolderShape) prefs2.customFolderShape.asState() else prefs2.customIconShape.asState()
+            var selected by remember(route.folderId, route.shapeKey) { mutableStateOf(current) }
             PrimeShapeSelection(
                 label = route.label,
-                selectedShape = selected,
-                inherited = current == null,
+                selectedValue = selected,
+                inheritedShape = inherited,
+                sameAsAppsShape = if (isFolderShape) appShape else null,
+                customShape = customShape,
                 onSelect = { shape ->
-                    selected = shape ?: inherited
+                    selected = shape
                     val o = if (route.drawer) repository.getDrawerFolderVisualOverrides(route.folderId)
                         else repository.getHomeFolderVisualOverrides(route.folderId)
                     val updated = if (route.shapeKey == "folderChildIcon") {
-                        o.copy(childIconShape = shape?.toString())
+                        o.copy(childIconShape = shape)
                     } else {
-                        o.copy(shape = shape?.toString())
+                        o.copy(shape = shape)
                     }
                     if (route.drawer) {
                         repository.setDrawerFolderVisualOverrides(route.folderId, updated)
@@ -441,37 +445,43 @@ fun PreferenceNavigation(
             val folder = route.folderId?.let { id -> tab.folders.firstOrNull { it.id == id } }
             val stored = when (route.shapeKey) {
                 "drawerIcon" -> tab.visualOverrides.drawerIconShape
-                "folderChildIcon" -> folder?.visualOverrides?.childIconShape ?: tab.visualOverrides.folderChildIconShape
-                "folderShape" -> folder?.visualOverrides?.shape ?: tab.visualOverrides.folderShape
+                "folderChildIcon" -> if (folder == null) tab.visualOverrides.folderChildIconShape else folder.visualOverrides.childIconShape
+                "folderShape" -> if (folder == null) tab.visualOverrides.folderShape else folder.visualOverrides.shape
                 else -> null
             }
             val prefs2 = preferenceManager2()
-            val inherited = when (route.shapeKey) {
-                "folderShape" -> prefs2.folderShape.firstCached()
-                else -> prefs2.iconShape.firstCached()
-            }
-            var selected by remember(route.tabId, route.folderId, route.shapeKey) {
-                mutableStateOf(stored?.let { IconShape.fromString(it, context) } ?: inherited)
-            }
+            val appShape by prefs2.iconShape.asState()
+            val isFolderShape = route.shapeKey == "folderShape"
+            val globalShape = if (isFolderShape) effectiveGlobalFolderShape() else appShape
+            val parentValue = if (folder != null) when (route.shapeKey) {
+                "folderChildIcon" -> tab.visualOverrides.folderChildIconShape
+                "folderShape" -> tab.visualOverrides.folderShape
+                else -> null
+            } else null
+            val inherited = IconShapeSelection.resolveOverride(parentValue, context, appShape) ?: globalShape
+            val customShape by if (isFolderShape) prefs2.customFolderShape.asState() else prefs2.customIconShape.asState()
+            var selected by remember(route.tabId, route.folderId, route.shapeKey) { mutableStateOf(stored) }
             PrimeShapeSelection(
                 label = route.label,
-                selectedShape = selected,
-                inherited = stored == null,
+                selectedValue = selected,
+                inheritedShape = inherited,
+                sameAsAppsShape = if (isFolderShape) appShape else null,
+                customShape = customShape,
                 onSelect = { shape ->
-                    selected = shape ?: inherited
+                    selected = shape
                     val currentTab = repository.getTab(route.tabId) ?: return@PrimeShapeSelection
                     if (route.folderId == null) {
                         val o = currentTab.visualOverrides
                         repository.setTabVisualOverrides(
                             route.tabId,
                             when (route.shapeKey) {
-                                "drawerIcon" -> o.copy(drawerIconShape = shape?.toString())
-                                "folderChildIcon" -> o.copy(folderChildIconShape = shape?.toString())
-                                "folderShape" -> o.copy(folderShape = shape?.toString())
+                                "drawerIcon" -> o.copy(drawerIconShape = shape)
+                                "folderChildIcon" -> o.copy(folderChildIconShape = shape)
+                                "folderShape" -> o.copy(folderShape = shape)
                                 else -> o
                             },
                         )
-                        if (route.shapeKey == "folderChildIcon") {
+                        if (route.shapeKey == "folderChildIcon" || route.shapeKey == "folderShape") {
                             PrimeFolderLongPressHelper.refreshDrawerTabFolderVisualOverrides(route.tabId)
                         }
                     } else {
@@ -481,12 +491,12 @@ fun PreferenceNavigation(
                             route.tabId,
                             route.folderId,
                             when (route.shapeKey) {
-                                "folderChildIcon" -> o.copy(childIconShape = shape?.toString())
-                                "folderShape" -> o.copy(shape = shape?.toString())
+                                "folderChildIcon" -> o.copy(childIconShape = shape)
+                                "folderShape" -> o.copy(shape = shape)
                                 else -> o
                             },
                         )
-                        if (route.shapeKey == "folderChildIcon") {
+                        if (route.shapeKey == "folderChildIcon" || route.shapeKey == "folderShape") {
                             PrimeFolderLongPressHelper.refreshDrawerFolderVisualOverrides(
                                 route.tabId,
                                 route.folderId,

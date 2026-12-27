@@ -99,6 +99,7 @@ import app.lawnchair.prime.drawer.PrimeFolderCoverMode;
 import com.android.launcher3.model.data.ItemInfoWithIcon;
 import app.lawnchair.prime.drawer.PrimeDrawerFolderVisualOverrides;
 import app.lawnchair.icons.shape.IconShape;
+import app.lawnchair.preferences2.PreferenceManager2;
 
 /**
  * An icon that can appear on in the workspace representing an {@link Folder}.
@@ -259,8 +260,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                 icon.mBackground.setPrimeColor(primeOverrides.getColor());
             }
             if (primeOverrides.getShape() != null) {
-                IconShape primeShape = IconShape.Companion.fromString(
-                        primeOverrides.getShape(), icon.getContext());
+                IconShape primeShape = PreferenceManager2.getInstance(icon.getContext())
+                        .resolveFolderShapeOverride(primeOverrides.getShape());
                 if (primeShape != null) {
                     icon.mBackground.setPrimeShape(primeShape);
                 }
@@ -301,7 +302,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
                 overrides != null ? overrides.getColor() : null);
         IconShape shape = null;
         if (overrides != null && overrides.getShape() != null) {
-            shape = IconShape.Companion.fromString(overrides.getShape(), getContext());
+            shape = PreferenceManager2.getInstance(getContext()).resolveFolderShapeOverride(overrides.getShape());
         }
         mBackground.setPrimeShape(shape);
         app.lawnchair.theme.ThemeColorRole closedLabelRole;
@@ -915,9 +916,9 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
             mCoverScale = cover.getScale();
             mCoverParams = new PreviewItemDrawingParams(0, 0, 1);
             if (mCoverItem != null) {
-                // App covers reuse the regular Smart Icon pipeline; custom artwork never
-                // changes the app's own icon or the launcher icon cache.
-                mPreviewItemManager.setDrawable(mCoverParams, mCoverItem);
+                // The unframed cover is itself the folder icon, not one of its child icons.
+                // Framed covers retain the child icon inside the selected folder background.
+                mPreviewItemManager.setDrawable(mCoverParams, mCoverItem, !"frame".equals(mCoverStyle));
             } else {
                 mCoverParams.drawable = cover.getDrawable();
                 mCoverParams.drawable.setCallback(this);
@@ -942,12 +943,13 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         if (framed) {
             mBackground.drawBackground(canvas);
         }
-        float scale = mCoverScale;
-        if (framed) {
-            scale *= 0.72f * Math.min(bounds.width(), bounds.height())
-                    / Math.max(drawableBounds.width(), drawableBounds.height());
-        }
+        float scale = mCoverScale * (framed ? 0.72f : 1f)
+                * Math.min(bounds.width(), bounds.height())
+                / Math.max(drawableBounds.width(), drawableBounds.height());
         canvas.save();
+        // Clip the artwork to the actual folder mask, even for imported images or
+        // fallback drawables that did not pass through the fitted app icon renderer.
+        canvas.clipPath(mBackground.getCoverClipPath(bounds));
         canvas.translate(bounds.exactCenterX(), bounds.exactCenterY());
         canvas.scale(scale, scale);
         canvas.translate(-drawableBounds.exactCenterX(), -drawableBounds.exactCenterY());

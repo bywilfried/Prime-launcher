@@ -18,7 +18,6 @@ package app.lawnchair.ui.preferences.destinations
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences.preferenceManager
@@ -44,14 +43,10 @@ fun FolderPreferences(
         backArrowVisible = !LocalIsExpandedScreen.current,
         modifier = modifier,
     ) {
-        val context = LocalContext.current
         val prefs = preferenceManager()
         val prefs2 = preferenceManager2()
-        val folderIconShapeAdapter = prefs2.folderShape.getAdapter()
-        val folderIconShapeSubtitle = iconShapeEntries(context)
-            .firstOrNull { it.value == folderIconShapeAdapter.state.value }
-            ?.label?.invoke()
-            ?: stringResource(id = R.string.custom)
+        val folderIconShape = effectiveGlobalFolderShape()
+        val folderIconShapeSubtitle = shapeSelectionLabel(prefs2.folderShapeSelection.getAdapter().state.value)
         PreferenceGroup(heading = stringResource(id = R.string.general_label)) {
             ListPreference(
                 adapter = prefs2.folderAnimationSpeed.getAdapter(),
@@ -88,7 +83,7 @@ fun FolderPreferences(
                 destination = GeneralIconShape(ShapeRoute.FOLDER_SHAPE),
                 subtitle = folderIconShapeSubtitle,
                 endWidget = {
-                    IconShapePreview(iconShape = folderIconShapeAdapter.state.value)
+                    IconShapePreview(iconShape = folderIconShape)
                 },
             )
             SliderPreference(

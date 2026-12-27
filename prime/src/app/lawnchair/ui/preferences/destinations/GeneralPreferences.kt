@@ -100,10 +100,7 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
     } else {
         currentIconPackName
     }
-    val iconShapeSubtitle = iconShapeEntries(context)
-        .firstOrNull { it.value == iconShapeAdapter.state.value }
-        ?.label?.invoke()
-        ?: stringResource(id = R.string.custom)
+    val iconShapeSubtitle = shapeSelectionLabel(prefs2.iconShapeSelection.getAdapter().state.value)
 
     PreferenceLayout(
         backArrowVisible = !LocalIsExpandedScreen.current,

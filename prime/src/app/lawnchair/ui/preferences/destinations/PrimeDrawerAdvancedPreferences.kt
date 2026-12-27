@@ -42,6 +42,7 @@ import app.lawnchair.ui.preferences.navigation.PrimeDrawerShape
 import app.lawnchair.ui.preferences.navigation.PrimeHomeFolderColor
 import app.lawnchair.ui.preferences.navigation.PrimeHomeFolderShape
 import app.lawnchair.icons.shape.IconShape
+import app.lawnchair.icons.shape.IconShapeSelection
 import app.lawnchair.ui.preferences.destinations.IconShapePreview
 import app.lawnchair.ui.preferences.components.controls.ClickablePreference
 import app.lawnchair.ui.preferences.components.controls.SliderPreference
@@ -174,7 +175,7 @@ fun PrimeHomeFolderAdvancedPreference(folderId: Int, drawer: Boolean = false) {
         }
         PreferenceGroup(heading = stringResource(R.string.prime_advanced_closed)) {
             FolderCoverOptions(value, PrimeFolderLongPressHelper.getCoverCandidateKeys(folderId, drawer).toSet(), ::update)
-            HomeFolderShapePreference(stringResource(id = R.string.folder_shape_label), value.shape, prefs2.folderShape.getAdapter().state.value, folderId, "folderShape", drawer)
+            HomeFolderShapePreference(stringResource(id = R.string.folder_shape_label), value.shape, effectiveGlobalFolderShape(), folderId, "folderShape", drawer)
             NullableFloatSlider(stringResource(id = R.string.folder_preview_bg_opacity_label), value.previewOpacity, prefs2.folderPreviewBackgroundOpacity.getAdapter().state.value, 0f..1f, 0.1f, true) { update(value.copy(previewOpacity = it)) }
             NullableSwitch(stringResource(R.string.prime_advanced_closed_label), value.showFolderLabel, true) { update(value.copy(showFolderLabel = it)) }
         }
@@ -208,12 +209,12 @@ fun PrimeHomeFolderAdvancedPreference(folderId: Int, drawer: Boolean = false) {
 private fun HomeFolderShapePreference(label: String, value: String?, inherited: IconShape, folderId: Int, shapeKey: String, drawer: Boolean = false) {
     val context = LocalContext.current
     val navController = LocalNavController.current
-    val shape = value?.let { runCatching { IconShape.fromString(it, context) }.getOrNull() }
+    val shape = IconShapeSelection.resolveOverride(value, context, preferenceManager2().iconShape.getAdapter().state.value)
     val effective = shape ?: inherited
     PreferenceTemplate(
         title = { Text(label) },
         modifier = Modifier.alpha(if (value == null) 0.55f else 1f),
-        description = if (value == null) ({ Text(stringResource(R.string.prime_advanced_inherited)) }) else ({ Text(stringResource(R.string.prime_advanced_custom)) }),
+        description = { Text(if (value == null) stringResource(R.string.prime_advanced_inherited) else shapeSelectionLabel(value)) },
         endWidget = { IconShapePreview(iconShape = effective) },
         onClick = { navController.navigate(PrimeHomeFolderShape(folderId, shapeKey, label, drawer)) },
     )
@@ -337,7 +338,7 @@ private fun PrimeCategoryFolderOptions(
     val defaultTextColor = repository.getConfiguration().defaultDrawerTextColor ?: androidx.compose.material3.MaterialTheme.colorScheme.onSurface.toArgb()
     val defaultFolderColor = app.lawnchair.util.resolveFolderBackgroundColor(context)
     PreferenceGroup(heading = stringResource(id = R.string.general_label)) {
-        NullableShapePreference(stringResource(id = R.string.folder_shape_label), value.folderShape, prefs2.folderShape.getAdapter().state.value, tabId, "folderShape")
+        NullableShapePreference(stringResource(id = R.string.folder_shape_label), value.folderShape, effectiveGlobalFolderShape(), tabId, "folderShape")
         NullableColorPreference(stringResource(R.string.prime_advanced_closed_color), value.folderColor, app.lawnchair.util.resolveFolderPreviewColor(context, true), tabId, "folderColor")
         NullableColorPreference(stringResource(R.string.prime_advanced_open_color), value.folderOpenColor, defaultFolderColor, tabId, "folderOpenColor")
         NullableColorPreference(stringResource(R.string.prime_advanced_text_color), value.folderTextColor, defaultTextColor, tabId, "folderText")
@@ -382,8 +383,8 @@ private fun PrimeFolderOptions(
     PreferenceGroup(heading = stringResource(R.string.prime_advanced_closed)) {
         val coverKeys = PrimeDrawerTabsRepository(context).getConfiguration().tabs
             .firstOrNull { it.id == tabId }?.folders?.firstOrNull { it.id == folderId }?.apps.orEmpty()
-        FolderCoverOptions(value, coverKeys, update)
-        NullableShapePreference(stringResource(id = R.string.folder_shape_label), value.shape, resolveInheritedShape(context, inherited.shape, prefs2.folderShape.getAdapter().state.value), tabId, "folderShape", folderId)
+        FolderCoverOptions(value, coverKeys, update, resolveInheritedShape(context, inherited.shape, effectiveGlobalFolderShape(), prefs2.iconShape.getAdapter().state.value))
+        NullableShapePreference(stringResource(id = R.string.folder_shape_label), value.shape, resolveInheritedShape(context, inherited.shape, effectiveGlobalFolderShape(), prefs2.iconShape.getAdapter().state.value), tabId, "folderShape", folderId)
         NullableFloatSlider(stringResource(id = R.string.folder_preview_bg_opacity_label), value.previewOpacity, inherited.previewOpacity ?: prefs2.folderPreviewBackgroundOpacity.getAdapter().state.value, 0f..1f, 0.1f, showAsPercentage = true) {
             update(value.copy(previewOpacity = it))
         }
@@ -418,8 +419,8 @@ private fun PrimeFolderOptions(
     }
 }
 
-private fun resolveInheritedShape(context: android.content.Context, value: String?, fallback: IconShape): IconShape =
-    value?.let { runCatching { IconShape.fromString(it, context) }.getOrNull() } ?: fallback
+private fun resolveInheritedShape(context: android.content.Context, value: String?, fallback: IconShape, appShape: IconShape = fallback): IconShape =
+    IconShapeSelection.resolveOverride(value, context, appShape) ?: fallback
 
 @Composable
 private fun NullableShapePreference(
@@ -432,12 +433,12 @@ private fun NullableShapePreference(
 ) {
     val context = LocalContext.current
     val navController = LocalNavController.current
-    val shape = value?.let { runCatching { IconShape.fromString(it, context) }.getOrNull() }
+    val shape = IconShapeSelection.resolveOverride(value, context, preferenceManager2().iconShape.getAdapter().state.value)
     val effective = shape ?: inherited
     PreferenceTemplate(
         title = { Text(label) },
         modifier = Modifier.alpha(if (value == null) 0.55f else 1f),
-        description = if (value == null) ({ Text(stringResource(R.string.prime_advanced_inherited)) }) else ({ Text(stringResource(R.string.prime_advanced_custom)) }),
+        description = { Text(if (value == null) stringResource(R.string.prime_advanced_inherited) else shapeSelectionLabel(value)) },
         endWidget = { IconShapePreview(iconShape = effective) },
         onClick = { navController.navigate(PrimeDrawerShape(tabId, shapeKey, label, folderId)) },
     )
@@ -576,8 +577,11 @@ private fun FolderCoverOptions(
     value: PrimeDrawerFolderVisualOverrides,
     candidateKeys: Set<String>,
     update: (PrimeDrawerFolderVisualOverrides) -> Unit,
+    inheritedShape: IconShape = effectiveGlobalFolderShape(),
 ) {
+    val context = LocalContext.current
     val prefs = preferenceManager2()
+    val appShape = prefs.iconShape.getAdapter().state.value
     val global = prefs.folderCoverMode.getAdapter().state.value
     val globalArt = prefs.folderCoverArt.getAdapter().state.value
     val globalStyle = prefs.folderCoverStyle.getAdapter().state.value
@@ -593,6 +597,7 @@ private fun FolderCoverOptions(
             value.coverTint ?: globalTint, value.coverStyle ?: globalStyle, value.coverScale ?: globalScale,
             onArt = { source, key -> update(value.copy(coverArt = source, coverAppKey = key)) },
             onReset = { update(value.copy(coverArt = null, coverAppKey = null)) },
+            folderShape = IconShapeSelection.resolveOverride(value.shape, context, appShape) ?: inheritedShape,
         )
         FolderCoverStylePreference(value.coverStyle ?: globalStyle,
             onChange = { update(value.copy(coverStyle = it)) },

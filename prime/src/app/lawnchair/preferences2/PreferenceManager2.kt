@@ -39,6 +39,7 @@ import app.lawnchair.hotseat.HotseatMode
 import app.lawnchair.icons.CustomAdaptiveIconDrawable
 import app.lawnchair.icons.shape.IconShape
 import app.lawnchair.icons.shape.IconShapeManager
+import app.lawnchair.icons.shape.IconShapeSelection
 import app.lawnchair.predictions.PredictionMode
 import app.lawnchair.preferences.PreferenceManager as LawnchairPreferenceManager
 import app.lawnchair.qsb.providers.QsbSearchProvider
@@ -146,37 +147,39 @@ class PreferenceManager2 @Inject constructor(
         save = { it.toString() },
     )
 
+    // Keep the existing storage keys so saved presets and custom shapes remain compatible.
+    // The string preferences expose the actual selection mode to the UI; the typed
+    // preferences continue to provide resolved masks to existing icon consumers.
+    val iconShapeSelection = preference(
+        key = stringPreferencesKey(name = "icon_shape"),
+        defaultValue = IconShapeSelection.DEFAULT,
+        onSet = { reloadHelper.reloadIcons() },
+    )
+
+    val folderShapeSelection = preference(
+        key = stringPreferencesKey(name = "folder_shape"),
+        defaultValue = IconShapeSelection.DEFAULT,
+        onSet = { reloadHelper.reloadIcons() },
+    )
+
     val iconShape = preference(
         key = stringPreferencesKey(name = "icon_shape"),
-        defaultValue = IconShape.fromString(
-            value = context.getString(R.string.config_default_icon_shape),
-            context = context,
-        ) ?: IconShape.Circle,
-        parse = {
-            IconShape.fromString(value = it, context = context)
-                ?: IconShapeManager.getSystemIconShape(context)
-        },
+        defaultValue = IconShapeSelection.defaultApp(context),
+        parse = { IconShapeSelection.resolveApp(it, context) },
         save = { it.toString() },
-        onSet = {
-            reloadHelper.reloadIcons()
-        },
+        onSet = { reloadHelper.reloadIcons() },
     )
 
     val folderShape = preference(
         key = stringPreferencesKey(name = "folder_shape"),
-        defaultValue = IconShape.fromString(
-            value = context.getString(R.string.config_default_folder_shape),
-            context = context,
-        ) ?: IconShape.Circle,
-        parse = {
-            IconShape.fromString(value = it, context = context)
-                ?: IconShapeManager.getSystemIconShape(context)
-        },
+        defaultValue = IconShapeSelection.defaultFolder(context),
+        parse = { IconShapeSelection.resolveFolder(it, context, iconShape.firstCached(this)) },
         save = { it.toString() },
-        onSet = {
-            reloadHelper.reloadIcons()
-        },
+        onSet = { reloadHelper.reloadIcons() },
     )
+
+    fun resolveFolderShapeOverride(value: String?): IconShape? =
+        IconShapeSelection.resolveOverride(value, context, iconShape.firstCached(this))
 
     val customIconShape = preference(
         key = stringPreferencesKey(name = "custom_icon_shape"),

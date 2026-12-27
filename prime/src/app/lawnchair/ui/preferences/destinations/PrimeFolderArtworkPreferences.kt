@@ -11,7 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +23,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.draw.clip
+import app.lawnchair.icons.shape.IconShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -53,6 +56,7 @@ internal fun FolderCoverArtPreference(
     scale: Float,
     onArt: (String, String?) -> Unit,
     onReset: (() -> Unit)? = null,
+    folderShape: IconShape = effectiveGlobalFolderShape(),
 ) {
     val context = LocalContext.current
     val navController = LocalNavController.current
@@ -103,21 +107,29 @@ internal fun FolderCoverArtPreference(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(72.dp).background(
-                if (style == "frame") MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
-                RoundedCornerShape(18.dp),
-            ),
-            contentAlignment = Alignment.Center,
-        ) {
-            val side = 60.dp * scale * if (style == "frame") 0.72f else 1f
-            if (previewApp != null) {
-                Image(previewApp.icon.asImageBitmap(), title, Modifier.size(side))
-            } else if (preview != null) {
-                Image(rememberDrawablePainter(preview), title, Modifier.size(side))
-            } else {
-                val placeholder = remember(tint) { PrimeFolderCoverMode.artwork(context, "symbol:folder", tint) }
-                Image(rememberDrawablePainter(placeholder), title, Modifier.size(side))
+        val coverMask = remember(folderShape) {
+            GenericShape { size, _ ->
+                val path = folderShape.getMaskPath()
+                path.transform(android.graphics.Matrix().apply { setScale(size.width / 100f, size.height / 100f) })
+                addPath(path.asComposePath())
+            }
+        }
+        Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.fillMaxSize().clip(coverMask).background(
+                    if (style == "frame") MaterialTheme.colorScheme.surfaceVariant else Color.Transparent,
+                ),
+                contentAlignment = Alignment.Center,
+            ) {
+                val side = 72.dp * scale * if (style == "frame") 0.72f else 1f
+                if (previewApp != null) {
+                    Image(previewApp.icon.asImageBitmap(), title, Modifier.size(side))
+                } else if (preview != null) {
+                    Image(rememberDrawablePainter(preview), title, Modifier.size(side))
+                } else {
+                    val placeholder = remember(tint) { PrimeFolderCoverMode.artwork(context, "symbol:folder", tint) }
+                    Image(rememberDrawablePainter(placeholder), title, Modifier.size(side))
+                }
             }
             if (style == "badge") {
                 val badge = remember { PrimeFolderCoverMode.artwork(context, "symbol:folder", 0xFF353535.toInt()) }

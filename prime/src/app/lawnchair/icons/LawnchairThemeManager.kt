@@ -3,6 +3,7 @@ package app.lawnchair.icons
 import android.content.Context
 import android.util.Log
 import app.lawnchair.icons.shape.IconShape
+import app.lawnchair.icons.shape.IconShapeSelection
 import app.lawnchair.icons.shape.PathShapeDelegate
 import app.lawnchair.preferences.PreferenceChangeListener
 import app.lawnchair.preferences.PreferenceManager
@@ -69,7 +70,7 @@ constructor(
         merge(
             prefs2.iconShape.get(),
             prefs2.customIconShape.get(),
-            prefs2.folderShape.get(),
+            prefs2.folderShapeSelection.get(),
             prefs2.customFolderShape.get(),
         ).onEach { verifyIconState() }
             .launchIn(scope)
@@ -120,7 +121,7 @@ constructor(
         }
 
         val currentFolderShape: IconShape = try {
-            prefs2.folderShape.firstCached()
+            IconShapeSelection.resolveFolder(prefs2.folderShapeSelection.firstCached(), context, currentAppShape)
         } catch (e: Exception) {
             Log.d(TAG, "Error getting folder shape", e)
             IconShape.Circle

@@ -904,4 +904,7 @@
     <string name="prime_restore_app_missing">Application ou raccourci indisponible. Réinstallez l’application pour le retrouver.</string>
     <string name="prime_restore_widget_missing">Widget indisponible. Réinstallez son application pour le retrouver.</string>
     <string name="prime_restore_widget_placeholder">Widget indisponible : %1$s</string>
+    <string name="prime_shape_default">Par défaut (Prime Launcher)</string>
+    <string name="prime_shape_same_as_apps">Identique aux applications</string>
+    <string name="prime_shape_inherit">Utiliser la valeur parente</string>
 </resources>

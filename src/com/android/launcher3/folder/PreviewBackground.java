@@ -346,8 +346,20 @@ public class PreviewBackground extends DelegatedCellDrawing {
         invalidate();
     }
 
-    private ShapeDelegate getShape() {
+    public ShapeDelegate getShape() {
         return mPrimeShape != null ? mPrimeShape : ThemeManager.INSTANCE.get(mContext).getFolderShape();
+    }
+
+    /** Exact mask for cover artwork; unlike preview mosaic clipping, no overlap expansion. */
+    public Path getCoverClipPath(Rect bounds) {
+        mPath.reset();
+        getShape().addToPath(mPath, bounds.left, bounds.top, bounds.width() / 2f);
+        return mPath;
+    }
+
+    public IconShape getCoverIconShape() {
+        ShapeDelegate shape = getShape();
+        return shape instanceof PathShapeDelegate ? ((PathShapeDelegate) shape).getIconShape() : null;
     }
 
     public void drawShadow(Canvas canvas) {
