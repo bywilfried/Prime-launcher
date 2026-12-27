@@ -75,6 +75,7 @@ import app.lawnchair.ui.preferences.navigation.PreferenceRootRoute
 import app.lawnchair.ui.preferences.navigation.Quickstep
 import app.lawnchair.ui.preferences.navigation.PrimeDevelopmentOptions
 import app.lawnchair.ui.preferences.navigation.PrimeHapticTuning
+import app.lawnchair.ui.preferences.navigation.PrimePermissions
 import app.lawnchair.ui.preferences.navigation.Search
 import app.lawnchair.ui.preferences.navigation.Smartspace
 import app.lawnchair.ui.util.addIf
@@ -201,6 +202,14 @@ fun PreferencesDashboard(
                     isSelected = currentRoute is Quickstep,
                 )
             }
+
+            PreferenceCategory(
+                label = stringResource(R.string.prime_permissions_title),
+                description = stringResource(R.string.prime_permissions_summary),
+                iconResource = R.drawable.ic_lock,
+                onNavigate = { onNavigate(PrimePermissions) },
+                isSelected = currentRoute is PrimePermissions,
+            )
 
             PreferenceCategory(
                 label = stringResource(R.string.backup_and_restore_label),
