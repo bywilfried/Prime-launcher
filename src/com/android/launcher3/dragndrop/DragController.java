@@ -98,6 +98,8 @@ public abstract class DragController<T extends ActivityContext>
 
     /** Coordinate for last touch event **/
     protected final Point mLastTouch = new Point();
+    /** Pointer position at the start of a long-press pre-drag. */
+    protected final Point mPreDragStartTouch = new Point();
 
     protected final Point mTmpPoint = new Point();
 
@@ -323,8 +325,17 @@ public abstract class DragController<T extends ActivityContext>
         }
     }
 
+    private boolean isPendingWidgetDrag() {
+        return mIsInPreDrag && mDragObject != null && mDragObject.dragView != null
+                && mDragObject.dragView.isContentAttachDeferred();
+    }
+
     protected void endDrag() {
         if (isDragging()) {
+            // No floating view was shown, so there is nothing to animate back.
+            if (isPendingWidgetDrag()) {
+                mDragObject.deferDragViewCleanupPostAnimation = false;
+            }
             mDragDriver = null;
             boolean isDeferred = false;
             if (mDragObject.dragView != null) {
@@ -409,6 +420,11 @@ public abstract class DragController<T extends ActivityContext>
 
     @Override
     public void onDriverDragEnd(float x, float y) {
+        if (isPendingWidgetDrag()) {
+            // Releasing a stationary widget long press must not enter any drop target.
+            endDrag();
+            return;
+        }
         if (!endWithFlingAnimation()) {
             drop(findDropTarget((int) x, (int) y), null);
         }
@@ -478,7 +494,10 @@ public abstract class DragController<T extends ActivityContext>
         mDistanceSinceScroll += Math.hypot(mLastTouch.x - x, mLastTouch.y - y);
         mLastTouch.set(x, y);
 
-        int distanceDragged = mDistanceSinceScroll;
+        // For a widget menu, use displacement rather than accumulated finger jitter.
+        int distanceDragged = isPendingWidgetDrag()
+                ? (int) Math.hypot(x - mPreDragStartTouch.x, y - mPreDragStartTouch.y)
+                : mDistanceSinceScroll;
         if (mLastTouchClassification == MotionEvent.CLASSIFICATION_DEEP_PRESS) {
             distanceDragged /= DEEP_PRESS_DISTANCE_FACTOR;
         }

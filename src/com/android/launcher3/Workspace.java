@@ -1856,7 +1856,13 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
         View child = cellInfo.cell;
 
         mDragInfo = cellInfo;
-        child.setVisibility(INVISIBLE);
+        // A widget's contextual menu is not a drag. Keep the live host view in its
+        // cell until the drag controller actually picks it up.
+        if (!(child instanceof LauncherAppWidgetHostView
+                && child.getTag() instanceof LauncherAppWidgetInfo
+                && !options.isAccessibleDrag)) {
+            child.setVisibility(INVISIBLE);
+        }
 
         if (options.isAccessibleDrag) {
             mAccessibilityDragListener =

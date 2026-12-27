@@ -42,6 +42,13 @@ public class LauncherDragView extends DragView<Launcher>
                 scaleOnDrop, finalScaleDps);
     }
 
+    LauncherDragView(Launcher launcher, View content, int width, int height,
+            int registrationX, int registrationY, float initialScale, float scaleOnDrop,
+            float finalScaleDps, boolean deferContentAttach) {
+        super(launcher, content, width, height, registrationX, registrationY, initialScale,
+                scaleOnDrop, finalScaleDps, deferContentAttach);
+    }
+
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();

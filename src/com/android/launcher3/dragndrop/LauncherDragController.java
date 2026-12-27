@@ -45,9 +45,10 @@ import com.android.launcher3.dragndrop.DragOptions.PreDragCondition;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.util.TouchUtil;
 import com.android.launcher3.util.VibratorWrapper;
+import com.android.launcher3.widget.LauncherAppWidgetHostView;
+import com.android.launcher3.widget.util.WidgetDragScaleUtils;
 
 import app.lawnchair.preferences.PreferenceManager;
-import com.android.launcher3.widget.util.WidgetDragScaleUtils;
 
 /**
  * Drag controller for Launcher activity
@@ -137,6 +138,11 @@ public class LauncherDragController extends DragController<Launcher> {
         mIsInPreDrag = mOptions.preDragCondition != null
                 && !mOptions.preDragCondition.shouldStartDrag(0);
 
+        final boolean deferWidgetPreview = mIsInPreDrag
+                && view instanceof LauncherAppWidgetHostView
+                && source == mActivity.getWorkspace();
+        mPreDragStartTouch.set(mLastTouch.x, mLastTouch.y);
+
         final Resources res = mActivity.getResources();
 
         final float scalePx;
@@ -163,7 +169,8 @@ public class LauncherDragController extends DragController<Launcher> {
                         registrationY,
                         initialDragViewScale,
                         dragViewScaleOnDrop,
-                        scalePx);
+                        scalePx,
+                        deferWidgetPreview);
 
         dragView.setItemInfo(dragInfo);
         mDragObject.dragComplete = false;

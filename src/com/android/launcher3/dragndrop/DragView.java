@@ -79,6 +79,7 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
     public static final int VIEW_ZOOM_DURATION = 150;
 
     private final View mContent;
+    private boolean mDeferContentAttach;
     // The following are only used for rendering mContent directly during drag-n-drop.
     @Nullable private ViewGroup.LayoutParams mContentViewLayoutParams;
     @Nullable private ViewGroup mContentViewParent;
@@ -149,6 +150,13 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
     public DragView(T activity, View content, int width, int height, int registrationX,
             int registrationY, final float initialScale, final float scaleOnDrop,
             final float finalScaleDps) {
+        this(activity, content, width, height, registrationX, registrationY,
+                initialScale, scaleOnDrop, finalScaleDps, false);
+    }
+
+    protected DragView(T activity, View content, int width, int height, int registrationX,
+            int registrationY, final float initialScale, final float scaleOnDrop,
+            final float finalScaleDps, boolean deferContentAttach) {
         super(activity);
         mActivity = activity;
         mDragLayer = activity.getDragLayer();
@@ -156,14 +164,10 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
         mContent = content;
         mWidth = width;
         mHeight = height;
-        mContentViewLayoutParams = mContent.getLayoutParams();
-        if (mContent.getParent() instanceof ViewGroup) {
-            mContentViewParent = (ViewGroup) mContent.getParent();
-            mContentViewInParentViewIndex = mContentViewParent.indexOfChild(mContent);
-            mContentViewParent.removeView(mContent);
+        mDeferContentAttach = deferContentAttach;
+        if (!mDeferContentAttach) {
+            attachContentView();
         }
-
-        addView(content, new LayoutParams(width, height));
 
         // If there is already a scale set on the content, we don't want to clip the children.
         if (content.getScaleX() != 1 || content.getScaleY() != 1) {
@@ -243,6 +247,21 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
 
         mBlurSizeOutline = getResources().getDimensionPixelSize(R.dimen.blur_size_medium_outline);
         setWillNotDraw(false);
+    }
+
+    private void attachContentView() {
+        mContentViewLayoutParams = mContent.getLayoutParams();
+        if (mContent.getParent() instanceof ViewGroup) {
+            mContentViewParent = (ViewGroup) mContent.getParent();
+            mContentViewInParentViewIndex = mContentViewParent.indexOfChild(mContent);
+            mContentViewParent.removeView(mContent);
+        }
+        addView(mContent, new LayoutParams(mWidth, mHeight));
+    }
+
+    /** Whether the live widget is still in its original workspace cell. */
+    boolean isContentAttachDeferred() {
+        return mDeferContentAttach;
     }
 
     /** Callback invoked when the scale animation ends. */
@@ -363,9 +382,15 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
     }
 
     /**
-     * Called when pre-drag finishes for an icon
+     * Called when pre-drag finishes.
      */
     public void onDragStart() {
+        if (mDeferContentAttach) {
+            mDeferContentAttach = false;
+            attachContentView();
+            mContent.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            show(mLastTouchX, mLastTouchY);
+        }
         mOnDragStartCallback.executeAllAndDestroy();
     }
 
@@ -446,6 +471,12 @@ public abstract class DragView<T extends Context & ActivityContext> extends Fram
      * @param touchY the y coordinate the user touched in DragLayer coordinates
      */
     public void show(int touchX, int touchY) {
+        if (mDeferContentAttach) {
+            // Track the finger, but do not reparent, transform or draw the widget
+            // while its long-press menu is open.
+            move(touchX, touchY);
+            return;
+        }
         mDragLayer.addView(this);
 
         // Start the pick-up animation

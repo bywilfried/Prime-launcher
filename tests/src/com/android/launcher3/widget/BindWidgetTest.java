@@ -26,7 +26,12 @@ import static com.android.launcher3.util.Wait.atMost;
 import static com.android.launcher3.util.WidgetUtils.createWidgetInfo;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
@@ -35,7 +40,11 @@ import android.content.pm.PackageInstaller.SessionParams;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.TextUtils;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewParent;
 import android.widget.RemoteViews;
 
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -46,6 +55,7 @@ import com.android.launcher3.LauncherAppState;
 import com.android.launcher3.LauncherModel;
 import com.android.launcher3.LauncherSettings;
 import com.android.launcher3.R;
+import com.android.launcher3.dragndrop.LauncherDragController;
 import com.android.launcher3.model.data.LauncherAppWidgetInfo;
 import com.android.launcher3.pm.InstallSessionHelper;
 import com.android.launcher3.util.BaseLauncherActivityTest;
@@ -109,6 +119,85 @@ public class BindWidgetTest extends BaseLauncherActivityTest<Launcher> {
     public void testBindNormalWidget_withoutConfig() {
         LauncherAppWidgetProviderInfo info = addWidgetToScreen(false, true, i -> { });
         verifyWidgetPresent(info);
+    }
+
+    @Test
+    public void testWidgetLongPressWithoutDragKeepsLiveWidgetInCell() {
+        LauncherAppWidgetProviderInfo info = addWidgetToScreen(false, true, i -> { });
+        verifyWidgetPresent(info);
+
+        getLauncherActivity().executeOnLauncher(launcher -> {
+            View widget = (View) widgetProvider(info).apply(launcher);
+            ViewParent parent = widget.getParent();
+            float scaleX = widget.getScaleX();
+            float scaleY = widget.getScaleY();
+            LauncherDragController controller = launcher.getDragController();
+            int[] touch = seedWidgetTouch(launcher, widget);
+            assertTrue(widget.performLongClick());
+            assertSame(parent, widget.getParent());
+            assertEquals(View.VISIBLE, widget.getVisibility());
+            assertEquals(scaleX, widget.getScaleX(), 0f);
+            assertEquals(scaleY, widget.getScaleY(), 0f);
+            assertNull(controller.mDragObject.dragView.getParent());
+
+            // Small back-and-forth movements must not accumulate into a drag.
+            for (int i = 0; i < 50; i++) {
+                controller.onDriverDragMove(touch[0] + 1, touch[1]);
+                controller.onDriverDragMove(touch[0], touch[1]);
+            }
+            assertSame(parent, widget.getParent());
+            assertNull(controller.mDragObject.dragView.getParent());
+
+            controller.onDriverDragEnd(touch[0], touch[1]);
+            assertFalse(controller.isDragging());
+            assertSame(parent, widget.getParent());
+            assertEquals(View.VISIBLE, widget.getVisibility());
+        });
+        uiDevice.pressBack();
+    }
+
+    @Test
+    public void testWidgetLongPressThenDragPicksUpLiveWidget() {
+        LauncherAppWidgetProviderInfo info = addWidgetToScreen(false, true, i -> { });
+        verifyWidgetPresent(info);
+
+        getLauncherActivity().executeOnLauncher(launcher -> {
+            View widget = (View) widgetProvider(info).apply(launcher);
+            ViewParent parent = widget.getParent();
+            LauncherDragController controller = launcher.getDragController();
+            int[] touch = seedWidgetTouch(launcher, widget);
+            assertTrue(widget.performLongClick());
+            assertSame(parent, widget.getParent());
+
+            int threshold = launcher.getResources().getDimensionPixelSize(
+                    R.dimen.deep_shortcuts_start_drag_threshold);
+            int delta = 4 * (threshold + 1);
+            // Move toward the center of the display, so the drag layer won't clamp
+            // the pointer to its outside edge on narrow screens.
+            int direction = touch[0] < launcher.getDragLayer().getWidth() / 2 ? 1 : -1;
+            controller.onDriverDragMove(touch[0] + direction * delta, touch[1]);
+            assertNotSame(parent, widget.getParent());
+            assertSame(controller.mDragObject.dragView, widget.getParent());
+            assertSame(launcher.getDragLayer(), controller.mDragObject.dragView.getParent());
+
+            controller.cancelDrag();
+            assertSame(parent, widget.getParent());
+            assertEquals(View.VISIBLE, widget.getVisibility());
+        });
+    }
+
+    private int[] seedWidgetTouch(Launcher launcher, View widget) {
+        int[] touch = {widget.getWidth() / 2, widget.getHeight() / 2};
+        launcher.getDragLayer().getDescendantCoordRelativeToSelf(widget, touch);
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN,
+                touch[0], touch[1], 0);
+        try {
+            launcher.getDragController().onControllerInterceptTouchEvent(down);
+        } finally {
+            down.recycle();
+        }
+        return touch;
     }
 
     @Test
