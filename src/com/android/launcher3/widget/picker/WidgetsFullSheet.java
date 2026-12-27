@@ -214,8 +214,9 @@ public class WidgetsFullSheet extends BaseWidgetSheet
         collapseHandle.setBackgroundColor(ColorTokens.TextColorSecondary.resolveColor(getContext()));
 
         mContent = findViewById(R.id.container);
-        setContentBackgroundWithParent(getContext().getDrawable(R.drawable.bg_widgets_full_sheet),
-                mContent);
+        if (!(mContent.getBackground() instanceof app.lawnchair.theme.blur.GlassDrawable)) {
+            setContentBackgroundWithParent(getContext().getDrawable(R.drawable.bg_widgets_full_sheet), mContent);
+        }
         mContent.setOutlineProvider(mViewOutlineProvider);
         mContent.setClipToOutline(true);
         setupSheet();
@@ -233,6 +234,12 @@ public class WidgetsFullSheet extends BaseWidgetSheet
                 R.id.widget_recommendations_container);
         mWidgetRecommendationsView = mSearchScrollView.findViewById(
                 R.id.widget_recommendations_view);
+        if (app.lawnchair.theme.blur.BlurTokens.isGlass(getContext(), app.lawnchair.blur.GlassSurface.WIDGETS)
+                && app.lawnchair.theme.blur.BlurTokens.hasActiveBlur(getContext())) {
+            mWidgetRecommendationsContainer.setBackground(
+                    DrawableTokens.WidgetsRecommendationBackground.resolve(getContext()));
+            mWidgetRecommendationsView.setBackground(null);
+        }
         // To save the currently displayed page, so that, it can be requested when rebinding
         // recommendations with different size constraints.
         mWidgetRecommendationsView.addPageSwitchListener(
@@ -250,6 +257,9 @@ public class WidgetsFullSheet extends BaseWidgetSheet
         mSearchScrollView = findViewById(R.id.search_and_recommendations_container);
         if (mSearchScrollView instanceof StickyHeaderLayout) {
             mStickyHeaderLayout = (StickyHeaderLayout) mSearchScrollView;
+            mStickyHeaderLayout.setClipBehindStickyChildren(
+                    app.lawnchair.theme.blur.BlurTokens.isGlass(getContext(),
+                            app.lawnchair.blur.GlassSurface.WIDGETS));
             mStickyHeaderLayout.setCurrentRecyclerView(
                     findViewById(R.id.primary_widgets_list_view));
         }
@@ -278,10 +288,17 @@ public class WidgetsFullSheet extends BaseWidgetSheet
 
         mTabBar = mSearchScrollView.findViewById(R.id.tabs);
         if (mTabBar != null) {
-            mTabBar.setBackground(DrawableTokens.BgWidgetsFullSheet.resolve(getContext()));
+            if (app.lawnchair.theme.blur.BlurTokens.isGlass(getContext(), app.lawnchair.blur.GlassSurface.WIDGETS)
+                    && app.lawnchair.theme.blur.BlurTokens.hasActiveBlur(getContext())) {
+                mTabBar.setBackgroundColor(app.lawnchair.theme.blur.BlurTokens.glassLayerColor(getContext(),
+                        app.lawnchair.blur.GlassSurface.WIDGETS, ColorTokens.ColorBackground.resolveColor(getContext())));
+            } else {
+                mTabBar.setBackground(DrawableTokens.BgWidgetsFullSheet.resolve(getContext()));
+            }
         }
         mSearchBarContainer = mSearchScrollView.findViewById(R.id.search_bar_container);
-        mSearchBarContainer.setBackgroundColor(ColorTokens.ColorBackground.resolveColor(getContext()));
+        mSearchBarContainer.setBackgroundColor(app.lawnchair.theme.blur.BlurTokens.glassLayerColor(getContext(),
+                app.lawnchair.blur.GlassSurface.WIDGETS, ColorTokens.ColorBackground.resolveColor(getContext())));
 
         mSearchBar = mSearchScrollView.findViewById(R.id.widgets_search_bar);
 

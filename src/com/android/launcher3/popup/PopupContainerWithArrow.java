@@ -505,6 +505,9 @@ public class PopupContainerWithArrow<T extends Context & ActivityContext>
         }
 
         mSystemShortcutContainer = inflateAndAdd(R.layout.system_shortcut_icons_container, this);
+        if (mSystemShortcutContainer.getBackground() instanceof android.graphics.drawable.GradientDrawable shape) {
+            mSystemShortcutContainer.setBackground(primeGlassBackground(shape));
+        }
 
         for (int i = 0; i < systemShortcuts.size(); i++) {
             @LayoutRes int shortcutIconLayout = R.layout.system_shortcut_icon_only;

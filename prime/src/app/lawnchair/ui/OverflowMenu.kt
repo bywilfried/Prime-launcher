@@ -31,6 +31,7 @@ fun OverflowMenu(
         )
         DropdownMenu(
             expanded = showMenu.value,
+            containerColor = app.lawnchair.ui.preferences.settingsDropdownColor(),
             onDismissRequest = { showMenu.value = false },
             offset = DpOffset(x = (-2).dp, y = (-48).dp),
             shape = MaterialTheme.shapes.large,

@@ -318,6 +318,7 @@ private fun VariantDropdown(
         }
         DropdownMenu(
             expanded = showVariants,
+            containerColor = app.lawnchair.ui.preferences.settingsDropdownColor(),
             onDismissRequest = { showVariants = false },
         ) {
             family.sortedVariants.forEach { font ->

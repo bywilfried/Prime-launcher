@@ -30,7 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.lawnchair.ui.theme.preferenceGroupColor
+import app.lawnchair.ui.preferences.settingsGlassLayer
 
 fun LazyListScope.preferenceGroupItems(
     count: Int,
@@ -107,6 +107,8 @@ fun PreferenceGroupItem(
     Surface(
         modifier = modifier.padding(horizontal = 16.dp),
         shape = shape,
+        color = settingsGlassLayer(MaterialTheme.colorScheme.surface),
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         content()
     }

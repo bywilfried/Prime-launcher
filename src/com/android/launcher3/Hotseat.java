@@ -243,11 +243,12 @@ public class Hotseat extends FrameLayout implements Insettable {
                 TypedValue.COMPLEX_UNIT_DIP,
                 cornerRadiusDp,
                 getResources().getDisplayMetrics());
-        GradientDrawable background = new GradientDrawable();
+        GradientDrawable background = app.lawnchair.theme.blur.BlurTokens.DockBackground.resolve(getContext());
         background.setColor(finalColor);
         background.setCornerRadius(cornerRadius);
         InsetDrawable bg = new InsetDrawable(background,
                 insetHorizontalLeft, insetVerticalTop, insetHorizontalRight, insetVerticalBottom);
+        app.lawnchair.theme.blur.BlurTokens.releaseBackground(this);
         setBackground(bg);
     }
 

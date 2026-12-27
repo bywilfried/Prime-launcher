@@ -31,6 +31,8 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import app.lawnchair.ui.preferences.SettingsGlassScaffoldContent
+import app.lawnchair.ui.preferences.settingsGlassPageColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,7 +55,8 @@ fun PreferenceScaffold(
         context.effectiveThemeVariant(),
     )
     Scaffold(
-        containerColor = Color(semanticBackground),
+        containerColor = settingsGlassPageColor(Color(semanticBackground)),
+        contentColor = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopBar(
@@ -67,6 +70,6 @@ fun PreferenceScaffold(
         },
         bottomBar = bottomBar,
     ) {
-        content(it)
+        SettingsGlassScaffoldContent(it, content)
     }
 }

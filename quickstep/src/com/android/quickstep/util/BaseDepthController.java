@@ -204,12 +204,14 @@ public class BaseDepthController {
         if (windowToken != null && Utilities.ATLEAST_R) {
             if (enableScalingRevealHomeAnimation()) {
                 mWallpaperManager.setWallpaperZoomOut(windowToken, depth);
+                app.lawnchair.theme.blur.HomeBackdrop.onWallpaperZoom(depth);
             } else {
                 // The API's full zoom-out is three times larger than the zoom-out we apply
                 // to the
                 // icons. To keep the two consistent throughout the animation while keeping
                 // Launcher's concept of full depth unchanged, we divide the depth by 3 here.
                 mWallpaperManager.setWallpaperZoomOut(windowToken, depth / 3);
+                app.lawnchair.theme.blur.HomeBackdrop.onWallpaperZoom(depth / 3);
             }
         }
 

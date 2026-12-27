@@ -314,7 +314,10 @@ object PrimeSearchOverlay {
             minHeight = (56 * density).toInt()
             setPadding(inset, 0, inset, 0)
             background = GradientDrawable().apply {
-                setColor(themed(ThemeColorRole.PRIME_SEARCH_BAR_BACKGROUND))
+                setColor(app.lawnchair.theme.blur.BlurTokens.glassLayerColor(
+                    launcher, app.lawnchair.blur.GlassSurface.SEARCH,
+                    themed(ThemeColorRole.PRIME_SEARCH_BAR_BACKGROUND),
+                ))
                 cornerRadius = 24 * density
                 setStroke((1 * density).toInt().coerceAtLeast(1), themed(ThemeColorRole.PRIME_SEARCH_BORDER))
             }
@@ -327,7 +330,10 @@ object PrimeSearchOverlay {
                 (4 * density).toInt(), (8 * density).toInt())
             // Search results must not start flush against the search field.
             // This padding belongs only to typed results, not the zero-state tabs.
-            setBackgroundColor(themed(ThemeColorRole.PRIME_SEARCH_RESULT_BACKGROUND))
+            setBackgroundColor(app.lawnchair.theme.blur.BlurTokens.glassLayerColor(
+                launcher, app.lawnchair.blur.GlassSurface.SEARCH,
+                themed(ThemeColorRole.PRIME_SEARCH_RESULT_BACKGROUND),
+            ))
         }
         val zeroState = LinearLayout(launcher).apply {
             orientation = LinearLayout.VERTICAL
@@ -385,10 +391,13 @@ object PrimeSearchOverlay {
             }
         }.apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(themed(ThemeColorRole.PRIME_SEARCH_WINDOW_BACKGROUND))
-                cornerRadius = if (floating) 22 * density else 0f
-            }
+            background = app.lawnchair.theme.blur.BlurTokens.wrap(
+                launcher, app.lawnchair.blur.GlassSurface.SEARCH,
+                GradientDrawable().apply {
+                    setColor(themed(ThemeColorRole.PRIME_SEARCH_WINDOW_BACKGROUND))
+                    cornerRadius = if (floating) 22 * density else 0f
+                }, embeddedHost == null, false,
+            )
             clipToOutline = floating
             setPadding(inset, inset, inset, 0)
             val searchBar = FrameLayout(launcher)

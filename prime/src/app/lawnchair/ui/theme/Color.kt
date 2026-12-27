@@ -60,7 +60,9 @@ fun Context.getSystemAccent(darkTheme: Boolean): Int {
 }
 
 @Composable
-fun preferenceGroupColor() = (if (isSelectedThemeDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceBright)
+fun preferenceGroupColor() = app.lawnchair.ui.preferences.settingsGlassLayer(
+    if (isSelectedThemeDark) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceBright,
+)
 
 @Composable
 fun dividerColor() = MaterialTheme.colorScheme.outlineVariant

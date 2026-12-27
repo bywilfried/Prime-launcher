@@ -24,6 +24,7 @@ import android.animation.Animator;
 import android.animation.ObjectAnimator;
 import android.content.Context;
 import android.content.res.TypedArray;
+import android.graphics.Rect;
 import android.util.AttributeSet;
 import android.util.FloatProperty;
 import android.view.MotionEvent;
@@ -35,6 +36,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.android.launcher3.R;
+import com.android.launcher3.widget.picker.WidgetPagedView;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -73,6 +75,15 @@ public class StickyHeaderLayout extends LinearLayout implements
 
     private boolean mShouldForwardToRecyclerView = false;
     private int mHeaderHeight;
+    private boolean mClipBehindStickyChildren;
+    private final int[] mHeaderLocation = new int[2];
+    private final int[] mRecyclerLocation = new int[2];
+
+    /** Translucent sticky controls cannot hide overlapping list or recommendation content. */
+    public void setClipBehindStickyChildren(boolean enabled) {
+        mClipBehindStickyChildren = enabled;
+        if (mCurrentRecyclerView != null) updateHeaderScroll();
+    }
 
     public StickyHeaderLayout(Context context) {
         this(context, /* attrs= */ null);
@@ -98,6 +109,7 @@ public class StickyHeaderLayout extends LinearLayout implements
         boolean animateReset = mCurrentRecyclerView != null;
         if (mCurrentRecyclerView != null) {
             mCurrentRecyclerView.removeOnChildAttachStateChangeListener(this);
+            if (mClipBehindStickyChildren) getRecyclerClipTarget().setClipBounds(null);
         }
         mCurrentRecyclerView = currentRecyclerView;
         mCurrentRecyclerView.addOnChildAttachStateChangeListener(this);
@@ -117,6 +129,55 @@ public class StickyHeaderLayout extends LinearLayout implements
             MyLayoutParams lp = (MyLayoutParams) child.getLayoutParams();
             child.setTranslationY(Math.max(mLastScroll, lp.scrollLimit));
         }
+        if (mClipBehindStickyChildren) clipBehindStickyChildren();
+    }
+
+    private void clipBehindStickyChildren() {
+        int stickyBottom = 0;
+        for (int i = 0; i < getChildCount(); i++) {
+            View child = getChildAt(i);
+            if (child.getVisibility() != VISIBLE) continue;
+            if (((MyLayoutParams) child.getLayoutParams()).sticky) {
+                stickyBottom = Math.max(stickyBottom, Math.round(child.getY()) + child.getHeight());
+                continue;
+            }
+            // Recommendations translate with the list. Clip them at both the preceding
+            // search bar and a following sticky profile tab bar, if present.
+            int top = Math.max(0, stickyBottom - Math.round(child.getY()));
+            int bottom = child.getHeight();
+            for (int j = i + 1; j < getChildCount(); j++) {
+                View next = getChildAt(j);
+                if (next.getVisibility() == VISIBLE
+                        && ((MyLayoutParams) next.getLayoutParams()).sticky) {
+                    bottom = Math.min(bottom, Math.round(next.getY() - child.getY()));
+                }
+            }
+            setVerticalClip(child, top, bottom);
+        }
+
+        // RecyclerView shares the sheet with the header (and may be inside the work pager).
+        // Its empty header row still controls scrolling; only the pixels behind fixed controls
+        // are clipped, leaving the scroll range and touch handling unchanged.
+        View target = getRecyclerClipTarget();
+        getLocationInWindow(mHeaderLocation);
+        target.getLocationInWindow(mRecyclerLocation);
+        setVerticalClip(target,
+                mHeaderLocation[1] + stickyBottom - mRecyclerLocation[1], target.getHeight());
+    }
+
+    private View getRecyclerClipTarget() {
+        // Clip the whole pager so the incoming profile stays clipped during a swipe too.
+        return mCurrentRecyclerView.getParent() instanceof WidgetPagedView
+                ? (View) mCurrentRecyclerView.getParent() : mCurrentRecyclerView;
+    }
+
+    private static void setVerticalClip(View view, int top, int bottom) {
+        int height = view.getHeight();
+        top = Math.max(0, Math.min(height, top));
+        bottom = Math.max(top, Math.min(height, bottom));
+        Rect clip = top == 0 && bottom == height ? null
+                : new Rect(0, top, view.getWidth(), bottom);
+        if (!java.util.Objects.equals(view.getClipBounds(), clip)) view.setClipBounds(clip);
     }
 
     private float getCurrentScroll() {

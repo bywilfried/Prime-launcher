@@ -158,6 +158,9 @@ data class GeneralCustomIconShapeCreator(val selectedId: ShapeRoute = ShapeRoute
 }
 
 @Serializable
+data object PrimeGlass : PreferenceRoute
+
+@Serializable
 data class ThemeCustomization(val openDrawerSection: Boolean = false, val categoryTabId: String? = null, val folderKey: String? = null, val folderSection: String? = null) : PreferenceRoute
 
 @Serializable

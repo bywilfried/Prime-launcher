@@ -181,6 +181,21 @@ class LawnchairLauncher : QuickstepLauncher() {
         }
     }
 
+    private var primeGlassBackdrop: app.lawnchair.theme.blur.HomeBackdrop? = null
+    private var primeBackdropView: app.lawnchair.views.HomeBackdropView? = null
+    private var glassWindowBlurListener: java.util.function.Consumer<Boolean>? = null
+    private val glassStateListener = object : StateManager.StateListener<LauncherState> {
+        override fun onStateTransitionStart(toState: LauncherState) {
+            primeBackdropView?.setShown(toState !is OverviewState && toState !is BackgroundAppState, false)
+        }
+        override fun onStateTransitionComplete(finalState: LauncherState) {
+            primeBackdropView?.setShown(finalState !is OverviewState && finalState !is BackgroundAppState, false)
+            if (finalState != LauncherState.ALL_APPS) {
+                appsView?.releasePrimeDrawerGlass()
+                (scrimView as? app.lawnchair.views.LawnchairScrimView)?.clearPrimeDrawerGlass()
+            }
+        }
+    }
     private lateinit var colorScheme: ColorScheme
     private var hasBackGesture = false
     private var returnToHomeScreenSettings = false
@@ -193,6 +208,27 @@ class LawnchairLauncher : QuickstepLauncher() {
         HomeScreenDiagnostics.event(this, "activity.create restored=${savedInstanceState != null}")
         layoutInflater.factory2 = LawnchairLayoutFactory(this)
         super.onCreate(savedInstanceState)
+        primeGlassBackdrop = app.lawnchair.theme.blur.HomeBackdrop.start(this)
+        primeBackdropView = findViewById(R.id.prime_home_backdrop)
+        primeGlassBackdrop?.onChanged = Runnable {
+            primeBackdropView?.refresh()
+            findViewById<PrimeDrawerTabsView?>(R.id.prime_drawer_tabs)?.refreshGlassLayers()
+        }
+        primeBackdropView?.refresh()
+        if (prefs.primeGlassEnabled.get()) {
+            stateManager.addStateListener(glassStateListener)
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                runCatching {
+                    val listener = java.util.function.Consumer<Boolean> {
+                        app.lawnchair.theme.blur.GlassDrawable.invalidateGlassHosts()
+                        app.lawnchair.theme.blur.HomeBackdrop.notifyWindowBlurChanged()
+                    }
+                    getSystemService(android.view.WindowManager::class.java)
+                        ?.addCrossWindowBlurEnabledListener(mainExecutor, listener)
+                    glassWindowBlurListener = listener
+                }
+            }
+        }
         openHomeScreenEditorFromSettings(intent)
         lastPrimeNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
 
@@ -296,6 +332,7 @@ class LawnchairLauncher : QuickstepLauncher() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        primeGlassBackdrop?.onWindowSizeChanged()
         val newNightMode = newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK
         if (lastPrimeNightMode != newNightMode) {
             lastPrimeNightMode = newNightMode
@@ -620,6 +657,7 @@ class LawnchairLauncher : QuickstepLauncher() {
     override fun onResume() {
         HomeScreenDiagnostics.resume(this)
         super.onResume()
+        primeGlassBackdrop?.onResume()
         if (primeTiltController == null) primeTiltController = PrimeTiltController(this)
         primeTiltController?.start()
         restartIfPending()
@@ -669,6 +707,19 @@ class LawnchairLauncher : QuickstepLauncher() {
     }
 
     override fun onDestroy() {
+        stateManager.removeStateListener(glassStateListener)
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            glassWindowBlurListener?.let { listener ->
+                runCatching {
+                    getSystemService(android.view.WindowManager::class.java)
+                        ?.removeCrossWindowBlurEnabledListener(listener)
+                }
+            }
+        }
+        glassWindowBlurListener = null
+        app.lawnchair.theme.blur.ContentBackdrop.releaseAll()
+        app.lawnchair.theme.blur.HomeBackdrop.stop(primeGlassBackdrop)
+        primeGlassBackdrop = null
         primeTiltController?.stop()
         primeTiltController = null
         HomeScreenDiagnostics.event(this, "activity.destroy changingConfig=$isChangingConfigurations finishing=$isFinishing taskId=$taskId")

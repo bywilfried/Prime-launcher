@@ -278,8 +278,14 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
         // One surface per vertical action group. Leave distinct containers (including
         // deep shortcuts and collapsed icon headers) separated at the outer level.
         if (PrimePopupStyle.isActionRowGroup(viewGroup)) {
+            app.lawnchair.theme.blur.BlurTokens.releaseBackground(viewGroup);
             PrimePopupStyle.applyActionGroup(viewGroup,
                     backgroundColor == Color.TRANSPARENT ? mColors[0] : backgroundColor);
+            // One glass background for the entire action group, not one per row.
+            if (viewGroup.getBackground() instanceof GradientDrawable) {
+                viewGroup.setBackground(primeGlassBackground(
+                        (GradientDrawable) viewGroup.getBackground()));
+            }
             measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
             return;
         }
@@ -328,16 +334,16 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
                         GradientDrawable singleBackground = new GradientDrawable();
                         singleBackground.setColor(mColors[0]);
                         singleBackground.setCornerRadius(mOutlineRadius);
-                        view.setBackground(singleBackground);
+                        view.setBackground(primeGlassBackground(singleBackground));
                     } else if (totalVisibleShortcuts > 1) {
                         if (numVisibleShortcut == 0) {
-                            view.setBackground(mRoundedTop.getConstantState().newDrawable());
+                            view.setBackground(primeGlassBackground((GradientDrawable) mRoundedTop.getConstantState().newDrawable()));
                         } else if (numVisibleShortcut == (totalVisibleShortcuts - 1)) {
-                            view.setBackground(mRoundedBottom.getConstantState().newDrawable());
+                            view.setBackground(primeGlassBackground((GradientDrawable) mRoundedBottom.getConstantState().newDrawable()));
                         } else {
                             GradientDrawable middleBackground = new GradientDrawable();
                             middleBackground.setColor(mColors[0]);
-                            view.setBackground(middleBackground);
+                            view.setBackground(primeGlassBackground(middleBackground));
                         }
                         numVisibleShortcut++;
                     }
@@ -355,6 +361,10 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
     /**
      * Returns {@code true} if the child is a shortcut or wraps a shortcut.
      */
+    protected GradientDrawable primeGlassBackground(GradientDrawable shape) {
+        return app.lawnchair.theme.blur.BlurTokens.wrap(getContext(), app.lawnchair.blur.GlassSurface.POPUPS, shape, true, false);
+    }
+
     protected boolean isShortcutOrWrapper(View view) {
         return view instanceof DeepShortcutView;
     }
@@ -438,7 +448,7 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
                     mOutlineRadius, getMeasuredWidth(), getMeasuredHeight(),
                     mArrowOffsetHorizontal, -mArrowOffsetVertical,
                     !mIsAboveIcon, mIsLeftAligned,
-                    mArrowColor));
+                    mArrowColor).setGlass(primeGlassBackground(new GradientDrawable())));
             setElevation(mElevation);
             mArrow.setElevation(mElevation);
         }

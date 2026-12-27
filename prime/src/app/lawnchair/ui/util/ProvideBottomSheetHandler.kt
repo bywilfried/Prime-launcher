@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.unit.dp
+import app.lawnchair.blur.glassBlur
 import com.android.launcher3.R
 import com.android.systemui.shared.system.BlurUtils
 import kotlinx.coroutines.launch
@@ -108,6 +109,7 @@ fun ProvideBottomSheetHandler(
             label = "BottomSheetBlurFraction",
         )
 
+        val glass = app.lawnchair.blur.rememberGlassConfig(app.lawnchair.blur.GlassSurface.SHEETS)
         val supportsBlur = BlurUtils.supportsBlursOnWindows()
         val blur = dimensionResource(R.dimen.max_depth_blur_radius_enhanced) * animatedFraction
         val scrimAlpha = 0.32f * animatedFraction
@@ -116,15 +118,24 @@ fun ProvideBottomSheetHandler(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .addIf(supportsBlur) {
+                    .addIf(supportsBlur && glass == null) {
                         blur(blur)
                     },
             ) {
                 content()
             }
 
+            if (glass != null && (showBottomSheet || animatedFraction > 0f)) {
+                Box(
+                    modifier = Modifier.fillMaxSize().glassBlur(
+                        config = glass.copy(liquidGlass = false),
+                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.32f),
+                        progress = { animatedFraction },
+                    ),
+                )
+            }
             if (showBottomSheet) {
-                if (supportsBlur) {
+                if (supportsBlur && glass == null) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -140,7 +151,7 @@ fun ProvideBottomSheetHandler(
                     contentWindowInsets = {
                         windowInsets
                     },
-                    scrimColor = if (supportsBlur) Color.Transparent else BottomSheetDefaults.ScrimColor,
+                    scrimColor = if (supportsBlur || glass != null) Color.Transparent else BottomSheetDefaults.ScrimColor,
                 ) {
                     bottomSheetContent.content()
                 }

@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.lawnchair.ui.preferences.settingsGlassLayer
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -50,6 +51,7 @@ fun TopBar(
 ) {
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     val buttonPadding = 4.dp
+    val defaultColors = TopAppBarDefaults.topAppBarColors()
 
     if (isExpandedScreen) {
         TopAppBar(
@@ -78,8 +80,9 @@ fun TopBar(
                 }
             },
             scrollBehavior = scrollBehavior,
-            colors = TopAppBarDefaults.topAppBarColors().copy(
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+            colors = defaultColors.copy(
+                containerColor = settingsGlassLayer(defaultColors.containerColor),
+                scrolledContainerColor = settingsGlassLayer(MaterialTheme.colorScheme.surfaceContainerHigh),
             ),
         )
     } else {
@@ -107,8 +110,9 @@ fun TopBar(
                 }
             },
             scrollBehavior = scrollBehavior,
-            colors = TopAppBarDefaults.topAppBarColors().copy(
-                scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            colors = defaultColors.copy(
+                containerColor = settingsGlassLayer(defaultColors.containerColor),
+                scrolledContainerColor = settingsGlassLayer(MaterialTheme.colorScheme.surfaceContainerHighest),
             ),
         )
     }

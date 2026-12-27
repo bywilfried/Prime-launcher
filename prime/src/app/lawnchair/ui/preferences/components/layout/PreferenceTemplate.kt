@@ -37,6 +37,7 @@ import app.lawnchair.theme.ThemeColorRole
 import app.lawnchair.theme.ThemeColors
 import app.lawnchair.theme.ThemeProfile
 import app.lawnchair.theme.effectiveThemeVariant
+import app.lawnchair.ui.preferences.settingsGlassLayer
 
 /***
  * A template used to create most preference-related components in the Preference UI.
@@ -71,8 +72,8 @@ fun PreferenceTemplate(
             disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
         )) {
         ListItemDefaults.segmentedColors(
-            containerColor = Color(semanticCardColor),
-            disabledContainerColor = Color(semanticCardColor),
+            containerColor = settingsGlassLayer(Color(semanticCardColor)),
+            disabledContainerColor = settingsGlassLayer(Color(semanticCardColor)),
         )
     } else colors
 

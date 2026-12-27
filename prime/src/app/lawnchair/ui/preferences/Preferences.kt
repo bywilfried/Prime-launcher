@@ -103,7 +103,8 @@ fun Preferences(
 
     Providers {
         Surface(
-            color = MaterialTheme.colorScheme.surface,
+            color = settingsGlassPageColor(MaterialTheme.colorScheme.surface),
+            contentColor = MaterialTheme.colorScheme.onSurface,
             modifier = modifier,
         ) {
             CompositionLocalProvider(
@@ -168,7 +169,8 @@ private fun PreferenceScreen(
 
         isExpandedScreen -> {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = settingsGlassPageColor(MaterialTheme.colorScheme.surface),
+                contentColor = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .fillMaxWidth(),
             ) {

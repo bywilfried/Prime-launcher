@@ -152,9 +152,9 @@ fun MainSwitchPreference(
                 )
             },
             colors = ListItemDefaults.colors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                containerColor = app.lawnchair.ui.preferences.settingsGlassLayer(MaterialTheme.colorScheme.surfaceVariant),
                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                disabledContainerColor = app.lawnchair.ui.preferences.settingsGlassLayer(MaterialTheme.colorScheme.surfaceContainer),
             ),
         ) {
             Text(text = label, style = MaterialTheme.typography.titleMedium)
