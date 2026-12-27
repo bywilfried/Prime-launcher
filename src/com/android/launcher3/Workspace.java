@@ -1742,7 +1742,9 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
             for (int i = 0; i < screenCount; i++) {
                 final CellLayout layout = (CellLayout) getPageAt(i);
                 // enable layers between left and right screen inclusive.
-                boolean enableLayer = leftScreen <= i && i <= rightScreen;
+                // Hardware layers clip overflowing widgets to their rectangular layer bounds.
+                boolean enableLayer = leftScreen <= i && i <= rightScreen
+                        && !layout.getShortcutsAndWidgets().hasNegativeWidgetInsets();
                 layout.enableHardwareLayer(enableLayer);
             }
         }
