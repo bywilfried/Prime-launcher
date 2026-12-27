@@ -42,6 +42,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
     private val viewModel = WallpaperViewModel(launcher.application)
     private val deviceProfile = launcher.deviceProfile
     private var currentItemIndex = 0
+    private var selectedWallpaperId: Long? = null
     private val iconFrame = IconFrame(context).apply {
         setIcon(R.drawable.ic_tick)
         setBackgroundWithRadius(Themes.getColorAccent(context), 100F)
@@ -80,6 +81,8 @@ class WallpaperCarouselView @JvmOverloads constructor(
     }
 
     private fun displayWallpapers(wallpapers: List<Wallpaper>) {
+        currentItemIndex = wallpapers.indexOfFirst { it.id == selectedWallpaperId }.coerceAtLeast(0)
+        selectedWallpaperId = wallpapers.getOrNull(currentItemIndex)?.id
         removeAllViews()
         val totalWidth = calculateTotalWidth()
         val firstItemWidth = totalWidth * 0.4
@@ -123,6 +126,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
 
             setOnTouchListener { _, _ ->
                 if (index != currentItemIndex) {
+                    selectedWallpaperId = wallpaper.id
                     animateWidthTransition(index, firstItemWidth, itemWidth)
                 } else {
                     setWallpaper(wallpaper)
@@ -170,7 +174,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
     }
 
     private fun setWallpaper(wallpaper: Wallpaper) {
-        val currentCardView = getChildAt(currentItemIndex) as CardView
+        val currentCardView = getChildAt(currentItemIndex) as? CardView ?: return
         val spinner = createLoadingSpinner()
 
         currentCardView.removeView(iconFrame)
@@ -194,7 +198,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
             } finally {
                 withContext(Dispatchers.Main) {
                     currentCardView.removeView(spinner)
-                    addIconFrameToCenter(currentCardView)
+                    addIconFrameToCenter()
                 }
             }
         }
@@ -207,7 +211,7 @@ class WallpaperCarouselView @JvmOverloads constructor(
         }
     }
 
-    private fun addIconFrameToCenter(cardView: CardView? = getChildAt(currentItemIndex) as CardView) {
+    private fun addIconFrameToCenter(cardView: CardView? = getChildAt(currentItemIndex) as? CardView) {
         (iconFrame.parent as? ViewGroup)?.removeView(iconFrame)
         cardView?.addView(
             iconFrame,
