@@ -140,6 +140,8 @@ data object FeatureFlags : PreferenceRoute
 
 // General section routes
 @Serializable
+data object PrimePermissions : PreferenceRoute
+@Serializable
 data class GeneralFontSelection(val prefKey: String) : PreferenceRoute
 
 @Serializable

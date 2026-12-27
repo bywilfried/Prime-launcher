@@ -60,6 +60,7 @@ import app.lawnchair.ui.preferences.destinations.FolderPreferences
 import app.lawnchair.ui.preferences.destinations.FontSelection
 import app.lawnchair.ui.preferences.destinations.GeneralPreferences
 import app.lawnchair.ui.preferences.destinations.PrimeGlassPreferences
+import app.lawnchair.ui.preferences.destinations.PrimePermissionsPreferences
 import app.lawnchair.ui.preferences.destinations.ThemeCustomizationPreferences
 import app.lawnchair.ui.preferences.destinations.GesturePreferences
 import app.lawnchair.ui.preferences.destinations.HiddenAppsPreferences
@@ -160,6 +161,7 @@ fun PreferenceNavigation(
             deepLinks = getDeepLink(General),
         ) { GeneralPreferences() }
         composable<PrimeGlass> { PrimeGlassPreferences() }
+        composable<PrimePermissions> { PrimePermissionsPreferences() }
         composable<ThemeCustomization> { backStackEntry ->
             val route: ThemeCustomization = backStackEntry.toRoute()
             ThemeCustomizationPreferences(openDrawerSection = route.openDrawerSection, categoryTabId = route.categoryTabId, folderKey = route.folderKey, folderSection = route.folderSection)

@@ -109,6 +109,13 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
         modifier = modifier,
     ) {
         PreferenceGroup {
+            NavigationActionPreference(
+                label = stringResource(R.string.prime_permissions_title),
+                subtitle = stringResource(R.string.prime_permissions_summary),
+                destination = app.lawnchair.ui.preferences.navigation.PrimePermissions,
+            )
+        }
+        PreferenceGroup {
             SwitchPreference(
                 adapter = prefs.allowRotation.getAdapter(),
                 label = stringResource(id = R.string.home_screen_rotation_label),
