@@ -39,6 +39,9 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import app.lawnchair.ui.theme.LawnchairTheme
+import app.lawnchair.ui.preferences.SettingsGlassScaffoldContent
+import app.lawnchair.ui.preferences.settingsGlassLayer
+import app.lawnchair.ui.preferences.settingsGlassPageColor
 import app.lawnchair.ui.util.preview.PreviewLawnchair
 
 @Composable
@@ -53,8 +56,13 @@ fun PreferenceSearchScaffold(
     val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Scaffold(
         modifier = modifier,
+        containerColor = settingsGlassPageColor(MaterialTheme.colorScheme.background),
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
-            Surface {
+            Surface(
+                color = settingsGlassLayer(MaterialTheme.colorScheme.surface),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
                 SearchBar(
                     value,
                     onValueChange,
@@ -66,7 +74,7 @@ fun PreferenceSearchScaffold(
         },
         bottomBar = { BottomSpacer() },
     ) {
-        content(it)
+        SettingsGlassScaffoldContent(it, content)
     }
 }
 
@@ -89,7 +97,7 @@ private fun SearchBar(
             .fillMaxWidth()
             .height(56.dp)
             .background(
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                color = settingsGlassLayer(MaterialTheme.colorScheme.surfaceContainerHighest),
                 shape = CircleShape,
             ),
     ) {

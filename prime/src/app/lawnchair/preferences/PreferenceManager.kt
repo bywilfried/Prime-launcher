@@ -210,6 +210,7 @@ class PreferenceManager @Inject constructor(
     val primeGlassSearch = BoolPref("pref_prime_glass_search", false, recreate)
     val primeGlassPopups = BoolPref("pref_prime_glass_popups", false, recreate)
     val primeGlassWidgetPicker = BoolPref("pref_prime_glass_widget_picker", false, recreate)
+    val primeGlassSettings = BoolPref("pref_prime_glass_settings", false)
     val primeGlassSheets = BoolPref("pref_prime_glass_sheets", false, recreate)
     val primeGlassWallpaper = BoolPref("pref_prime_glass_wallpaper", false, recreate)
     val primeGlassLiquid = BoolPref("pref_prime_glass_liquid", false, recreate)

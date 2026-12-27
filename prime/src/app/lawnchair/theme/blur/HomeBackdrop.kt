@@ -192,7 +192,7 @@ private constructor(
         val gen = ++generation
         THREAD_POOL_EXECUTOR.execute {
             val result = try {
-                render(width, height, radiusPx)
+                render(context, width, height, radiusPx)
             } catch (t: Throwable) {
                 Log.w(TAG, "Wallpaper backdrop unavailable", t)
                 null
@@ -217,79 +217,6 @@ private constructor(
     }
 
     private class Rendered(val bitmap: Bitmap, val fullWidth: Int, val top: Int, val fullHeight: Int)
-
-    private fun render(width: Int, height: Int, radiusPx: Float): Rendered? {
-        val wm = WallpaperManager.getInstance(context)
-        // A live wallpaper animates; only the compositor can blur it.
-        if (wm.wallpaperInfo != null) return null
-        val original = wm.drawable ?: return null
-        // WallpaperManager may share its drawable/bitmap. Never mutate its bounds or pixels.
-        val drawable = original.constantState?.newDrawable()?.mutate() ?: original
-        val dw = drawable.intrinsicWidth
-        val dh = drawable.intrinsicHeight
-        if (dw <= 0 || dh <= 0) return null
-
-        // Cover the screen like the system wallpaper does: extra width pans with the offset.
-        val scale = max(width / dw.toFloat(), height / dh.toFloat())
-        val fullWidth = max(width, (dw * scale).roundToInt())
-        val fullHeight = max(height, (dh * scale).roundToInt())
-        val top = (height - fullHeight) / 2
-
-        // A strong blur has no fine detail, so it is blurred, kept and drawn at a reduced size.
-        // Cap working memory even for very wide panoramas or large displays.
-        val memoryFactor = ceil(sqrt(fullWidth.toDouble() * fullHeight / 800_000.0)).toInt()
-        val factor = max(memoryFactor, (radiusPx / 3f).toInt().coerceIn(1, 8))
-        val small = Bitmap.createBitmap(
-            ceil(fullWidth / factor.toFloat()).toInt(),
-            ceil(fullHeight / factor.toFloat()).toInt(),
-            Bitmap.Config.ARGB_8888,
-        )
-        val source = (drawable as? BitmapDrawable)?.bitmap
-        val copy = if (source?.config == Bitmap.Config.HARDWARE) {
-            source.copy(Bitmap.Config.ARGB_8888, false)
-        } else {
-            null
-        }
-        try {
-            Canvas(small).apply {
-                if (copy != null) {
-                    drawBitmap(copy, null, RectF(0f, 0f, small.width.toFloat(), small.height.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
-                } else {
-                    val oldBounds = android.graphics.Rect(drawable.bounds)
-                    try {
-                        scale(1f / factor, 1f / factor)
-                        drawable.setBounds(0, 0, fullWidth, fullHeight)
-                        drawable.draw(this)
-                    } finally {
-                        drawable.bounds = oldBounds
-                    }
-                }
-            }
-            // Only use opaque snapshots; a failed/empty wallpaper read is not a glass effect.
-            if (android.graphics.Color.alpha(small.getPixel(small.width / 2, small.height / 2)) != 255) {
-                small.recycle()
-                return null
-            }
-            return Rendered(blur(small, radiusPx / factor), fullWidth, top, fullHeight)
-        } finally {
-            copy?.recycle()
-        }
-    }
-
-    private fun blur(source: Bitmap, radius: Float): Bitmap {
-        val width = source.width
-        val height = source.height
-        val pixels = IntArray(width * height)
-        val scratch = IntArray(pixels.size)
-        source.getPixels(pixels, 0, width, 0, 0, width, height)
-        val boxRadius = (radius / 2f).roundToInt().coerceIn(1, 64)
-        repeat(3) {
-            PrimeBoxBlur.pass(pixels, scratch, width, height, boxRadius, true)
-            PrimeBoxBlur.pass(scratch, pixels, width, height, boxRadius, false)
-        }
-        source.setPixels(pixels, 0, width, 0, 0, width, height)
-        return source
-    }
 
     /** Where the bitmap is drawn in the node, in window pixels. */
     private val destRect = RectF()
@@ -463,6 +390,84 @@ private constructor(
     companion object {
         private const val TAG = "HomeBackdrop"
 
+        /** One independent, in-memory wallpaper snapshot for the settings activity. */
+        internal fun renderSettingsWallpaper(context: Context, width: Int, height: Int, radiusPx: Float): Bitmap? =
+            render(context, width, height, radiusPx)?.bitmap
+
+        private fun render(context: Context, width: Int, height: Int, radiusPx: Float): Rendered? {
+            val wm = WallpaperManager.getInstance(context)
+            // A live wallpaper animates; only the compositor can blur it.
+            if (wm.wallpaperInfo != null) return null
+            val original = wm.drawable ?: return null
+            // WallpaperManager may share its drawable/bitmap. Never mutate its bounds or pixels.
+            val drawable = original.constantState?.newDrawable()?.mutate() ?: original
+            val dw = drawable.intrinsicWidth
+            val dh = drawable.intrinsicHeight
+            if (dw <= 0 || dh <= 0) return null
+
+            // Cover the screen like the system wallpaper does: extra width pans with the offset.
+            val scale = max(width / dw.toFloat(), height / dh.toFloat())
+            val fullWidth = max(width, (dw * scale).roundToInt())
+            val fullHeight = max(height, (dh * scale).roundToInt())
+            val top = (height - fullHeight) / 2
+
+            // A strong blur has no fine detail, so it is blurred, kept and drawn at a reduced size.
+            // Cap working memory even for very wide panoramas or large displays.
+            val memoryFactor = ceil(sqrt(fullWidth.toDouble() * fullHeight / 800_000.0)).toInt()
+            val factor = max(memoryFactor, (radiusPx / 3f).toInt().coerceIn(1, 8))
+            val small = Bitmap.createBitmap(
+                ceil(fullWidth / factor.toFloat()).toInt(),
+                ceil(fullHeight / factor.toFloat()).toInt(),
+                Bitmap.Config.ARGB_8888,
+            )
+            val source = (drawable as? BitmapDrawable)?.bitmap
+            val copy = if (source?.config == Bitmap.Config.HARDWARE) {
+                source.copy(Bitmap.Config.ARGB_8888, false)
+            } else {
+                null
+            }
+            try {
+                Canvas(small).apply {
+                    if (copy != null) {
+                        drawBitmap(copy, null, RectF(0f, 0f, small.width.toFloat(), small.height.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG))
+                    } else {
+                        val oldBounds = android.graphics.Rect(drawable.bounds)
+                        try {
+                            scale(1f / factor, 1f / factor)
+                            drawable.setBounds(0, 0, fullWidth, fullHeight)
+                            drawable.draw(this)
+                        } finally {
+                            drawable.bounds = oldBounds
+                        }
+                    }
+                }
+                // Only use opaque snapshots; a failed/empty wallpaper read is not a glass effect.
+                if (android.graphics.Color.alpha(small.getPixel(small.width / 2, small.height / 2)) != 255) {
+                    small.recycle()
+                    return null
+                }
+                return Rendered(blur(small, radiusPx / factor), fullWidth, top, fullHeight)
+            } finally {
+                copy?.recycle()
+            }
+        }
+
+        private fun blur(source: Bitmap, radius: Float): Bitmap {
+            val width = source.width
+            val height = source.height
+            val pixels = IntArray(width * height)
+            val scratch = IntArray(pixels.size)
+            source.getPixels(pixels, 0, width, 0, 0, width, height)
+            val boxRadius = (radius / 2f).roundToInt().coerceIn(1, 64)
+            repeat(3) {
+                PrimeBoxBlur.pass(pixels, scratch, width, height, boxRadius, true)
+                PrimeBoxBlur.pass(scratch, pixels, width, height, boxRadius, false)
+            }
+            source.setPixels(pixels, 0, width, 0, 0, width, height)
+            return source
+        }
+
+
         @Volatile private var current: HomeBackdrop? = null
 
         @JvmStatic
@@ -477,7 +482,7 @@ private constructor(
             if (!prefs.primeGlassEnabled.get()) return null
             val dock = prefs.primeGlassDock.get()
             val folder = prefs.primeGlassFolderPreview.get()
-            if (GlassSurface.entries.none { it != GlassSurface.SHEETS && prefs.glassConfigFor(it) != null }) return null
+            if (GlassSurface.entries.none { it != GlassSurface.SHEETS && it != GlassSurface.SETTINGS && prefs.glassConfigFor(it) != null }) return null
             val radius = prefs.primeGlassRadius.get().coerceIn(4, 48) * launcher.resources.displayMetrics.density
             return HomeBackdrop(
                 launcher, radius, dock, folder,

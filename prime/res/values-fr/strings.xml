@@ -920,6 +920,8 @@
     <string name="prime_glass_search">Barres de recherche et Prime Search</string>
     <string name="prime_glass_popups">Menus contextuels et fenêtres</string>
     <string name="prime_glass_widget_picker">Sélecteur de widgets</string>
+    <string name="prime_glass_settings">Interface des paramètres</string>
+    <string name="prime_glass_settings_summary">Effet verre sur les pages, les cartes et les menus de paramètres. Utilise le fond d’écran flouté lorsqu’il est disponible.</string>
     <string name="prime_glass_sheets">Fenêtres de paramètres</string>
     <string name="prime_glass_wallpaper">Fond d’écran</string>
     <string name="prime_glass_style">Style du verre</string>

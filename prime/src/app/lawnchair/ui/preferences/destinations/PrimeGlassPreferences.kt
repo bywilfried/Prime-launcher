@@ -72,6 +72,11 @@ fun PrimeGlassPreferences(modifier: Modifier = Modifier) {
                     label = stringResource(R.string.prime_glass_popups))
                 SwitchPreference(adapter = prefs.primeGlassWidgetPicker.getAdapter(),
                     label = stringResource(R.string.prime_glass_widget_picker))
+                SwitchPreference(
+                    adapter = prefs.primeGlassSettings.getAdapter(),
+                    label = stringResource(R.string.prime_glass_settings),
+                    description = stringResource(R.string.prime_glass_settings_summary),
+                )
                 SwitchPreference(adapter = prefs.primeGlassSheets.getAdapter(),
                     label = stringResource(R.string.prime_glass_sheets))
                 SwitchPreference(adapter = prefs.primeGlassWallpaper.getAdapter(),

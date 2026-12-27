@@ -59,6 +59,7 @@ val isGlassRefractionSupported: Boolean
 
 enum class GlassSurface {
     SHEETS,
+    SETTINGS,
     FOLDERS,
     FOLDER_PREVIEW,
     DOCK,
@@ -85,6 +86,7 @@ data class GlassBlurConfig(
 
 fun PreferenceManager.isGlassSurfaceEnabled(surface: GlassSurface): Boolean = when (surface) {
     GlassSurface.SHEETS -> primeGlassSheets.get()
+    GlassSurface.SETTINGS -> primeGlassSettings.get()
     GlassSurface.FOLDERS -> primeGlassOpenFolders.get()
     GlassSurface.FOLDER_PREVIEW -> primeGlassFolderPreview.get()
     GlassSurface.DOCK -> primeGlassDock.get()
@@ -149,7 +151,7 @@ private fun hasWallpaperAccess(): Boolean = FileAccessManager.getInstance(Lawnch
     .wallpaperAccessState.value == FileAccessState.Full
 
 /** Whether [surface] can be glass on this device: settings sheets from API 29, the rest also need a blur. */
-fun isGlassSupported(surface: GlassSurface): Boolean = if (surface == GlassSurface.SHEETS) {
+fun isGlassSupported(surface: GlassSurface): Boolean = if (surface == GlassSurface.SHEETS || surface == GlassSurface.SETTINGS) {
     isGlassBlurSupported
 } else {
     isLauncherGlassSupported && canBlurLauncherSurfaces()
@@ -223,6 +225,7 @@ fun rememberGlassConfig(surface: GlassSurface): GlassBlurConfig? {
     val enabled = prefs.primeGlassEnabled.getAdapter().state.value
     val surfaceEnabled = when (surface) {
         GlassSurface.SHEETS -> prefs.primeGlassSheets
+        GlassSurface.SETTINGS -> prefs.primeGlassSettings
         GlassSurface.FOLDERS -> prefs.primeGlassOpenFolders
         GlassSurface.FOLDER_PREVIEW -> prefs.primeGlassFolderPreview
         GlassSurface.DOCK -> prefs.primeGlassDock

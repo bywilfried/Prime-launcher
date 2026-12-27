@@ -1286,6 +1286,8 @@
     <string name="prime_glass_search">Search bars and Prime Search</string>
     <string name="prime_glass_popups">Context menus and popups</string>
     <string name="prime_glass_widget_picker">Widget picker</string>
+    <string name="prime_glass_settings">Settings interface</string>
+    <string name="prime_glass_settings_summary">Frosted settings pages, cards and menus. Uses the blurred wallpaper when available.</string>
     <string name="prime_glass_sheets">Settings sheets</string>
     <string name="prime_glass_wallpaper">Home wallpaper</string>
     <string name="prime_glass_style">Glass style</string>
