@@ -34,11 +34,12 @@ class LawnchairAccessibilityService : AccessibilityService() {
             // to events from all applications.
             packageNames = emptyArray()
         }
-        lawnchairApp.accessibilityService = this
+        lawnchairAppOrNull?.accessibilityService = this
     }
 
     override fun onDestroy() {
-        lawnchairApp.accessibilityService = null
+        val app = lawnchairAppOrNull
+        if (app?.accessibilityService === this) app.accessibilityService = null
         super.onDestroy()
     }
 

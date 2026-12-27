@@ -134,7 +134,7 @@ class LawnchairApp : LauncherApplication() {
     }
 
     fun hideClockInStatusBar() {
-        if (!isRecentsEnabled) return
+        if (!recentsEnabled) return
         try {
             val currentBlacklist = Settings.Secure.getString(contentResolver, "icon_blacklist") ?: ""
             val newBlacklist = if (currentBlacklist.contains("clock")) {
@@ -149,7 +149,7 @@ class LawnchairApp : LauncherApplication() {
     }
 
     fun restoreClockInStatusBar() {
-        if (!isRecentsEnabled) return
+        if (!recentsEnabled) return
         try {
             val currentBlacklist = Settings.Secure.getString(contentResolver, "icon_blacklist") ?: ""
             val newBlacklist = currentBlacklist.split(",").filter { it != "clock" }.joinToString(",")
@@ -304,7 +304,8 @@ class LawnchairApp : LauncherApplication() {
         @OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalMaterial3Api::class)
         fun Launcher.showQuickstepWarningIfNecessary() {
             val launcher = this
-            if (!lawnchairApp.isRecentsComponent || isRecentsEnabled) return
+            val app = lawnchairAppOrNull ?: return
+            if (!app.isRecentsComponent || app.recentsEnabled) return
             ComposeBottomSheet.show(this) {
                 ModalBottomSheetContent(
                     title = { Text(text = stringResource(id = R.string.quickstep_incompatible)) },
@@ -345,3 +346,5 @@ class LawnchairApp : LauncherApplication() {
 }
 
 val Context.lawnchairApp get() = applicationContext as LawnchairApp
+
+val Context.lawnchairAppOrNull: LawnchairApp? get() = applicationContext as? LawnchairApp

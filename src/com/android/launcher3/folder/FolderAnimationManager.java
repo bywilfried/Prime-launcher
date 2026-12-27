@@ -299,6 +299,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
             private boolean mContentClipToPadding;
             private boolean mCellLayoutClipChildren;
             private boolean mCellLayoutClipPadding;
+            private boolean mShortcutsAndWidgetsClipToOutline;
 
             @Override
             public void onAnimationStart(Animator animator) {
@@ -310,6 +311,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 mContentClipToPadding = mContent.getClipToPadding();
                 mCellLayoutClipChildren = mCellLayout.getClipChildren();
                 mCellLayoutClipPadding = mCellLayout.getClipToPadding();
+                mShortcutsAndWidgetsClipToOutline = mCellLayout.getShortcutsAndWidgets().getClipToOutline();
 
                 mFolder.setClipChildren(false);
                 mFolder.setClipToPadding(false);
@@ -317,6 +319,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 mContent.setClipToPadding(false);
                 mCellLayout.setClipChildren(false);
                 mCellLayout.setClipToPadding(false);
+                mCellLayout.getShortcutsAndWidgets().setClipToOutline(false);
             }
 
             @Override
@@ -338,6 +341,7 @@ public class FolderAnimationManager implements FolderAnimationCreator {
                 mContent.setClipToPadding(mContentClipToPadding);
                 mCellLayout.setClipChildren(mCellLayoutClipChildren);
                 mCellLayout.setClipToPadding(mCellLayoutClipPadding);
+                mCellLayout.getShortcutsAndWidgets().setClipToOutline(mShortcutsAndWidgetsClipToOutline);
 
                 // Keep the persistent Folder drawable on its own semantic role after opening.
                 if (mIsOpening) {

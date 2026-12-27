@@ -137,9 +137,11 @@ public class ModelDbController {
 
         try {
             if (!forMigration && dbName != null) {
-                LawnchairApp app = LawnchairAppKt.getLawnchairApp(mContext);
-                app.renameRestoredDb(dbName);
-                app.migrateDbName(dbName);
+                LawnchairApp app = LawnchairAppKt.getLawnchairAppOrNull(mContext);
+                if (app != null) {
+                    app.renameRestoredDb(dbName);
+                    app.migrateDbName(dbName);
+                }
             }
         } catch (Throwable t) {
             // LC-Ignored
@@ -622,7 +624,8 @@ public class ModelDbController {
         createDbIfNotExists();
 
         if (!(mContext instanceof PreviewContext)) {
-            LawnchairAppKt.getLawnchairApp(mContext).cleanUpDatabases(mOpenHelper.getDatabaseName());
+            LawnchairApp app = LawnchairAppKt.getLawnchairAppOrNull(mContext);
+            if (app != null) app.cleanUpDatabases(mOpenHelper.getDatabaseName());
         }
 
         if (mPrefs.get(getEmptyDbCreatedKey())) {
