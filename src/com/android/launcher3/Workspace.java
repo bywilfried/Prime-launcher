@@ -41,7 +41,6 @@ import static com.android.launcher3.logging.StatsLogManager.LAUNCHER_STATE_HOME;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SWIPELEFT;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_SWIPERIGHT;
 
-import android.widget.PopupWindow;
 import com.android.launcher3.touch.ItemLongClickListener;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.launcher3.model.data.LauncherAppWidgetInfo;
@@ -1951,7 +1950,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
                 && child.getTag() instanceof LauncherAppWidgetInfo
                 && !dragOptions.isAccessibleDrag) {
             LauncherAppWidgetHostView widget = (LauncherAppWidgetHostView) child;
-            PopupWindow widgetPopup = ItemLongClickListener.showPrimeWidgetMenu(widget,
+            Runnable dismissWidgetPopup = ItemLongClickListener.showPrimeWidgetMenu(widget,
                     mLauncher, (LauncherAppWidgetInfo) child.getTag());
             final int threshold = getResources().getDimensionPixelSize(
                     R.dimen.deep_shortcuts_start_drag_threshold);
@@ -1966,7 +1965,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
 
                 @Override
                 public void onPreDragEnd(DropTarget.DragObject dragObject, boolean dragStarted) {
-                    if (dragStarted) widgetPopup.dismiss();
+                    if (dragStarted) dismissWidgetPopup.run();
                 }
             };
         }

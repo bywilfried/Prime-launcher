@@ -24,6 +24,8 @@ import static com.android.launcher3.LauncherState.NORMAL;
 import static com.android.launcher3.LauncherState.OVERVIEW;
 import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCHER_ALLAPPS_ITEM_LONG_PRESSED;
 
+import app.lawnchair.blur.GlassSurface;
+import app.lawnchair.theme.blur.BlurTokens;
 import app.lawnchair.theme.ThemeColors;
 import app.lawnchair.theme.ThemeColorRole;
 import app.lawnchair.theme.ThemeProfile;
@@ -35,8 +37,11 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.view.Gravity;
+import android.view.MotionEvent;
 
+import com.android.launcher3.AbstractFloatingView;
 import com.android.launcher3.AppWidgetResizeFrame;
+import com.android.launcher3.views.BaseDragLayer;
 import com.android.launcher3.R;
 import com.android.launcher3.LauncherConstants.ActivityCodes;
 import com.android.launcher3.util.PendingRequestArgs;
@@ -103,10 +108,15 @@ public class ItemLongClickListener {
     }
 
     /** Contextual widget actions, with small illustrative icons. */
-    public static PopupWindow showPrimeWidgetMenu(LauncherAppWidgetHostView widget,
+    public static Runnable showPrimeWidgetMenu(LauncherAppWidgetHostView widget,
             Launcher launcher, LauncherAppWidgetInfo info) {
-        final PopupWindow popup = new PopupWindow(launcher);
-        LinearLayout column = new LinearLayout(launcher);
+        // The fallback captures views in the launcher window, not a separate PopupWindow.
+        // Leave the original menu path unchanged when glass is disabled.
+        final boolean glass = BlurTokens.isGlass(launcher, GlassSurface.POPUPS);
+        final PopupWindow popup = glass ? null : new PopupWindow(launcher);
+        final PrimeWidgetGlassMenu glassMenu = glass ? new PrimeWidgetGlassMenu(launcher) : null;
+        final Runnable dismiss = glass ? () -> glassMenu.close(false) : popup::dismiss;
+        LinearLayout column = glass ? glassMenu : new LinearLayout(launcher);
         column.setOrientation(LinearLayout.VERTICAL);
         float density = launcher.getResources().getDisplayMetrics().density;
         int padding = Math.round(16 * density);
@@ -118,7 +128,8 @@ public class ItemLongClickListener {
         background.setColor(ThemeColors.INSTANCE.resolve(launcher, profile,
                 ThemeColorRole.HOME_POPUP_BACKGROUND, variant));
         background.setCornerRadius(Math.round(26 * density));
-        column.setBackground(background);
+        column.setBackground(glass ? BlurTokens.wrap(launcher, GlassSurface.POPUPS,
+                background, true, false) : background);
         column.setElevation(Math.round(8 * density));
 
         // Reuse Prime's existing edit icon; show configuration only when Android
@@ -161,7 +172,7 @@ public class ItemLongClickListener {
                     ThemeColorRole.HOME_POPUP_TEXT, variant));
             row.addView(label);
             row.setOnClickListener(clicked -> {
-                popup.dismiss();
+                dismiss.run();
                 if (action == 1) {
                     AppWidgetResizeFrame.showPrimeWidgetMarginsDialog(widget);
                 } else if (action == 0) {
@@ -182,15 +193,17 @@ public class ItemLongClickListener {
             });
             column.addView(row);
         }
-        popup.setContentView(column);
-        popup.setWidth(Math.round(250 * density));
-        popup.setHeight(android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
-        popup.setBackgroundDrawable(background);
-        popup.setOutsideTouchable(true);
-        // A focusable popup consumes Android Back and dismisses itself.
-        popup.setFocusable(true);
-        popup.setTouchable(true);
-        popup.setElevation(Math.round(10 * density));
+        if (!glass) {
+            popup.setContentView(column);
+            popup.setWidth(Math.round(250 * density));
+            popup.setHeight(android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            popup.setBackgroundDrawable(background);
+            popup.setOutsideTouchable(true);
+            // A focusable popup consumes Android Back and dismisses itself.
+            popup.setFocusable(true);
+            popup.setTouchable(true);
+            popup.setElevation(Math.round(10 * density));
+        }
         // Anchor to the actual long-press point, like workspace icon menus.
         // Clamp the popup inside the visible display frame (including system bars).
         column.measure(
@@ -218,8 +231,58 @@ public class ItemLongClickListener {
                 ? below : above;
         final int y = Math.max(visibleFrame.top,
                 Math.min(desiredY, visibleFrame.bottom - menuHeight));
-        popup.showAtLocation(widget.getRootView(), Gravity.TOP | Gravity.LEFT, x, y);
-        return popup;
+        if (glass) {
+            glassMenu.showAt(x, y, menuWidth, menuHeight);
+        } else {
+            popup.showAtLocation(widget.getRootView(), Gravity.TOP | Gravity.LEFT, x, y);
+        }
+        return dismiss;
+    }
+
+    /** In-window menu, so the existing content and wallpaper blur work on Android 11 too. */
+    private static final class PrimeWidgetGlassMenu extends AbstractFloatingView {
+        private final Launcher mLauncher;
+
+        PrimeWidgetGlassMenu(Launcher launcher) {
+            super(launcher, null);
+            mLauncher = launcher;
+        }
+
+        void showAt(int screenX, int screenY, int width, int height) {
+            BaseDragLayer<?> layer = mLauncher.getDragLayer();
+            int[] location = new int[2];
+            layer.getLocationOnScreen(location);
+            BaseDragLayer.LayoutParams params = new BaseDragLayer.LayoutParams(width, height);
+            params.customPosition = true;
+            params.ignoreInsets = true;
+            params.x = screenX - location[0];
+            params.y = screenY - location[1];
+            mIsOpen = true;
+            layer.addView(this, params);
+        }
+
+        @Override
+        protected boolean isOfType(int type) {
+            return (type & TYPE_OPTIONS_POPUP) != 0;
+        }
+
+        @Override
+        public boolean onControllerInterceptTouchEvent(MotionEvent event) {
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN
+                    && !mLauncher.getDragLayer().isEventOverView(this, event)) {
+                close(false);
+                return true;
+            }
+            return false;
+        }
+
+        @Override
+        protected void handleClose(boolean animate) {
+            BlurTokens.releaseBackground(this);
+            if (getParent() == mLauncher.getDragLayer()) {
+                mLauncher.getDragLayer().removeView(this);
+            }
+        }
     }
 
     public static void beginDrag(View v, Launcher launcher, ItemInfo info,

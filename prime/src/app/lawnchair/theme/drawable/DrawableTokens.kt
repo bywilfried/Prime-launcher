@@ -89,8 +89,10 @@ object DrawableTokens {
             context,
             R.drawable.bg_widgets_header,
         )
-        unselected?.setTint(app.lawnchair.theme.ThemeColors.resolveFolderPaginationColor(
-            context, app.lawnchair.theme.ThemeColorRole.DRAWER_PROFILE_TAB_UNSELECTED_BACKGROUND,
+        unselected?.setTint(BlurTokens.glassLayerColor(
+            context, GlassSurface.WIDGETS, app.lawnchair.theme.ThemeColors.resolveFolderPaginationColor(
+                context, app.lawnchair.theme.ThemeColorRole.DRAWER_PROFILE_TAB_UNSELECTED_BACKGROUND,
+            ),
         ))
 
         val selected = AppCompatResources.getDrawable(
@@ -114,7 +116,7 @@ object DrawableTokens {
             context,
             R.drawable.bg_widgets_content,
         )
-        unselected?.setTint(ColorTokens.Surface.resolveColor(context, scheme, uiColorMode))
+        unselected?.setTint(BlurTokens.glassLayerColor(context, GlassSurface.WIDGETS, ColorTokens.Surface.resolveColor(context, scheme, uiColorMode)))
 
         val selected = AppCompatResources.getDrawable(
             context,

@@ -257,6 +257,9 @@ public class WidgetsFullSheet extends BaseWidgetSheet
         mSearchScrollView = findViewById(R.id.search_and_recommendations_container);
         if (mSearchScrollView instanceof StickyHeaderLayout) {
             mStickyHeaderLayout = (StickyHeaderLayout) mSearchScrollView;
+            mStickyHeaderLayout.setClipBehindStickyChildren(
+                    app.lawnchair.theme.blur.BlurTokens.isGlass(getContext(),
+                            app.lawnchair.blur.GlassSurface.WIDGETS));
             mStickyHeaderLayout.setCurrentRecyclerView(
                     findViewById(R.id.primary_widgets_list_view));
         }
