@@ -168,6 +168,23 @@ object BlurTokens {
         !app.lawnchair.blur.GlassPowerSave.isOn(context) &&
             (HomeBackdrop.current()?.isReady == true || app.lawnchair.blur.hasCompositorBlur())
 
+    /** Category pills share the drawer's blur and draw only their own tint and highlights. */
+    @JvmStatic
+    fun wrapDrawerTab(context: Context, drawable: GradientDrawable, selected: Boolean): GradientDrawable {
+        val glass = PreferenceManager.getInstance(context).glassConfigFor(GlassSurface.DRAWER) ?: return drawable
+        return try {
+            GlassDrawable(glass, context.resources.displayMetrics.density).apply {
+                copyShapeFrom(drawable)
+                setAlpha(drawable.alpha)
+                setTabLayer(selected)
+            }
+        } catch (_: LinkageError) {
+            drawable
+        } catch (_: RuntimeException) {
+            drawable
+        }
+    }
+
     @JvmStatic
     fun releaseBackground(view: android.view.View) {
         var background = view.background

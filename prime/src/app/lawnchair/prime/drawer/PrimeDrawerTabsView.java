@@ -275,6 +275,7 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
             }
             ((ActivityAllAppsContainerView<?>) parent.getParent()).setPrimeSequenceWarmTabs(warmIds);
         }
+        refreshGlassLayers();
         // The freshly rebuilt pills have no final bounds yet. Restore the selected tab
         // only after HorizontalScrollView has measured and laid out the new row.
         requestLayout();
@@ -405,45 +406,28 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
                         + " resolved=" + String.format("#%08X", resolvedColor));
     }
 
-    /** Tint over the drawer's already blurred background, not a second blur surface. */
-    private static final class PillBackground extends GradientDrawable {
-        private final int originalColor;
-
-        PillBackground(int color, float radius) {
-            originalColor = color;
-            setShape(GradientDrawable.RECTANGLE);
-            setCornerRadius(radius);
-        }
-
-        void refreshGlass(Context context) {
-            int color = BlurTokens.glassLayerColor(context, GlassSurface.DRAWER, originalColor);
-            if (getColor() == null || getColor().getDefaultColor() != color) {
-                setColor(color);
-            }
-        }
-    }
-
-    /** Update existing pills without interrupting taps, dragging or animated tab selection. */
+    /** Repaint existing pills without interrupting taps, dragging or animated selection. */
     public void refreshGlassLayers() {
+        boolean glass = BlurTokens.isGlass(getContext(), GlassSurface.DRAWER)
+                && BlurTokens.hasActiveBlur(getContext());
+        // Soften the cut-off at the two scroll edges without changing scroll positions or hitboxes.
+        setHorizontalFadingEdgeEnabled(glass);
+        if (glass) setFadingEdgeLength(dp(14));
         for (int i = 0; i < mTabsContainer.getChildCount(); i++) {
-            if (mTabsContainer.getChildAt(i).getBackground() instanceof PillBackground) {
-                ((PillBackground) mTabsContainer.getChildAt(i).getBackground())
-                        .refreshGlass(getContext());
-            }
+            mTabsContainer.getChildAt(i).invalidate();
         }
     }
 
     private static class PillStyle {
-        final PillBackground background;
+        final GradientDrawable background;
         final int textColor;
 
-        PillStyle(PillBackground background, int textColor) {
+        PillStyle(GradientDrawable background, int textColor) {
             this.background = background;
             this.textColor = textColor;
         }
 
         void apply(TextView pill) {
-            background.refreshGlass(pill.getContext());
             pill.setTextColor(textColor);
             pill.setBackground(background);
         }
@@ -461,7 +445,11 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
         } else {
             color = resolveInactiveTabColor();
         }
-        return new PillStyle(new PillBackground(color, dp(16)),
+        GradientDrawable background = new GradientDrawable();
+        background.setShape(GradientDrawable.RECTANGLE);
+        background.setCornerRadius(dp(16));
+        background.setColor(color);
+        return new PillStyle(BlurTokens.wrapDrawerTab(getContext(), background, selected),
                 resolveTabTextColor(color, selected, tabId));
     }
 

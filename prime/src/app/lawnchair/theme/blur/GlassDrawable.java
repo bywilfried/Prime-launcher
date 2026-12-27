@@ -127,6 +127,16 @@ public class GlassDrawable extends GradientDrawable {
     /** Whether to draw a slice of the launcher's blurred wallpaper when it is ready. */
     private boolean mUseHomeBackdrop;
     private boolean mWallpaperOnly;
+    /** Decorative glass over an already blurred parent; never captures or blurs again. */
+    private boolean mTabLayer;
+    private boolean mTabLayerSelected;
+
+    public void setTabLayer(boolean selected) {
+        mTabLayer = true;
+        mTabLayerSelected = selected;
+        invalidateSelf();
+    }
+
 
     public void setWallpaperOnly(boolean enabled) { mWallpaperOnly = enabled; }
     @Nullable private RenderNode mBackdrop;
@@ -805,9 +815,45 @@ public class GlassDrawable extends GradientDrawable {
         return mPath;
     }
 
+    /** Reuses the Liquid Glass lighting for a child of the drawer's frosted panel. */
+    private void drawTabLayer(@NonNull Canvas canvas, @NonNull Rect bounds) {
+        if (bounds.isEmpty() || !isVisible() || surfaceOpacity() <= 0f || mFade <= 0f) return;
+        View host = findHost();
+        boolean hardware = canvas.isHardwareAccelerated();
+        if (hardware && host != null) sAvailabilityHosts.add(host);
+        boolean active = hardware && host != null && BlurTokens.hasActiveBlur(host.getContext());
+
+        // Use the entire pill, not the visible portion of a partially scrolled tab.
+        // The viewport clips the real capsule instead of manufacturing a new rounded edge.
+        mRectF.set(bounds);
+        float radius = Math.min(bounds.width(), bounds.height()) / 2f;
+        float[] radii = resolveRadii(radius);
+        if (active) java.util.Arrays.fill(radii, radius);
+        Path shape = resolveShape(bounds, radii);
+
+        float opacity = surfaceOpacity();
+        float strength = mTabLayerSelected ? 1f : 0.62f;
+        float tint = active ? Math.min(opacity, mConfig.getMaxOpacity() * strength) : opacity;
+        mTintPaint.setColor(mTintColor);
+        mTintPaint.setAlpha(Math.round(tint * mFade * 255));
+        canvas.drawPath(shape, mTintPaint);
+        if (!active || (mGrainPaint == null && mRimPaint == null)) return;
+
+        float layerAlpha = opacity * mFade * strength;
+        int save = layerAlpha < 1f
+                ? canvas.saveLayerAlpha(mRectF, Math.round(255 * layerAlpha)) : canvas.save();
+        if (mGrainPaint != null) canvas.drawPath(shape, mGrainPaint);
+        if (mRimPaint != null) drawLiquid(canvas, shape, bounds);
+        canvas.restoreToCount(save);
+    }
+
     @Override
     public void draw(@NonNull Canvas canvas) {
         Rect bounds = getBounds();
+        if (mTabLayer) {
+            drawTabLayer(canvas, bounds);
+            return;
+        }
         if (!canvas.isHardwareAccelerated()) {
             if (bounds.isEmpty()) return;
             mRectF.set(bounds);
