@@ -1,6 +1,6 @@
 # Suivi des commits upstream — Prime Launcher
 
-Dernière mise à jour : **27 décembre 2026**, audit complémentaire des 23 commits et portage de 18 correctifs (contrôles statiques, compilation à valider).
+Dernière mise à jour : **27 décembre 2026**, audit complémentaire des 23 commits et portage de 20 correctifs (contrôles statiques, compilation à valider).
 
 Source : [LawnchairLauncher/lawnchair, branche 16-dev](https://github.com/LawnchairLauncher/lawnchair/tree/16-dev).
 
@@ -10,7 +10,7 @@ Source : [LawnchairLauncher/lawnchair, branche 16-dev](https://github.com/Lawnch
 - Audit initial du 26 décembre : `ff5bdec9e6d32d695da5bb885adbbefdf2a926dc` (205 commits recensés).
 - Dernier lot complémentaire : `37dbad5ceda5b88551410c77a24cae12fd2dcdc5` (6 commits examinés).
 - Point de référence de la fusion `ours` : `37dbad5ceda5b88551410c77a24cae12fd2dcdc5` (211 commits recensés au total).
-- Dernier upstream observé : `b8504b85a5074803a3e0d05ec7c210748c16de30` (23 commits postérieurs au checkpoint précédent, audités ci-dessous ; 18 portés, pas de nouvelle fusion ours).
+- Dernier upstream observé : `b8504b85a5074803a3e0d05ec7c210748c16de30` (23 commits postérieurs au checkpoint précédent, audités ci-dessous ; 20 portés, pas de nouvelle fusion ours).
 - État Prime avant ajout du registre : `1ed1733f502eb580e943b54cc7cd0162cee87c30` sur `dev/next-version`.
 
 La fusion `ours` enregistre une relation historique avec l'upstream sans importer ses fichiers. Elle **ne signifie pas** que les 211 changements ont été tous implémentés. Les adaptations partielles, décisions reportées et incertitudes restent visibles ici, même si GitHub ne les affiche plus comme commits de retard. Aucun changement de code upstream ne doit être déduit du seul compteur ahead/behind.
@@ -32,18 +32,18 @@ Les références de portage sont des preuves d'historique, pas une validation in
 ## Bilan
 
 - **Intégré** : 57
-- **Adapté** : 23
+- **Adapté** : 25
 - **Déjà présent** : 8
 - **Écarté** : 10
 - **Reporté** : 80
 - **À confirmer / reporté** : 54
 - **À intégrer** : 0
-- **À adapter** : 2
+- **À adapter** : 0
 - **Nouveau** : 0
 
 ## Audit complémentaire — 23 commits postérieurs au checkpoint
 
-Comparaison statique des patches Lawnchair et du code Prime à `bed6907460af01877958a679cbdbd634d8981a41`. 20 portages recommandés : 18 appliqués en trois lots, 2 encore à adapter, 2 reportés et 1 écarté. Contrôles de différences et XML effectués ; compilation et tests matériels non effectués. Le compteur GitHub reste à 23 behind tant que le checkpoint n'avance pas.
+Comparaison statique des patches Lawnchair et du code Prime à `bed6907460af01877958a679cbdbd634d8981a41`. 20 portages recommandés : 20 appliqués, 2 reportés et 1 écarté. Contrôles de différences et XML effectués ; compilation et tests matériels non effectués. Le compteur GitHub reste à 23 behind tant que le checkpoint n'avance pas.
 
 Lots appliqués : widgets/dossiers/stabilité, suggestions/quick launch, interface et compatibilité. Les deux portages restants touchent à la mémorisation par onglet et à la confidentialité de tous les chemins Prime Search ; ils requièrent un audit spécifique.
 
@@ -58,13 +58,13 @@ Lots appliqués : widgets/dossiers/stabilité, suggestions/quick launch, interfa
 | [abc66b6](https://github.com/LawnchairLauncher/lawnchair/commit/abc66b6cce3bfe530047180675ac0cf2cb004cbe) | fix(predictions): Don't suggest apps of the private space (#7801) | Adapté | [0b688f9d](https://github.com/bywilfried/Prime-launcher/commit/0b688f9d10812563200f164dcaab585e7d729ddd) — Événements et entrées de prédiction du profil privé exclus ; anciennes entrées non purgées. Tests à valider. |
 | [76977f9](https://github.com/LawnchairLauncher/lawnchair/commit/76977f94c9a83d0a60d8de4b2a263db0f722c5ca) | fix(folder): prevent coverfolder icon clipping in close animation on one-row folders (#7738) | Adapté | [457775cb](https://github.com/bywilfried/Prime-launcher/commit/457775cb86be24e7ac4b6f1d990f619b5bc08ea9) — ClipToOutline sauvegardé et restauré sur les deux chemins, rôles de couleurs Prime conservés. Tests à valider. |
 | [41da23e](https://github.com/LawnchairLauncher/lawnchair/commit/41da23ed8ef450455201d6353015e8988ca4ca95) | refactor: Synchronise Lawndesk app rank (#7860) | Reporté | Lawndeck existe (Deck Layout), option distincte des onglets Prime. Réécrit le placement/rank des installations et LauncherModel/PackageUpdatedTask, sensibles à la restauration des apps manquantes. À isoler et tester si Deck utilisé ; ne pas toucher au modèle courant dans un lot de stabilité. |
-| [61fbec7](https://github.com/LawnchairLauncher/lawnchair/commit/61fbec72270a0ba8a2781af71b33ce294ab2c1ea) | fix(allapps): prevent work tabs from shifting down with remember position (#7839) | À adapter | Moyenne — FloatingHeaderView soustrait toujours savedScrollPosition et reset annule offset ; ActivityAllAppsContainerView reset appelle updateHeaderScroll(0). Utiliser offset réel et respecter rememberPosition par onglet Prime (pas seulement pref globale), barre de recherche/Glass et profils de travail. |
+| [61fbec7](https://github.com/LawnchairLauncher/lawnchair/commit/61fbec72270a0ba8a2781af71b33ce294ab2c1ea) | fix(allapps): prevent work tabs from shifting down with remember position (#7839) | Adapté | [2760c7e9](https://github.com/bywilfried/Prime-launcher/commit/2760c7e98dc99f75fff8a195a84bce77644c9dce) — Offset réel de l’en-tête, vue physique après swipe et réglage par catégorie. Tests personnels/travail et Glass à valider. |
 | [7ab515b](https://github.com/LawnchairLauncher/lawnchair/commit/7ab515b1f94a5e21f2a6cad454f9ab77fa0a006b) | fix(gestures): allow quick switch from home with another recents provider (#7504) | Adapté | [d957a953](https://github.com/bywilfried/Prime-launcher/commit/d957a953963a9c06c20e64bc8728d46dc9fca6ce) — Exclusion de geste ajustée au bas mandatorySystemGestures, autres conditions Prime conservées. Tests à valider. |
 | [e138918](https://github.com/LawnchairLauncher/lawnchair/commit/e138918b5f030516127307b254cece64a7552b84) | fix(smartspace): restore Persian At a Glance date order (#7754) | Intégré | [d957a953](https://github.com/bywilfried/Prime-launcher/commit/d957a953963a9c06c20e64bc8728d46dc9fca6ce) — Formats persans et ressources non traduisibles. Tests à valider. |
 | [2c569f6](https://github.com/LawnchairLauncher/lawnchair/commit/2c569f691f6c46d07cde23023b1c66db02ff1f16) | fix(popup): Don't keep the wallpaper quick picker in memory after the menu is closed (#7797) | Adapté | [d957a953](https://github.com/bywilfried/Prime-launcher/commit/d957a953963a9c06c20e64bc8728d46dc9fca6ce) — Sélection stable par id et casts sûrs ; dispose() Prime conservé. Tests à valider. |
 | [fc73254](https://github.com/LawnchairLauncher/lawnchair/commit/fc732545e2c6016c50650179014f4fe03dfe5a02) | fix: mark the first rendered search result as quick launch (#7200) | Adapté | [0b688f9d](https://github.com/bywilfried/Prime-launcher/commit/0b688f9d10812563200f164dcaab585e7d729ddd) — Filtre commun pour le quick launch et le rendu, exception des raccourcis web Prime conservée. Tests à valider. |
 | [0f239eb](https://github.com/LawnchairLauncher/lawnchair/commit/0f239eb6fc061a61acea0fffa057093cacb4ade2) | fix(workspace): restore infinite scroll page indicator dots animation (#7593) | Reporté | PagedView utilise sa propre logique isWrapScrolling/mSavedMinScroll, contrairement au patch récent getWrapOverscroll. PageIndicatorDots présente le chemin d’animation queued, mais éviter de changer le comportement de défilement existant sans reproduction ; adapter uniquement si le saut/gel des points est constaté. |
-| [fd6ef6d](https://github.com/LawnchairLauncher/lawnchair/commit/fd6ef6d2a73d628e9bf8a3230bb5497b85b49f9f) | feat(search): Add a setting to hide private space apps in search results (#7802) | À adapter | Haute — les chemins AppSearchProvider, LawnchairAppSearchAlgorithm et Taskbar n’ont pas le filtre explicitement proposé. Assurer que l’espace privé verrouillé ne fuit jamais dans les résultats, puis option de masquer même déverrouillé sur Android 15+. Appliquer à Prime Search/tiroir et sources annexes sans supprimer PWA, alias ni filtres actuels. |
+| [fd6ef6d](https://github.com/LawnchairLauncher/lawnchair/commit/fd6ef6d2a73d628e9bf8a3230bb5497b85b49f9f) | feat(search): Add a setting to hide private space apps in search results (#7802) | Adapté | [6cb70573](https://github.com/bywilfried/Prime-launcher/commit/6cb70573fab33b311ecf93d6bf324a3692390e18) — Politique commune Android 15+, apps/raccourcis, tiroir, Prime Search, résultats groupés et fallback AOSP. Réglage partagé, masquage si verrouillé. Vérifier les transitions de verrouillage en cours de recherche sur appareil. |
 | [53be0e3](https://github.com/LawnchairLauncher/lawnchair/commit/53be0e37558b4cca36e2411b59a7f204d8811acd) | fix: Correct Leaf SVG path string (#7863) | Intégré | [d957a953](https://github.com/bywilfried/Prime-launcher/commit/d957a953963a9c06c20e64bc8728d46dc9fca6ce) — Correction du tracé SVG Leaf. Tests à valider. |
 | [79c9de0](https://github.com/LawnchairLauncher/lawnchair/commit/79c9de042b6c1b8052fc1ed5abddeaacf281bbe6) | fix(widgets): keep widgets after the launcher is recreated in the background (#7679) | Adapté | [457775cb](https://github.com/bywilfried/Prime-launcher/commit/457775cb86be24e7ac4b6f1d990f619b5bc08ea9) — Jeton start/stop, tag/focus/callback de création transférés, réinflation différée à l’attachement. Tests à valider. |
 | [cda15a6](https://github.com/LawnchairLauncher/lawnchair/commit/cda15a6842f7b1f6b85b76880876f6ff43fd814c) | fix: Don't crash when Google Search is turned on in two place at the same time (#7864) | Intégré | [d957a953](https://github.com/bywilfried/Prime-launcher/commit/d957a953963a9c06c20e64bc8728d46dc9fca6ce) — Identifiant et tag Google Search distincts pour le dock. Tests à valider. |
@@ -292,7 +292,7 @@ Lots appliqués : widgets/dossiers/stabilité, suggestions/quick launch, interfa
 
 ## Prochaine synchronisation
 
-1. Comparer les nouveaux commits à partir du dernier point upstream recensé (actuellement `b8504b85`) ; traiter en priorité les lignes **À intégrer** et **À adapter**. Les correctifs widgets 79c9de0, a7a8131 et c6fd054 sont portés ; valider en CI et sur appareil. Restent 61fbec7 et fd6ef6d. La prochaine fusion ours ne doit intervenir qu’après décision et mise à jour des références de portage.
+1. Comparer les nouveaux commits à partir du dernier point upstream recensé (actuellement `b8504b85`) ; traiter en priorité les lignes **À intégrer** et **À adapter**. Les correctifs widgets 79c9de0, a7a8131 et c6fd054 sont portés ; valider en CI et sur appareil. 61fbec7 et fd6ef6d sont également adaptés ; vérifier le défilement multi-profils et la recherche avec l’espace privé sur Android 15+. La prochaine fusion ours ne doit intervenir qu’après décision et mise à jour des références de portage.
 2. Examiner séparément les lignes reportées quand elles deviennent pertinentes, sans réimporter les changements justifiés comme intégrés/écartés.
 3. Inscrire la décision et la référence exacte du commit Prime pour chaque nouveau portage. Vérifier les fonctionnalités spécifiques de Prime, notamment les widgets, le tiroir, les formes de dossiers, Prime Search, les sauvegardes et Android 11+.
 4. Mettre à jour le point de référence après l'audit seulement. Si une nouvelle fusion `ours` est décidée, vérifier que l'arbre Git après la fusion correspond exactement à l'arbre Prime avant la fusion ; conserver les éléments encore en attente dans ce registre.
