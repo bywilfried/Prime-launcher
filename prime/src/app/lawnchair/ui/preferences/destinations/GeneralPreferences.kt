@@ -50,6 +50,7 @@ import app.lawnchair.ui.preferences.LocalPreferenceInteractor
 import app.lawnchair.ui.preferences.components.FontPreference
 import app.lawnchair.ui.preferences.components.NavigationActionPreference
 import app.lawnchair.ui.preferences.components.NotificationDotsPreference
+import app.lawnchair.ui.preferences.components.PrimeVisualStylePreference
 import app.lawnchair.ui.preferences.components.ThemePreference
 import app.lawnchair.ui.preferences.components.colorpreference.ColorContrastWarning
 import app.lawnchair.ui.preferences.components.colorpreference.ColorPreference
@@ -247,8 +248,11 @@ fun GeneralPreferences(modifier: Modifier = Modifier) {
                 destination = ThemeCustomization(),
                 subtitle = "Modifier les couleurs du thème sélectionné",
             )
+        }
+        PreferenceGroup(heading = stringResource(R.string.prime_visual_style_section)) {
+            PrimeVisualStylePreference()
             NavigationActionPreference(
-                label = stringResource(R.string.prime_glass_title),
+                label = stringResource(R.string.prime_glass_configure),
                 destination = app.lawnchair.ui.preferences.navigation.PrimeGlass,
                 subtitle = stringResource(R.string.prime_glass_summary),
             )

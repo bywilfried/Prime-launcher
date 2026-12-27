@@ -194,14 +194,14 @@ public class GlassDrawable extends GradientDrawable {
         if (config.getLiquidGlass()) {
             // A light frosted fill, so the glass reads bright over any wallpaper.
             mLumaPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            mLumaPaint.setColor(Color.argb(36, 255, 255, 255));
+            mLumaPaint.setColor(liquidWhite(36, config.getDepthIntensity()));
             mGlossPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             mGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             mGlowPaint.setStyle(Paint.Style.STROKE);
             // A faint edge line, not a border; the corners get a specular highlight on top.
             mRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             mRimPaint.setStyle(Paint.Style.STROKE);
-            mRimPaint.setColor(Color.argb(34, 255, 255, 255));
+            mRimPaint.setColor(liquidWhite(34, config.getRimIntensity()));
             mSpecPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             mSpecPaint.setStyle(Paint.Style.STROKE);
         } else {
@@ -941,6 +941,10 @@ public class GlassDrawable extends GradientDrawable {
         return mWallpaperOnly ? 1f : Color.alpha(mTintColor) / 255f * (mAlpha / 255f);
     }
 
+    private static int liquidWhite(int alpha, float intensity) {
+        return Color.argb(Math.round(alpha * intensity), 255, 255, 255);
+    }
+
     /**
      * Liquid glass on top of the blur, like iOS and HyperOS glass tiles: a light frosted fill, a
      * soft gloss at the top, a luminous band along the inside of the edge as if light bends
@@ -965,18 +969,18 @@ public class GlassDrawable extends GradientDrawable {
             float r = mBoundsF.right;
             float b = mBoundsF.bottom;
             mGlossPaint.setShader(new LinearGradient(l, t, l, t + mBoundsF.height() * 0.4f,
-                    Color.argb(34, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP));
+                    liquidWhite(34, mConfig.getReflectionIntensity()), Color.TRANSPARENT, Shader.TileMode.CLAMP));
             // The inner glow is a little brighter at the top, where light enters.
             mGlowPaint.setShader(new LinearGradient(l, t, l, b,
-                    Color.argb(64, 255, 255, 255), Color.argb(30, 255, 255, 255),
+                    liquidWhite(64, mConfig.getDepthIntensity()), liquidWhite(30, mConfig.getDepthIntensity()),
                     Shader.TileMode.CLAMP));
             // Speculars sit on the top-left and bottom-right corners and fade out along the edge,
             // sized by the short side so long pills don't turn into a white frame.
             float spec = min * 0.9f;
             mSpecPaint.setShader(new ComposeShader(
-                    new RadialGradient(l, t, spec, Color.argb(170, 255, 255, 255),
+                    new RadialGradient(l, t, spec, liquidWhite(170, mConfig.getReflectionIntensity()),
                             Color.TRANSPARENT, Shader.TileMode.CLAMP),
-                    new RadialGradient(r, b, spec, Color.argb(110, 255, 255, 255),
+                    new RadialGradient(r, b, spec, liquidWhite(110, mConfig.getReflectionIntensity()),
                             Color.TRANSPARENT, Shader.TileMode.CLAMP),
                     PorterDuff.Mode.ADD));
         }

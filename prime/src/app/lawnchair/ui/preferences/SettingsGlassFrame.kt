@@ -75,10 +75,12 @@ internal fun settingsGlassLayer(color: Color): Color {
 }
 
 @Composable
-internal fun settingsGlassRim(modifier: Modifier, shape: Shape): Modifier =
-    if (LocalSettingsGlass.current?.liquidGlass == true) {
-        modifier.border(0.75.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f), shape)
+internal fun settingsGlassRim(modifier: Modifier, shape: Shape): Modifier {
+    val glass = LocalSettingsGlass.current ?: return modifier
+    return if (glass.liquidGlass && glass.rimIntensity > 0f) {
+        modifier.border(0.75.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f * glass.rimIntensity), shape)
     } else modifier
+}
 
 /** Keep text in floating windows readable; their own windows cannot sample Compose page content
  * on Android 11. The wallpaper is blurred once, not separately behind every settings item. */

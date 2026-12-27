@@ -1270,8 +1270,8 @@
     <string name="prime_restore_app_missing">App or shortcut unavailable. Reinstall the app to restore it.</string>
     <string name="prime_restore_widget_missing">Widget unavailable. Reinstall its app to restore it.</string>
     <string name="prime_restore_widget_placeholder">Widget unavailable: %1$s</string>
-    <string name="prime_glass_title">Glass &amp; blur</string>
-    <string name="prime_glass_summary">Frosted glass across the launcher</string>
+    <string name="prime_glass_title">Glass effects</string>
+    <string name="prime_glass_summary">Surfaces, blur and glass appearance</string>
     <string name="prime_glass_enable">Enable glass effects</string>
     <string name="prime_glass_permission">Allow wallpaper access</string>
     <string name="prime_glass_permission_summary">On devices without native window blur, a static wallpaper and permission enable the fallback. Without either, the original backgrounds are kept.</string>
@@ -1290,8 +1290,17 @@
     <string name="prime_glass_settings_summary">Frosted settings pages, cards and menus. Uses the blurred wallpaper when available.</string>
     <string name="prime_glass_sheets">Settings sheets</string>
     <string name="prime_glass_wallpaper">Home wallpaper</string>
-    <string name="prime_glass_style">Glass style</string>
+    <string name="prime_glass_style">Appearance</string>
     <string name="prime_glass_liquid">Liquid glass</string>
     <string name="prime_glass_liquid_summary">Adds glossy highlights and a luminous rim. Optical effects vary with the device.</string>
     <string name="prime_glass_texture">Grain texture</string>
+    <string name="prime_color_theme">Color theme</string>
+    <string name="prime_visual_style_section">Visual effects</string>
+    <string name="prime_visual_style">Visual style</string>
+    <string name="prime_visual_classic">Classic</string>
+    <string name="prime_visual_frosted">Frosted glass</string>
+    <string name="prime_glass_configure">Configure glass effects</string>
+    <string name="prime_glass_reflections">Reflections</string>
+    <string name="prime_glass_rim">Luminous edge intensity</string>
+    <string name="prime_glass_depth">Depth effect</string>
 </resources>

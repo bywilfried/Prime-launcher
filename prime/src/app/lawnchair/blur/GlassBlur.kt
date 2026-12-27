@@ -82,6 +82,9 @@ data class GlassBlurConfig(
     val maxOpacity: Float,
     val liquidGlass: Boolean,
     val textureIntensity: Float,
+    val reflectionIntensity: Float = 1f,
+    val rimIntensity: Float = 1f,
+    val depthIntensity: Float = 1f,
 )
 
 fun PreferenceManager.isGlassSurfaceEnabled(surface: GlassSurface): Boolean = when (surface) {
@@ -215,6 +218,9 @@ fun PreferenceManager.glassConfigFor(surface: GlassSurface): GlassBlurConfig? {
         maxOpacity = primeGlassTint.get().coerceIn(10, 90) / 100f,
         liquidGlass = primeGlassLiquid.get(),
         textureIntensity = primeGlassTexture.get().coerceIn(0, 40) / 100f,
+        reflectionIntensity = primeGlassReflections.get().coerceIn(0, 100) / 100f,
+        rimIntensity = primeGlassRim.get().coerceIn(0, 100) / 100f,
+        depthIntensity = primeGlassDepth.get().coerceIn(0, 100) / 100f,
     )
 }
 
@@ -239,12 +245,18 @@ fun rememberGlassConfig(surface: GlassSurface): GlassBlurConfig? {
     val maxOpacity = prefs.primeGlassTint.getAdapter().state.value
     val liquid = prefs.primeGlassLiquid.getAdapter().state.value
     val texture = prefs.primeGlassTexture.getAdapter().state.value
+    val reflections = prefs.primeGlassReflections.getAdapter().state.value
+    val rim = prefs.primeGlassRim.getAdapter().state.value
+    val depth = prefs.primeGlassDepth.getAdapter().state.value
     if (!isGlassBlurSupported || !enabled || !surfaceEnabled) return null
     return GlassBlurConfig(
         radiusDp = radius.coerceIn(4, 48),
         maxOpacity = maxOpacity.coerceIn(10, 90) / 100f,
         liquidGlass = liquid,
         textureIntensity = texture.coerceIn(0, 40) / 100f,
+        reflectionIntensity = reflections.coerceIn(0, 100) / 100f,
+        rimIntensity = rim.coerceIn(0, 100) / 100f,
+        depthIntensity = depth.coerceIn(0, 100) / 100f,
     )
 }
 
@@ -269,13 +281,13 @@ fun Modifier.glassBlur(
         this.progress = progress()
         if (cornerRadius > 0.dp) cornerRadius(cornerRadius)
         if (config.liquidGlass) {
-            saturation = 1.3f
+            saturation = 1f + 0.3f * config.depthIntensity
             glass(
-                refraction = 14.dp,
+                refraction = 14.dp * config.depthIntensity,
                 edgeWidth = 20.dp,
-                dispersion = 0.35f,
-                highlight = 0.8f,
-                gloss = 0.16f,
+                dispersion = 0.35f * config.depthIntensity,
+                highlight = 0.8f * config.rimIntensity,
+                gloss = 0.16f * config.reflectionIntensity,
             )
         }
     }

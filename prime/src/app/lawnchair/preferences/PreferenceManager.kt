@@ -215,6 +215,10 @@ class PreferenceManager @Inject constructor(
     val primeGlassWallpaper = BoolPref("pref_prime_glass_wallpaper", false, recreate)
     val primeGlassLiquid = BoolPref("pref_prime_glass_liquid", false, recreate)
     val primeGlassTexture = IntPref("pref_prime_glass_texture", 0, recreate)
+    // 100% preserves the original Liquid Glass appearance on existing installations.
+    val primeGlassReflections = IntPref("pref_prime_glass_reflections", 100, recreate)
+    val primeGlassRim = IntPref("pref_prime_glass_rim", 100, recreate)
+    val primeGlassDepth = IntPref("pref_prime_glass_depth", 100, recreate)
     val enableWallpaperBlur = BoolPref("pref_enableWallpaperBlur", false, recreate)
     val wallpaperBlur = IntPref("pref_wallpaperBlur", 25, recreate)
     val wallpaperBlurFactorThreshold = FloatPref("pref_wallpaperBlurFactor", 3.0F, recreate)

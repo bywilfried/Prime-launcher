@@ -904,8 +904,8 @@
     <string name="prime_restore_app_missing">Application ou raccourci indisponible. Réinstallez l’application pour le retrouver.</string>
     <string name="prime_restore_widget_missing">Widget indisponible. Réinstallez son application pour le retrouver.</string>
     <string name="prime_restore_widget_placeholder">Widget indisponible : %1$s</string>
-    <string name="prime_glass_title">Verre et flou</string>
-    <string name="prime_glass_summary">Verre dépoli dans le lanceur</string>
+    <string name="prime_glass_title">Effets de verre</string>
+    <string name="prime_glass_summary">Surfaces, flou et apparence du verre</string>
     <string name="prime_glass_enable">Activer les effets de verre</string>
     <string name="prime_glass_permission">Autoriser l’accès au fond d’écran</string>
     <string name="prime_glass_permission_summary">Sur les appareils sans flou natif, un fond fixe et cette autorisation permettent le rendu de secours. Sinon, les arrière-plans d’origine sont conservés.</string>
@@ -924,8 +924,17 @@
     <string name="prime_glass_settings_summary">Effet verre sur les pages, les cartes et les menus de paramètres. Utilise le fond d’écran flouté lorsqu’il est disponible.</string>
     <string name="prime_glass_sheets">Fenêtres de paramètres</string>
     <string name="prime_glass_wallpaper">Fond d’écran</string>
-    <string name="prime_glass_style">Style du verre</string>
+    <string name="prime_glass_style">Apparence</string>
     <string name="prime_glass_liquid">Verre liquide</string>
     <string name="prime_glass_liquid_summary">Ajoute des reflets brillants et un contour lumineux. Les effets optiques varient selon l’appareil.</string>
     <string name="prime_glass_texture">Texture granuleuse</string>
+    <string name="prime_color_theme">Thème de couleurs</string>
+    <string name="prime_visual_style_section">Effets visuels</string>
+    <string name="prime_visual_style">Style visuel</string>
+    <string name="prime_visual_classic">Classique</string>
+    <string name="prime_visual_frosted">Verre dépoli</string>
+    <string name="prime_glass_configure">Configurer les effets de verre</string>
+    <string name="prime_glass_reflections">Reflets</string>
+    <string name="prime_glass_rim">Intensité des bordures lumineuses</string>
+    <string name="prime_glass_depth">Effet de profondeur</string>
 </resources>
