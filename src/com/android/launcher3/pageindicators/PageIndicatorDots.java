@@ -234,14 +234,7 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
             float scrollPerPage = (float) totalScroll / (mNumPages - 1);
             float position = currentScroll / scrollPerPage;
 
-            if (mIsMoveAnimationQueued) {
-                mCurrentPosition = position;
-                // For jump animations, wait until we have scrolled to within 1 page away from the
-                // final destination to start the animation. This has the effect of a smooth delay.
-                if (Math.abs(mActivePage - position) <= 1) {
-                    animateToPosition(mActivePage);
-                }
-            } else if (mAnimator == null) {
+            if (mAnimator == null) {
                 // mLastPosition is used to determine which dots should be growing / shrinking.
                 // Update it when the scroll moves pages. Fling animations also update mLastPosition
                 if (Math.abs(mLastPosition - position) > 1) {
@@ -249,8 +242,15 @@ public class PageIndicatorDots extends View implements Insettable, PageIndicator
                 }
                 mFinalPosition = mLastPosition + (position > mLastPosition ? 1 : -1);
 
-                // Just show current position if slow scroll. Otherwise, fling animation is going
+                // The property invalidates the view and outline even while a snap is queued.
                 CURRENT_POSITION.set(this, position);
+                if (mIsMoveAnimationQueued && Math.abs(mActivePage - position) <= 1) {
+                    if (Float.compare(position, mActivePage) == 0) {
+                        mIsMoveAnimationQueued = false;
+                    } else {
+                        animateToPosition(mActivePage);
+                    }
+                }
             }
 
             float delta = Math.abs((int) position - position);

@@ -1,6 +1,6 @@
 # Suivi des commits upstream — Prime Launcher
 
-Dernière mise à jour : **27 décembre 2026**, audit complémentaire des 23 commits et portage de 20 correctifs (contrôles statiques, compilation à valider).
+Dernière mise à jour : **27 décembre 2026**, audit complémentaire des 23 commits et portage de 21 correctifs et vérification de cinq anciens correctifs P1 déjà présents (contrôles statiques, compilation à valider).
 
 Source : [LawnchairLauncher/lawnchair, branche 16-dev](https://github.com/LawnchairLauncher/lawnchair/tree/16-dev).
 
@@ -10,7 +10,7 @@ Source : [LawnchairLauncher/lawnchair, branche 16-dev](https://github.com/Lawnch
 - Audit initial du 26 décembre : `ff5bdec9e6d32d695da5bb885adbbefdf2a926dc` (205 commits recensés).
 - Dernier lot complémentaire : `37dbad5ceda5b88551410c77a24cae12fd2dcdc5` (6 commits examinés).
 - Point de référence de la fusion `ours` : `37dbad5ceda5b88551410c77a24cae12fd2dcdc5` (211 commits recensés au total).
-- Dernier upstream observé : `b8504b85a5074803a3e0d05ec7c210748c16de30` (23 commits postérieurs au checkpoint précédent, audités ci-dessous ; 20 portés, pas de nouvelle fusion ours).
+- Dernier upstream observé : `b8504b85a5074803a3e0d05ec7c210748c16de30` (23 commits postérieurs au checkpoint précédent, audités ci-dessous ; 21 portés, pas de nouvelle fusion ours).
 - État Prime avant ajout du registre : `1ed1733f502eb580e943b54cc7cd0162cee87c30` sur `dev/next-version`.
 
 La fusion `ours` enregistre une relation historique avec l'upstream sans importer ses fichiers. Elle **ne signifie pas** que les 211 changements ont été tous implémentés. Les adaptations partielles, décisions reportées et incertitudes restent visibles ici, même si GitHub ne les affiche plus comme commits de retard. Aucun changement de code upstream ne doit être déduit du seul compteur ahead/behind.
@@ -32,20 +32,20 @@ Les références de portage sont des preuves d'historique, pas une validation in
 ## Bilan
 
 - **Intégré** : 57
-- **Adapté** : 25
-- **Déjà présent** : 8
+- **Adapté** : 26
+- **Déjà présent** : 13
 - **Écarté** : 10
-- **Reporté** : 80
-- **À confirmer / reporté** : 54
+- **Reporté** : 79
+- **À confirmer / reporté** : 49
 - **À intégrer** : 0
 - **À adapter** : 0
 - **Nouveau** : 0
 
 ## Audit complémentaire — 23 commits postérieurs au checkpoint
 
-Comparaison statique des patches Lawnchair et du code Prime à `bed6907460af01877958a679cbdbd634d8981a41`. 20 portages recommandés : 20 appliqués, 2 reportés et 1 écarté. Contrôles de différences et XML effectués ; compilation et tests matériels non effectués. Le compteur GitHub reste à 23 behind tant que le checkpoint n'avance pas.
+Comparaison statique des patches Lawnchair et du code Prime à `bed6907460af01877958a679cbdbd634d8981a41`. 21 portages recommandés : 21 appliqués, 1 reporté et 1 écarté. Contrôles de différences et XML effectués ; compilation et tests matériels non effectués. Le compteur GitHub reste à 23 behind tant que le checkpoint n'avance pas.
 
-Lots appliqués : widgets/dossiers/stabilité, suggestions/quick launch, interface et compatibilité. Les deux portages restants touchent à la mémorisation par onglet et à la confidentialité de tous les chemins Prime Search ; ils requièrent un audit spécifique.
+Lots appliqués : widgets/dossiers/stabilité, suggestions/quick launch, interface et compatibilité. Les deux portages concernant la mémorisation par onglet et la confidentialité de Prime Search sont adaptés. Le correctif des indicateurs de pages est désormais adapté également.
 
 | Commit upstream | Objet | Statut | Décision / référence Prime |
 |---|---|---|---|
@@ -63,7 +63,7 @@ Lots appliqués : widgets/dossiers/stabilité, suggestions/quick launch, interfa
 | [e138918](https://github.com/LawnchairLauncher/lawnchair/commit/e138918b5f030516127307b254cece64a7552b84) | fix(smartspace): restore Persian At a Glance date order (#7754) | Intégré | [d957a953](https://github.com/bywilfried/Prime-launcher/commit/d957a953963a9c06c20e64bc8728d46dc9fca6ce) — Formats persans et ressources non traduisibles. Tests à valider. |
 | [2c569f6](https://github.com/LawnchairLauncher/lawnchair/commit/2c569f691f6c46d07cde23023b1c66db02ff1f16) | fix(popup): Don't keep the wallpaper quick picker in memory after the menu is closed (#7797) | Adapté | [d957a953](https://github.com/bywilfried/Prime-launcher/commit/d957a953963a9c06c20e64bc8728d46dc9fca6ce) — Sélection stable par id et casts sûrs ; dispose() Prime conservé. Tests à valider. |
 | [fc73254](https://github.com/LawnchairLauncher/lawnchair/commit/fc732545e2c6016c50650179014f4fe03dfe5a02) | fix: mark the first rendered search result as quick launch (#7200) | Adapté | [0b688f9d](https://github.com/bywilfried/Prime-launcher/commit/0b688f9d10812563200f164dcaab585e7d729ddd) — Filtre commun pour le quick launch et le rendu, exception des raccourcis web Prime conservée. Tests à valider. |
-| [0f239eb](https://github.com/LawnchairLauncher/lawnchair/commit/0f239eb6fc061a61acea0fffa057093cacb4ade2) | fix(workspace): restore infinite scroll page indicator dots animation (#7593) | Reporté | PagedView utilise sa propre logique isWrapScrolling/mSavedMinScroll, contrairement au patch récent getWrapOverscroll. PageIndicatorDots présente le chemin d’animation queued, mais éviter de changer le comportement de défilement existant sans reproduction ; adapter uniquement si le saut/gel des points est constaté. |
+| [0f239eb](https://github.com/LawnchairLauncher/lawnchair/commit/0f239eb6fc061a61acea0fffa057093cacb4ade2) | fix(workspace): restore infinite scroll page indicator dots animation (#7593) | Adapté | PagedView.getScrollForPageIndicator interpole dans les bornes sauvegardées pendant le wrap ; PageIndicatorDots actualise la propriété CURRENT_POSITION même si une animation est en attente. Aucun changement de translation des pages, durée de swipe, fond d’écran ou couleurs Prime. Simulation de 2222 positions de défilement dans les deux sens ; CI et tests sur appareil à valider. |
 | [fd6ef6d](https://github.com/LawnchairLauncher/lawnchair/commit/fd6ef6d2a73d628e9bf8a3230bb5497b85b49f9f) | feat(search): Add a setting to hide private space apps in search results (#7802) | Adapté | [6cb70573](https://github.com/bywilfried/Prime-launcher/commit/6cb70573fab33b311ecf93d6bf324a3692390e18) — Politique commune Android 15+, apps/raccourcis, tiroir, Prime Search, résultats groupés et fallback AOSP. Réglage partagé, masquage si verrouillé. Vérifier les transitions de verrouillage en cours de recherche sur appareil. |
 | [53be0e3](https://github.com/LawnchairLauncher/lawnchair/commit/53be0e37558b4cca36e2411b59a7f204d8811acd) | fix: Correct Leaf SVG path string (#7863) | Intégré | [d957a953](https://github.com/bywilfried/Prime-launcher/commit/d957a953963a9c06c20e64bc8728d46dc9fca6ce) — Correction du tracé SVG Leaf. Tests à valider. |
 | [79c9de0](https://github.com/LawnchairLauncher/lawnchair/commit/79c9de042b6c1b8052fc1ed5abddeaacf281bbe6) | fix(widgets): keep widgets after the launcher is recreated in the background (#7679) | Adapté | [457775cb](https://github.com/bywilfried/Prime-launcher/commit/457775cb86be24e7ac4b6f1d990f619b5bc08ea9) — Jeton start/stop, tag/focus/callback de création transférés, réinflation différée à l’attachement. Tests à valider. |
@@ -72,6 +72,10 @@ Lots appliqués : widgets/dossiers/stabilité, suggestions/quick launch, interfa
 | [c6fd054](https://github.com/LawnchairLauncher/lawnchair/commit/c6fd054b5069b89bc2428a86650117bcdbec0493) | fix: Serialise lifecycle calls in LawnchairWidgetHolder (#7865) | Adapté | [457775cb](https://github.com/bywilfried/Prime-launcher/commit/457775cb86be24e7ac4b6f1d990f619b5bc08ea9) — Lifecycle sérialisé ; pas d’écriture mViews dans tous les holders ni de changement du contrat Factory. Tests à valider. |
 | [fe4b7b5](https://github.com/LawnchairLauncher/lawnchair/commit/fe4b7b5c39e7bcf866d424223369b28adb41ba2f) | fix: Keep enum class (#7867) | Intégré | [d957a953](https://github.com/bywilfried/Prime-launcher/commit/d957a953963a9c06c20e64bc8728d46dc9fca6ce) — Règle R8 enum values/valueOf. Tests à valider. |
 | [b8504b8](https://github.com/LawnchairLauncher/lawnchair/commit/b8504b85a5074803a3e0d05ec7c210748c16de30) | fix: Handle when LawnchairApp is null (#7868) | Adapté | [457775cb](https://github.com/bywilfried/Prime-launcher/commit/457775cb86be24e7ac4b6f1d990f619b5bc08ea9) — Résolution nullable pour les appels sensibles ; ancien contrat et ordre de migration/restauration Prime conservés. Pas de LauncherDbMigration upstream. Tests à valider. |
+
+## Audit complémentaire des anciens P1
+
+Cinq des six correctifs P1 précédemment non confirmés sont déjà couverts fonctionnellement (voir entrées ci-dessous). `b66d36f` concerne le sous-module SystemUI : reste à confirmer dans la version de bibliothèques effectivement embarquée ; aucun changement de sous-module effectué.
 
 ## Historique audité jusqu’au point de référence
 
@@ -101,7 +105,7 @@ Lots appliqués : widgets/dossiers/stabilité, suggestions/quick launch, interfa
 | [75515f2](https://github.com/LawnchairLauncher/lawnchair/commit/75515f2c1b657eae7ae9a691e92f07fa39a1fd6f) | fix(i18n): plurals for relative times, two hardcoded strings (#7411) | À confirmer / reporté | P2 — adapter au fork. Décision finale de portage non documentée par SHA ; ne pas assimiler à intégré. |
 | [d6f0bbc](https://github.com/LawnchairLauncher/lawnchair/commit/d6f0bbcea9ca2a7b361a8201f5a40e9c2a0dffa9) | fix(search): stop double-encoding web suggestion queries (#7389) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. |
 | [99d015f](https://github.com/LawnchairLauncher/lawnchair/commit/99d015f1217fa20e3e845b9701182d20ce0bfc3b) | fix(folder): keep the folder settings' defaults from the grid option (#7406) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. |
-| [20b3447](https://github.com/LawnchairLauncher/lawnchair/commit/20b34479c29882a07f79479a4ea3bc965b206d71) | fix(fold): keep dock icons that don't fit the cover dock instead of deleting them (#7403) | À confirmer / reporté | P1 — correctif à porter. Décision finale de portage non documentée par SHA ; ne pas assimiler à intégré. |
+| [20b3447](https://github.com/LawnchairLauncher/lawnchair/commit/20b34479c29882a07f79479a4ea3bc965b206d71) | fix(fold): keep dock icons that don't fit the cover dock instead of deleting them (#7403) | Déjà présent | Gardes de bornes dans les deux migrations de grille et conservation des items dock hors capacité dans LoaderCursor ; vérifié statiquement dans Prime. |
 | [5c19792](https://github.com/LawnchairLauncher/lawnchair/commit/5c1979227e41a0e1d25a0d7f28e70f90fa6b4ead) | fix(fold): keep the device type stable across folds (#7402) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. |
 | [59b6009](https://github.com/LawnchairLauncher/lawnchair/commit/59b60098b2b22239c8551bd5d12f5655654bc583) | fix(grid): apply the icon size setting on responsive grids (#7407) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. |
 | [3974765](https://github.com/LawnchairLauncher/lawnchair/commit/3974765ea96d083eef23af8445f0d4c04d502ac6) | fix(drawer): update the search bar padding when the device profile changes (#7405) | À confirmer / reporté | P2 — adapter au fork. Décision finale de portage non documentée par SHA ; ne pas assimiler à intégré. |
@@ -143,7 +147,7 @@ Lots appliqués : widgets/dossiers/stabilité, suggestions/quick launch, interfa
 | [8429fbe](https://github.com/LawnchairLauncher/lawnchair/commit/8429fbe09dca7a5e087916710ac0535d3fd948bb) | fix: Crash in SettingsCache.onChange for unreadable hidden keys (#7452) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. |
 | [b396f41](https://github.com/LawnchairLauncher/lawnchair/commit/b396f41c24d1c8a271d5767fcadeff8229df32c7) | chore(deps): update plugin google-ksp to v2.3.13 (#7465) | Reporté | Dépendances à vérifier séparément avec les variantes Prime, F-Droid et Android 11. |
 | [f84b9e3](https://github.com/LawnchairLauncher/lawnchair/commit/f84b9e356413c40de741d9a990eb88fa702540d2) | New Crowdin translations by GitHub Action (#7470) | Reporté | Traductions Lawnchair non importées en bloc ; chaînes Prime et nouvelles options à préserver. |
-| [f6ee1d9](https://github.com/LawnchairLauncher/lawnchair/commit/f6ee1d9b3cf4bb027356a651216c9c3fbfd74967) | fix: Handle missing themed icon drawables (#7466) | À confirmer / reporté | P1 — correctif à porter. Décision finale de portage non documentée par SHA ; ne pas assimiler à intégré. |
+| [f6ee1d9](https://github.com/LawnchairLauncher/lawnchair/commit/f6ee1d9b3cf4bb027356a651216c9c3fbfd74967) | fix: Handle missing themed icon drawables (#7466) | Déjà présent | LawnchairIconProvider Prime utilise runCatching/getOrNull, fallback base/native et lecture calendrier par jour ; vérifié statiquement. |
 | [849fec9](https://github.com/LawnchairLauncher/lawnchair/commit/849fec9ef67459eb570ac4178adc7853bd678032) | feat: QoL improvement to suspend application usage (#7338) | À confirmer / reporté | P2 — adapter au fork. Décision finale de portage non documentée par SHA ; ne pas assimiler à intégré. |
 | [ff03721](https://github.com/LawnchairLauncher/lawnchair/commit/ff037218d4769e362d77b3d7a8db01d63b4eead4) | fix(deps): update dependency net.bytebuddy:byte-buddy-agent to v1.18.17-jdk5 (#7476) | Reporté | Dépendances à vérifier séparément avec les variantes Prime, F-Droid et Android 11. |
 | [ce6c413](https://github.com/LawnchairLauncher/lawnchair/commit/ce6c4132a7b3ed699ffbdbb4ef1460c0c840f21d) | fix(deps): update dependency net.bytebuddy:byte-buddy to v1.18.17-jdk5 (#7475) | Reporté | Dépendances à vérifier séparément avec les variantes Prime, F-Droid et Android 11. |
@@ -159,7 +163,7 @@ Lots appliqués : widgets/dossiers/stabilité, suggestions/quick launch, interfa
 | [b66d36f](https://github.com/LawnchairLauncher/lawnchair/commit/b66d36f8cfde6fe7d65e94f4252b16cbe92a1f48) | fix: HW bitmaps copied to SW before placed inside adaptive icons (#7496) | À confirmer / reporté | P1 — correctif à porter. Décision finale de portage non documentée par SHA ; ne pas assimiler à intégré. |
 | [448f542](https://github.com/LawnchairLauncher/lawnchair/commit/448f542eac09f0c5afa575d1dd2580298fdcedb7) | chore(deps): update agp to v9.5.1 (#7498) | Reporté | Dépendances à vérifier séparément avec les variantes Prime, F-Droid et Android 11. |
 | [fcbf433](https://github.com/LawnchairLauncher/lawnchair/commit/fcbf433f39c88e96f4fdf18d9c795a3480939730) | fix(folder): crash when opening a folder with an empty preview (#7482) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. |
-| [2b719d5](https://github.com/LawnchairLauncher/lawnchair/commit/2b719d513439bd21fb4fd166caccc157dd8e9b4c) | fix(notification): NPE when the listener disconnects before connecting (#7483) | À confirmer / reporté | P1 — correctif à porter. Décision finale de portage non documentée par SHA ; ne pas assimiler à intégré. |
+| [2b719d5](https://github.com/LawnchairLauncher/lawnchair/commit/2b719d513439bd21fb4fd166caccc157dd8e9b4c) | fix(notification): NPE when the listener disconnects before connecting (#7483) | Déjà présent | NotificationListener.onListenerDisconnected protège déjà mSettingsCache avant unregister et conserve l’historique Prime. |
 | [bf784dc](https://github.com/LawnchairLauncher/lawnchair/commit/bf784dc6fb0e33b781a40f3acce52e576adaf508) | fix: survive a missing restriction bypass native library (#7484) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. |
 | [94b3667](https://github.com/LawnchairLauncher/lawnchair/commit/94b36676fdfeb372c7caea65c340b9136ddff712) | chore(deps): update gradle to v9.9.0 (#7503) | Reporté | Dépendances à vérifier séparément avec les variantes Prime, F-Droid et Android 11. |
 | [aeb92c1](https://github.com/LawnchairLauncher/lawnchair/commit/aeb92c164b4e78258dc3677fc0f470a70ff394ce) | fix(bugreport): prevent the launcher from hanging after a crash (#7499) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. |
@@ -181,7 +185,7 @@ Lots appliqués : widgets/dossiers/stabilité, suggestions/quick launch, interfa
 | [0613b9b](https://github.com/LawnchairLauncher/lawnchair/commit/0613b9b03f1ca335dc5ffb6f87b6c979f9342ca7) | chore(deps): update plugin google-ksp to v2.3.14 (#7539) | Reporté | Dépendances à vérifier séparément avec les variantes Prime, F-Droid et Android 11. |
 | [35ff6e7](https://github.com/LawnchairLauncher/lawnchair/commit/35ff6e72213b5c74b36e26f6b17dd859d32107f8) | New Crowdin translations by GitHub Action (#7543) | Reporté | Traductions Lawnchair non importées en bloc ; chaînes Prime et nouvelles options à préserver. |
 | [50e910b](https://github.com/LawnchairLauncher/lawnchair/commit/50e910b1b9fbf5790e619f2136f27debd1ec09a4) | fix(wallpaper): use One UI seed color when WallpaperColors is unavailable (#7522) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. |
-| [d2f0c66](https://github.com/LawnchairLauncher/lawnchair/commit/d2f0c664475a17aa9eae3839f709bda9af133ce3) | fix: Don't query widget info that came with S on older devices (#7544) | À confirmer / reporté | P1 — correctif à porter. Décision finale de portage non documentée par SHA ; ne pas assimiler à intégré. |
+| [d2f0c66](https://github.com/LawnchairLauncher/lawnchair/commit/d2f0c664475a17aa9eae3839f709bda9af133ce3) | fix: Don't query widget info that came with S on older devices (#7544) | Déjà présent | QuickstepWidgetPickerActivity protège maxResizeWidth/Height avec ATLEAST_S ; WorkspaceItemProcessor protège les champs API 31. Vérifié statiquement. |
 | [ef2e1b9](https://github.com/LawnchairLauncher/lawnchair/commit/ef2e1b90ec5d05b47b972c1ec39727ec02369427) | fix(deps): update dependency com.android.tools.studio.leakcanary:leakcanary to v1.1.0 (#7556) | Reporté | Dépendances à vérifier séparément avec les variantes Prime, F-Droid et Android 11. |
 | [be77137](https://github.com/LawnchairLauncher/lawnchair/commit/be771376432721d17a2fe4e0988a9773f13531fc) | fix(deps): update dependency com.google.errorprone:error_prone_annotations to v2.53.0 (#7557) | Reporté | Dépendances à vérifier séparément avec les variantes Prime, F-Droid et Android 11. |
 | [78fc712](https://github.com/LawnchairLauncher/lawnchair/commit/78fc712160ff1be47bb8ba82e8f69b58a30804c5) | fix: Implement close in HeadlessWidgetsManager (#7555) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. |
@@ -259,7 +263,7 @@ Lots appliqués : widgets/dossiers/stabilité, suggestions/quick launch, interfa
 | [e4b8835](https://github.com/LawnchairLauncher/lawnchair/commit/e4b88352a54e2f9a3acf829e4a027f0bdd468d04) | chore: Fix closing tag in telegram changelog | Écarté | Métadonnées/CI du dépôt d’origine, non retenues dans ce cycle pour préserver le packaging Prime. |
 | [bc9e1a6](https://github.com/LawnchairLauncher/lawnchair/commit/bc9e1a66451685a14a92bba948239618b72f6d5d) | fix: Don't check APM on pre-Q build (#7765) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. |
 | [c8de9ee](https://github.com/LawnchairLauncher/lawnchair/commit/c8de9ee4bba9ed23702804e5cef4fb85ea11e5da) | refactor: Move BlendMode to BlendModeCompat (#7766) | À confirmer / reporté | Reporter / vérifier utilité. Décision finale de portage non documentée par SHA ; ne pas assimiler à intégré. |
-| [d6c9a1e](https://github.com/LawnchairLauncher/lawnchair/commit/d6c9a1eb75e10aad4b462cb05027fca5bc850c69) | fix: Don't crash when workspace page is missing during hotseat edu (#7768) | À confirmer / reporté | P1 — correctif à porter. Décision finale de portage non documentée par SHA ; ne pas assimiler à intégré. |
+| [d6c9a1e](https://github.com/LawnchairLauncher/lawnchair/commit/d6c9a1eb75e10aad4b462cb05027fca5bc850c69) | fix: Don't crash when workspace page is missing during hotseat edu (#7768) | Déjà présent | HotseatEduController utilise les identifiants réels de pages, ignore écrans manquants/négatifs et protège la première page ; vérifié statiquement. |
 | [306beec](https://github.com/LawnchairLauncher/lawnchair/commit/306beeca4301376d23b2ebbd7e26d96085991739) | fix: Make db cleanup more reliable when the active workspace db changed (#7769) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. |
 | [f20ce8c](https://github.com/LawnchairLauncher/lawnchair/commit/f20ce8cf9b543614b6566513c9cd09be5bd591ae) | fix: Remember appwidget binding in LawnchairWidgetHolder.kt (#7771) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. |
 | [09a52b4](https://github.com/LawnchairLauncher/lawnchair/commit/09a52b453c5bfce030ef4b70e759f845fec2ab7f) | fix(allapps): align suggested apps with the app list (#7709) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. |

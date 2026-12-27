@@ -1886,12 +1886,18 @@ public abstract class PagedView<T extends View & PageIndicator> extends ViewGrou
         if (onePageDistance == 0) {
             return scroll;
         }
-        int totalRange = computeMaxScroll() + onePageDistance;
+        // Interpolate across the real page range, not the temporary translated page.
+        // The indicator must stay within its markers throughout the wrap in either direction.
+        int scrollRange = mSavedMaxScroll - mSavedMinScroll;
         if (scroll > mSavedMaxScroll) {
-            return scroll - totalRange;
+            float progress = (float) (scroll - mSavedMaxScroll) / onePageDistance;
+            return Utilities.boundToRange(Math.round(mSavedMaxScroll - progress * scrollRange),
+                    mSavedMinScroll, mSavedMaxScroll);
         }
         if (scroll < mSavedMinScroll) {
-            return scroll + totalRange;
+            float progress = (float) (mSavedMinScroll - scroll) / onePageDistance;
+            return Utilities.boundToRange(Math.round(mSavedMinScroll + progress * scrollRange),
+                    mSavedMinScroll, mSavedMaxScroll);
         }
         return scroll;
     }
