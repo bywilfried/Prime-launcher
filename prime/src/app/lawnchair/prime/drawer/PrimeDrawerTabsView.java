@@ -46,6 +46,8 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Set;
 
+import app.lawnchair.blur.GlassSurface;
+import app.lawnchair.theme.blur.BlurTokens;
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.preferences2.PreferenceManager2;
 import app.lawnchair.ui.preferences.PreferenceActivity;
@@ -403,16 +405,45 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
                         + " resolved=" + String.format("#%08X", resolvedColor));
     }
 
+    /** Tint over the drawer's already blurred background, not a second blur surface. */
+    private static final class PillBackground extends GradientDrawable {
+        private final int originalColor;
+
+        PillBackground(int color, float radius) {
+            originalColor = color;
+            setShape(GradientDrawable.RECTANGLE);
+            setCornerRadius(radius);
+        }
+
+        void refreshGlass(Context context) {
+            int color = BlurTokens.glassLayerColor(context, GlassSurface.DRAWER, originalColor);
+            if (getColor() == null || getColor().getDefaultColor() != color) {
+                setColor(color);
+            }
+        }
+    }
+
+    /** Update existing pills without interrupting taps, dragging or animated tab selection. */
+    public void refreshGlassLayers() {
+        for (int i = 0; i < mTabsContainer.getChildCount(); i++) {
+            if (mTabsContainer.getChildAt(i).getBackground() instanceof PillBackground) {
+                ((PillBackground) mTabsContainer.getChildAt(i).getBackground())
+                        .refreshGlass(getContext());
+            }
+        }
+    }
+
     private static class PillStyle {
-        final GradientDrawable background;
+        final PillBackground background;
         final int textColor;
 
-        PillStyle(GradientDrawable background, int textColor) {
+        PillStyle(PillBackground background, int textColor) {
             this.background = background;
             this.textColor = textColor;
         }
 
         void apply(TextView pill) {
+            background.refreshGlass(pill.getContext());
             pill.setTextColor(textColor);
             pill.setBackground(background);
         }
@@ -420,9 +451,6 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
 
     private PillStyle createPillStyle(boolean selected, @Nullable Integer selectedColor,
             String tabId, boolean recordDebug) {
-        GradientDrawable background = new GradientDrawable();
-        background.setShape(GradientDrawable.RECTANGLE);
-        background.setCornerRadius(dp(16));
         int color;
         if (selected) {
             Integer modeTabColor = resolveModeTabColor();
@@ -433,8 +461,8 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
         } else {
             color = resolveInactiveTabColor();
         }
-        background.setColor(color);
-        return new PillStyle(background, resolveTabTextColor(color, selected, tabId));
+        return new PillStyle(new PillBackground(color, dp(16)),
+                resolveTabTextColor(color, selected, tabId));
     }
 
     private void applyPillSelectionStyle(
@@ -1109,23 +1137,7 @@ public class PrimeDrawerTabsView extends HorizontalScrollView implements Floatin
         pill.setMinWidth(compactAction ? dp(40) : dp(88));
         pill.setPadding(compactAction ? dp(10) : dp(18), 0, compactAction ? dp(10) : dp(18), 0);
 
-        GradientDrawable background = new GradientDrawable();
-        background.setShape(GradientDrawable.RECTANGLE);
-        background.setCornerRadius(dp(16));
-        if (selected) {
-            Integer modeTabColor = resolveModeTabColor();
-            int activeColor = selectedColor != null
-                    ? selectedColor
-                    : modeTabColor != null ? modeTabColor : resolveDefaultTabColor();
-            recordActiveTabColorSource(selectedColor, modeTabColor, activeColor);
-            background.setColor(activeColor);
-            pill.setTextColor(resolveTabTextColor(activeColor, true, tabId));
-        } else {
-            int inactiveColor = resolveInactiveTabColor();
-            background.setColor(inactiveColor);
-            pill.setTextColor(resolveTabTextColor(inactiveColor, false, tabId));
-        }
-        pill.setBackground(background);
+        createPillStyle(selected, selectedColor, tabId, true).apply(pill);
         pill.setOnClickListener(v -> action.run());
 
         LinearLayout.LayoutParams params =

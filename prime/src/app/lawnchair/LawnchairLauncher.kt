@@ -210,7 +210,10 @@ class LawnchairLauncher : QuickstepLauncher() {
         super.onCreate(savedInstanceState)
         primeGlassBackdrop = app.lawnchair.theme.blur.HomeBackdrop.start(this)
         primeBackdropView = findViewById(R.id.prime_home_backdrop)
-        primeGlassBackdrop?.onChanged = Runnable { primeBackdropView?.refresh() }
+        primeGlassBackdrop?.onChanged = Runnable {
+            primeBackdropView?.refresh()
+            findViewById<PrimeDrawerTabsView?>(R.id.prime_drawer_tabs)?.refreshGlassLayers()
+        }
         primeBackdropView?.refresh()
         if (prefs.primeGlassEnabled.get()) {
             stateManager.addStateListener(glassStateListener)
