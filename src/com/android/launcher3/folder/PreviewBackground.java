@@ -33,6 +33,8 @@ import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
@@ -191,6 +193,10 @@ public class PreviewBackground extends DelegatedCellDrawing {
 
     public void setup(Context context, ActivityContext activity, View invalidateDelegate,
             int availableSpaceX, int topPadding) {
+        releasePrimeGlass();
+        mPrimeGlassBackground = null;
+        mPrimeGlassShape = null;
+        mPrimeGlassChecked = false;
         mInvalidateDelegate = invalidateDelegate;
 
         PreferenceManager2 preferenceManager2 = PreferenceManager2.INSTANCE.get(context);
@@ -320,7 +326,17 @@ public class PreviewBackground extends DelegatedCellDrawing {
         return mDotColor;
     }
 
-    private final Path mPrimeGlassPath = new Path();
+    private app.lawnchair.theme.blur.GlassDrawable mPrimeGlassBackground;
+    private ShapeDelegate mPrimeGlassShape;
+    private boolean mPrimeGlassChecked;
+
+    public void releasePrimeGlass() {
+        if (mPrimeGlassBackground != null) mPrimeGlassBackground.release();
+    }
+
+    boolean isPrimeGlassDrawable(Drawable who) {
+        return who == mPrimeGlassBackground;
+    }
 
     public void drawBackground(Canvas canvas) {
         mPaint.setStyle(Paint.Style.FILL);
@@ -328,17 +344,35 @@ public class PreviewBackground extends DelegatedCellDrawing {
         mPaint.setAlpha(Math.round(255 * mPrimeOpacity));
 
         boolean glassDrawn = false;
-        // Never sample the wallpaper behind drawer folders or drag bitmap snapshots.
         if (canvas.isHardwareAccelerated() && mDrawingDelegate == null
-                && mInvalidateDelegate instanceof FolderIcon icon
-                && icon.mInfo != null && !icon.isInAppDrawer()
-                && app.lawnchair.theme.blur.HomeBackdrop.current() != null) {
-            mPrimeGlassPath.reset();
-            getShape().addToPath(mPrimeGlassPath, getOffsetX(), getOffsetY(), getScaledRadius());
-            glassDrawn = app.lawnchair.theme.blur.PrimeGlass.drawFolderPreview(
-                    canvas, icon, mPrimeGlassPath, mPaint.getColor(), mPaint.getAlpha(), mPaint);
+                && mInvalidateDelegate instanceof FolderIcon icon && icon.mInfo != null) {
+            if (!mPrimeGlassChecked) {
+                mPrimeGlassChecked = true;
+                GradientDrawable candidate = app.lawnchair.theme.blur.BlurTokens.FolderPreviewBackground.resolve(mContext);
+                if (candidate instanceof app.lawnchair.theme.blur.GlassDrawable glass) {
+                    mPrimeGlassBackground = glass;
+                    glass.setCallback(icon);
+                }
+            }
+            if (mPrimeGlassBackground != null) {
+                ShapeDelegate shape = getShape();
+                if (mPrimeGlassShape != shape) {
+                    mPrimeGlassShape = shape;
+                    mPrimeGlassBackground.setBlurRegions(app.lawnchair.theme.blur.GlassShapeFit.regions(shape));
+                    mPrimeGlassBackground.setUnitShapePath(app.lawnchair.theme.blur.GlassShapeFit.unitPath(shape));
+                }
+                mPrimeGlassBackground.setCallback(icon);
+                mPrimeGlassBackground.setColor(mPaint.getColor());
+                int x = Math.round(getOffsetX());
+                int y = Math.round(getOffsetY());
+                int size = Math.round(2 * getScaledRadius());
+                mPrimeGlassBackground.setBounds(x, y, x + size, y + size);
+                mPrimeGlassBackground.draw(canvas);
+                glassDrawn = true;
+            }
         }
         if (!glassDrawn) {
+            if (canvas.isHardwareAccelerated()) releasePrimeGlass();
             getShape().drawShape(canvas, getOffsetX(), getOffsetY(), getScaledRadius(), mPaint);
         }
         drawShadow(canvas);
@@ -487,6 +521,7 @@ public class PreviewBackground extends DelegatedCellDrawing {
     }
 
     private void delegateDrawing(CellLayout delegate, int cellX, int cellY) {
+        releasePrimeGlass();
         if (mDrawingDelegate != delegate) {
             delegate.addDelegatedCellDrawing(this);
         }

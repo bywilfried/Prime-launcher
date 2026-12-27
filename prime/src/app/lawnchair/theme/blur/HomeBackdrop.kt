@@ -37,6 +37,8 @@ import android.view.ViewTreeObserver
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
 import app.lawnchair.preferences.PreferenceManager
+import app.lawnchair.blur.GlassSurface
+import app.lawnchair.blur.glassConfigFor
 import app.lawnchair.util.FileAccessManager
 import app.lawnchair.util.FileAccessState
 import com.android.launcher3.util.Executors.MAIN_EXECUTOR
@@ -66,8 +68,12 @@ private constructor(
     val dockEnabled: Boolean,
     val folderPreviewEnabled: Boolean,
     val tintFraction: Float,
+    val coversWallpaper: Boolean,
 ) {
 
+    var isShown = true
+    val coversDepth = false
+    var onChanged: Runnable? = null
     private val node = RenderNode("HomeBackdrop")
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var bitmap: Bitmap? = null
@@ -331,6 +337,7 @@ private constructor(
         (hosts.keys + waiting).toList().forEach { it.invalidate() }
         hosts.clear()
         waiting.clear()
+        onChanged?.run()
     }
 
     /** No load will run: leave waiting surfaces with their usual Prime background. */
@@ -368,21 +375,29 @@ private constructor(
         updateTranslation()
     }
 
-    /** Samples the backdrop in the current host's local coordinates. */
-    fun drawSlice(canvas: Canvas, host: View, shape: Path): Boolean {
-        if (!host.isAttachedToWindow || canvas !is RecordingCanvas) return false
+    @JvmOverloads
+    fun drawSlice(canvas: Canvas, host: View, shape: Path?, alpha: Float = 1f,
+                  originX: Float = 0f, originY: Float = 0f): Boolean {
+        if (!isShown || !host.isAttachedToWindow || canvas !is RecordingCanvas) return false
         if (!isReady) {
             awaitLoad(host)
             return false
         }
-        val save = canvas.save()
+        if (alpha <= 0f) return true
+        val save = if (alpha < 1f) {
+            val rect = RectF()
+            if (shape != null) shape.computeBounds(rect, true)
+            else rect.set(0f, 0f, host.width.toFloat(), host.height.toFloat())
+            canvas.saveLayerAlpha(rect, (alpha * 255).roundToInt())
+        } else canvas.save()
         return try {
             if (!node.hasDisplayList()) recordNode()
             val matrix = hosts.getOrPut(host) { Matrix() }
             matrix.reset()
             host.transformMatrixToLocal(matrix)
             observe(host.rootView)
-            canvas.clipPath(shape)
+            if (shape != null) canvas.clipPath(shape)
+            canvas.translate(-originX, -originY)
             canvas.concat(matrix)
             canvas.drawRenderNode(node)
             true
@@ -394,6 +409,13 @@ private constructor(
         } finally {
             canvas.restoreToCount(save)
         }
+    }
+
+    fun drawFull(canvas: Canvas, host: View): Boolean = drawSlice(canvas, host, null)
+
+    fun onWindowBlurChanged() {
+        (hosts.keys + waiting).toList().forEach { it.invalidate() }
+        onChanged?.run()
     }
 
     private fun observe(root: View) {
@@ -455,11 +477,12 @@ private constructor(
             if (!prefs.primeGlassEnabled.get()) return null
             val dock = prefs.primeGlassDock.get()
             val folder = prefs.primeGlassFolderPreview.get()
-            if (!dock && !folder) return null
+            if (GlassSurface.entries.none { it != GlassSurface.SHEETS && prefs.glassConfigFor(it) != null }) return null
             val radius = prefs.primeGlassRadius.get().coerceIn(4, 48) * launcher.resources.displayMetrics.density
             return HomeBackdrop(
                 launcher, radius, dock, folder,
                 prefs.primeGlassTint.get().coerceIn(10, 90) / 100f,
+                prefs.primeGlassWallpaper.get(),
             ).also {
                 current = it
                 it.start()
@@ -471,6 +494,11 @@ private constructor(
             if (backdrop == null || current !== backdrop) return
             backdrop.destroy()
             current = null
+        }
+
+        @JvmStatic
+        fun notifyWindowBlurChanged() {
+            current?.onWindowBlurChanged()
         }
 
         /** The last offset applied to the system wallpaper, for a backdrop that starts later. */

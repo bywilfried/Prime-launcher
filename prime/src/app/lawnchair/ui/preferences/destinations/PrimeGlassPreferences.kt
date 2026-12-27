@@ -62,8 +62,30 @@ fun PrimeGlassPreferences(modifier: Modifier = Modifier) {
                     adapter = prefs.primeGlassFolderPreview.getAdapter(),
                     label = stringResource(R.string.prime_glass_folders),
                 )
+                SwitchPreference(adapter = prefs.primeGlassOpenFolders.getAdapter(),
+                    label = stringResource(R.string.prime_glass_open_folders))
+                SwitchPreference(adapter = prefs.primeGlassDrawer.getAdapter(),
+                    label = stringResource(R.string.prime_glass_drawer))
+                SwitchPreference(adapter = prefs.primeGlassSearch.getAdapter(),
+                    label = stringResource(R.string.prime_glass_search))
+                SwitchPreference(adapter = prefs.primeGlassPopups.getAdapter(),
+                    label = stringResource(R.string.prime_glass_popups))
+                SwitchPreference(adapter = prefs.primeGlassWidgetPicker.getAdapter(),
+                    label = stringResource(R.string.prime_glass_widget_picker))
+                SwitchPreference(adapter = prefs.primeGlassSheets.getAdapter(),
+                    label = stringResource(R.string.prime_glass_sheets))
+                SwitchPreference(adapter = prefs.primeGlassWallpaper.getAdapter(),
+                    label = stringResource(R.string.prime_glass_wallpaper))
             }
-            PreferenceGroup {
+            PreferenceGroup(heading = stringResource(R.string.prime_glass_style)) {
+                SwitchPreference(adapter = prefs.primeGlassLiquid.getAdapter(),
+                    label = stringResource(R.string.prime_glass_liquid),
+                    description = stringResource(R.string.prime_glass_liquid_summary))
+                SliderPreference(
+                    label = stringResource(R.string.prime_glass_texture),
+                    adapter = prefs.primeGlassTexture.getAdapter(),
+                    valueRange = 0..40, step = 5, showUnit = "%",
+                )
                 SliderPreference(
                     label = stringResource(R.string.prime_glass_radius),
                     adapter = prefs.primeGlassRadius.getAdapter(),

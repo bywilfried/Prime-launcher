@@ -249,7 +249,8 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
                         new android.graphics.drawable.GradientDrawable();
                 shape.setColor(background);
                 shape.setCornerRadius(popup.mOutlineRadius);
-                row.setBackground(shape);
+                app.lawnchair.theme.blur.BlurTokens.releaseBackground(row);
+                row.setBackground(popup.primeGlassBackground(shape));
                 com.android.launcher3.PrimeDebugLog.popup(popup.getContext(),
                         "row after recolor background=" + describePrimeBackground(row));
                 if (row instanceof DeepShortcutView) {

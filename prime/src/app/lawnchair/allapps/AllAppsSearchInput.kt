@@ -23,6 +23,7 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,8 @@ import app.lawnchair.ui.preferences.PreferenceActivity
 import app.lawnchair.ui.preferences.destinations.SearchRoute
 import app.lawnchair.ui.preferences.navigation.Search
 import app.lawnchair.qsb.buildQsbStyle
+import app.lawnchair.theme.blur.BlurTokens
+import app.lawnchair.theme.blur.GlassDrawable
 import app.lawnchair.qsb.providers.Google
 import app.lawnchair.qsb.providers.PixelSearch
 import app.lawnchair.qsb.rememberAllAppsQsbState
@@ -269,12 +272,16 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     100,
                 )
 
+                val glassBackground = remember(context) {
+                    BlurTokens.wrap(context, app.lawnchair.blur.GlassSurface.SEARCH,
+                        android.graphics.drawable.GradientDrawable(), false, true) as? GlassDrawable
+                }
                 // Ignore other theme attributes to preserve existing behavior
                 val style = buildQsbStyle(
                     context = context,
                     themed = themedQsb,
                     backgroundColor = backgroundColor,
-                    backgroundAlpha = backgroundAlpha,
+                    backgroundAlpha = if (glassBackground != null) 0 else backgroundAlpha,
                     cornerRadius = 1f,
                     strokeColor = borderColor,
                     // Preserve Legacy's borderless search bar geometry. The semantic border
@@ -324,6 +331,17 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                     },
                 )
 
+                if (glassBackground != null) {
+                    SideEffect {
+                        glassBackground.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(backgroundColor, 255))
+                        glassBackground.cornerRadius = style.cornerRadiusPx
+                        glassBackground.setFade(backgroundAlpha / 100f)
+                        if (qsbShell.background !== glassBackground) {
+                            BlurTokens.releaseBackground(qsbShell)
+                            qsbShell.background = glassBackground
+                        }
+                    }
+                }
                 LawnchairTheme {
                     ProvideLifecycleState {
                         LawnQsbUi(

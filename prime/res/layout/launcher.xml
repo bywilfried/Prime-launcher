@@ -35,6 +35,12 @@
             android:contentDescription="@string/home_screen"
             />
 
+        <app.lawnchair.views.HomeBackdropView
+            android:id="@+id/prime_home_backdrop"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no" />
+
         <!-- The workspace contains 5 screens of cells -->
         <!-- DO NOT CHANGE THE ID -->
         <com.android.launcher3.Workspace

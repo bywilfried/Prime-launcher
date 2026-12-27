@@ -104,7 +104,7 @@ import app.lawnchair.icons.shape.IconShape;
  * An icon that can appear on in the workspace representing an {@link Folder}.
  */
 public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion,
-        DraggableView, Reorderable {
+        DraggableView, Reorderable, app.lawnchair.theme.blur.GlassBackdropContent {
 
     private final MultiTranslateDelegate mTranslateDelegate = new MultiTranslateDelegate(this);
     @Thunk ActivityContext mActivity;
@@ -752,7 +752,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
     protected void dispatchDraw(Canvas canvas) {
         super.dispatchDraw(canvas);
 
-        if (!mBackgroundIsVisible) return;
+        if (!mBackgroundIsVisible) {
+            if (canvas.isHardwareAccelerated()) mBackground.releasePrimeGlass();
+            return;
+        }
 
         mPreviewItemManager.recomputePreviewDrawingParams();
 
@@ -774,6 +777,20 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         }
 
         drawDot(canvas);
+    }
+
+    @Override
+    public void drawGlassBackdropContent(Canvas canvas) {
+        if (!mBackgroundIsVisible || mBackground.drawingDelegated()) return;
+        mPreviewItemManager.recomputePreviewDrawingParams();
+        if (!mAnimating && drawCoverIcon(canvas, false)) {
+            drawDot(canvas);
+            return;
+        }
+        if (!mCurrentPreviewItems.isEmpty() || mAnimating) {
+            mPreviewItemManager.draw(canvas);
+            drawDot(canvas);
+        }
     }
 
     public void drawDot(Canvas canvas) {
@@ -872,7 +889,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     @Override
     protected boolean verifyDrawable(@NonNull Drawable who) {
-        return mPreviewItemManager.verifyDrawable(who)
+        return (mBackground != null && mBackground.isPrimeGlassDrawable(who))
+                || mPreviewItemManager.verifyDrawable(who)
                 || (mCoverParams != null && mCoverParams.drawable == who)
                 || super.verifyDrawable(who);
     }
@@ -931,6 +949,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
      * The Drawable keeps its original local bounds to avoid affecting preview/cache reuse.
      */
     public boolean drawCoverIcon(Canvas canvas) {
+        return drawCoverIcon(canvas, true);
+    }
+
+    private boolean drawCoverIcon(Canvas canvas, boolean drawGlassBackground) {
         if (mCoverParams == null || mCoverParams.drawable == null) return false;
         Rect bounds = new Rect();
         mBackground.getBounds(bounds);
@@ -939,8 +961,10 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         Rect drawableBounds = drawable.getBounds();
         if (drawableBounds.isEmpty()) return false;
         boolean framed = "frame".equals(mCoverStyle);
-        if (framed) {
+        if (framed && drawGlassBackground) {
             mBackground.drawBackground(canvas);
+        } else if (drawGlassBackground && canvas.isHardwareAccelerated()) {
+            mBackground.releasePrimeGlass();
         }
         float scale = mCoverScale;
         if (framed) {
@@ -953,7 +977,7 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
         canvas.translate(-drawableBounds.exactCenterX(), -drawableBounds.exactCenterY());
         drawable.draw(canvas);
         canvas.restore();
-        if (framed) mBackground.drawBackgroundStroke(canvas);
+        if (framed && drawGlassBackground) mBackground.drawBackgroundStroke(canvas);
         if ("badge".equals(mCoverStyle)) drawCoverBadge(canvas, bounds);
         return true;
     }

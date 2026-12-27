@@ -72,10 +72,14 @@ public class ScrimView extends View implements Insettable {
 
     @Override
     public void setBackgroundColor(int color) {
+        updateScrimBackgroundColor(color);
+        super.setBackgroundColor(color);
+    }
+
+    protected final void updateScrimBackgroundColor(int color) {
         mBackgroundColor = color;
         updateSysUiColors();
         dispatchVisibilityListenersIfNeeded();
-        super.setBackgroundColor(color);
     }
 
     public int getBackgroundColor() {

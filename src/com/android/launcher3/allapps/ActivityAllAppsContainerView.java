@@ -46,6 +46,7 @@ import android.graphics.Path.Direction;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.BitmapDrawable;
 import android.view.PixelCopy;
 import android.os.Bundle;
@@ -296,6 +297,8 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
     private long mPrimeSequenceCacheEpoch;
     @Nullable private BooleanSupplier mPrimeTabTransitionBusy;
     @Nullable private Integer mPrimeSwipeBackgroundColor;
+    @Nullable private app.lawnchair.theme.blur.GlassDrawable mPrimeDrawerGlass;
+    private boolean mPrimeDrawerGlassChecked;
     @Nullable private android.widget.FrameLayout mPrimeSwipeViewport;
 
     /** {@code true} when rendered view is in search state instead of the scroll state. */
@@ -3337,7 +3340,9 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     bottomWithOffset);
             mTmpPath.reset();
             mTmpPath.addRoundRect(mTmpRectF, mBottomSheetCornerRadii, Direction.CW);
-            canvas.drawPath(mTmpPath, mHeaderPaint);
+            if (!drawPrimeDrawerGlass(canvas, bottomSheetBackgroundColor, mTmpRectF, mBottomSheetCornerRadii)) {
+                canvas.drawPath(mTmpPath, mHeaderPaint);
+            }
 
             // When the background panel is blurred (or fallback), we don't add header protection.
             // TODO (b/414671116): Apply header protection whenever search bar is focused.
@@ -3421,6 +3426,33 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                     tabBottomWithScale,
                     mHeaderPaint);
         }
+    }
+
+    public void releasePrimeDrawerGlass() {
+        if (mPrimeDrawerGlass != null) mPrimeDrawerGlass.release();
+    }
+
+    private boolean drawPrimeDrawerGlass(Canvas canvas, int color, RectF bounds, float[] radii) {
+        if (!canvas.isHardwareAccelerated() || mScrimView == null || Color.alpha(color) == 0) {
+            if (canvas.isHardwareAccelerated()) releasePrimeDrawerGlass();
+            return false;
+        }
+        if (!mPrimeDrawerGlassChecked) {
+            mPrimeDrawerGlassChecked = true;
+            GradientDrawable candidate = app.lawnchair.theme.blur.BlurTokens.wrap(getContext(),
+                    app.lawnchair.blur.GlassSurface.DRAWER, new GradientDrawable(), false, true);
+            if (candidate instanceof app.lawnchair.theme.blur.GlassDrawable glass) {
+                mPrimeDrawerGlass = glass;
+                glass.setCallback(mScrimView);
+            }
+        }
+        if (mPrimeDrawerGlass == null) return false;
+        mPrimeDrawerGlass.setColor(color);
+        mPrimeDrawerGlass.setCornerRadii(radii);
+        mPrimeDrawerGlass.setBounds(Math.round(bounds.left), Math.round(bounds.top),
+                Math.round(bounds.right), Math.round(bounds.bottom));
+        mPrimeDrawerGlass.draw(canvas);
+        return true;
     }
 
     /**

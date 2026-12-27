@@ -7,6 +7,10 @@ import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.graphics.drawable.StateListDrawable
 import androidx.appcompat.content.res.AppCompatResources
+import app.lawnchair.blur.GlassSurface
+import app.lawnchair.theme.blur.BlurTokens
+import app.lawnchair.theme.blur.withContentBlur
+import app.lawnchair.theme.blur.asGlassLayer
 import app.lawnchair.theme.color.tokens.AllAppsTabColors
 import app.lawnchair.theme.color.tokens.ColorTokens
 import com.android.launcher3.R
@@ -28,10 +32,12 @@ object DrawableTokens {
     @JvmField
     val BgWidgetsFullSheet = ResourceDrawableToken<GradientDrawable>(R.drawable.bg_widgets_full_sheet)
         .setColor(ColorTokens.ColorBackground)
+        .withContentBlur(GlassSurface.WIDGETS)
 
     @JvmField
     val BgWidgetsSearchbox = ResourceDrawableToken<GradientDrawable>(R.drawable.bg_widgets_searchbox)
         .setColor(ColorTokens.Surface)
+        .asGlassLayer(GlassSurface.WIDGETS)
 
     @JvmField
     val DropTargetBackground = ResourceDrawableToken<Drawable>(R.drawable.drop_target_background)
@@ -53,10 +59,12 @@ object DrawableTokens {
     @JvmField
     val RoundRectFolder = ResourceDrawableToken<GradientDrawable>(R.drawable.round_rect_folder)
         .setColor(ColorTokens.FolderBackgroundColor)
+        .withContentBlur(GlassSurface.FOLDERS)
 
     @JvmField
     val RoundRectPrimary = ResourceDrawableToken<GradientDrawable>(R.drawable.round_rect_primary)
         .setColor(ColorTokens.ColorPrimary)
+        .withContentBlur(GlassSurface.POPUPS)
 
     @JvmField
     val SingleItemPrimary = ResourceDrawableToken<GradientDrawable>(R.drawable.single_item_primary)
@@ -65,10 +73,12 @@ object DrawableTokens {
     @JvmField
     val TaskMenuItemBg = ResourceDrawableToken<GradientDrawable>(R.drawable.task_menu_item_bg)
         .setColor(ColorTokens.ColorPrimary)
+        .withContentBlur(GlassSurface.POPUPS)
 
     @JvmField
     val WidgetsBottomSheetBackground = ResourceDrawableToken<GradientDrawable>(R.drawable.bg_rounded_corner_bottom_sheet)
         .setColor(ColorTokens.Surface)
+        .withContentBlur(GlassSurface.WIDGETS)
 
     @JvmField
     val WidgetsListBackground = NewDrawable { context, scheme, uiColorMode ->
@@ -87,7 +97,7 @@ object DrawableTokens {
             context,
             R.drawable.bg_widgets_header,
         )
-        selected?.setTint(ColorTokens.WidgetListRowColor.resolveColor(context, scheme, uiColorMode))
+        selected?.setTint(BlurTokens.glassLayerColor(context, GlassSurface.WIDGETS, ColorTokens.WidgetListRowColor.resolveColor(context, scheme, uiColorMode)))
 
         list.addState(intArrayOf(-android.R.attr.state_selected), unselected)
         list.addState(intArrayOf(android.R.attr.state_selected), selected)
@@ -110,7 +120,7 @@ object DrawableTokens {
             context,
             R.drawable.bg_widgets_content,
         )
-        selected?.setTint(ColorTokens.WidgetListRowColor.resolveColor(context, scheme, uiColorMode))
+        selected?.setTint(BlurTokens.glassLayerColor(context, GlassSurface.WIDGETS, ColorTokens.WidgetListRowColor.resolveColor(context, scheme, uiColorMode)))
 
         list.addState(intArrayOf(-android.R.attr.state_selected), unselected)
         list.addState(intArrayOf(android.R.attr.state_selected), selected)
@@ -121,6 +131,7 @@ object DrawableTokens {
     @JvmField
     val WidgetsRecommendationBackground = ResourceDrawableToken<GradientDrawable>(R.drawable.widgets_surface_background)
         .setColor(ColorTokens.WidgetListRowColor)
+        .asGlassLayer(GlassSurface.WIDGETS)
 
     @JvmField
     val WidgetResizeFrame = ResourceDrawableToken<GradientDrawable>(R.drawable.widget_resize_frame)

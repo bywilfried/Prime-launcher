@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
 import android.widget.FrameLayout
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
@@ -23,6 +24,8 @@ import app.lawnchair.preferences.preferenceManager
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.asState
 import app.lawnchair.preferences2.firstCached
+import app.lawnchair.theme.blur.BlurTokens
+import app.lawnchair.theme.blur.GlassDrawable
 import app.lawnchair.qsb.providers.AppSearch
 import app.lawnchair.qsb.providers.Google
 import app.lawnchair.qsb.providers.PixelSearch
@@ -102,6 +105,13 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                         fun resolvedQsbColor(role: ThemeColorRole, legacy: Int): Int =
                             if (overrides.get(profile, variant, role) == ColorOption.Default) legacy
                             else ThemeColors.resolve(context, profile, role, variant)
+                        val glassBackground = remember(context) {
+                            BlurTokens.SearchBarBackground.resolve(context) as? GlassDrawable
+                        }
+                        val qsbAlpha = prefs.hotseatQsbAlpha.observeAsState().value
+                        val qsbColor = resolvedQsbColor(
+                            ThemeColorRole.HOME_SEARCH_BACKGROUND, getHotseatBackgroundColor(context, themed),
+                        )
                         val style = buildQsbStyle(
                             context = LocalContext.current,
                             themed = themed,
@@ -109,7 +119,7 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                                 ThemeColorRole.HOME_SEARCH_BACKGROUND,
                                 getHotseatBackgroundColor(context, themed),
                             ),
-                            backgroundAlpha = prefs.hotseatQsbAlpha.observeAsState().value,
+                            backgroundAlpha = if (glassBackground != null) 0 else qsbAlpha,
                             cornerRadius = prefs.hotseatQsbCornerRadius.observeAsState().value,
                             // Use light color as strokeColor is a static color that doesn't use darkColor
                             strokeColor = resolvedQsbColor(
@@ -154,6 +164,18 @@ class LawnQsbLayout(context: Context, attrs: AttributeSet?) : FrameLayout(contex
                             },
                         )
 
+                        if (glassBackground != null) {
+                            SideEffect {
+                                glassBackground.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(
+                                    qsbColor, qsbAlpha.coerceIn(0, 100) * 255 / 100,
+                                ))
+                                glassBackground.cornerRadius = style.cornerRadiusPx
+                                if (composeView.background !== glassBackground) {
+                                    BlurTokens.releaseBackground(composeView)
+                                    composeView.background = glassBackground
+                                }
+                            }
+                        }
                         LawnQsbUi(
                             state = state,
                             style = coloredStyle,

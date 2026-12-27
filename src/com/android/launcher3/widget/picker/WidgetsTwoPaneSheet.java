@@ -133,6 +133,12 @@ public class WidgetsTwoPaneSheet extends WidgetsFullSheet {
                 R.id.widget_recommendations_container);
         mWidgetRecommendationsView = mContent.findViewById(
                 R.id.widget_recommendations_view);
+        if (app.lawnchair.theme.blur.BlurTokens.isGlass(getContext(), app.lawnchair.blur.GlassSurface.WIDGETS)
+                && app.lawnchair.theme.blur.BlurTokens.hasActiveBlur(getContext())) {
+            mWidgetRecommendationsContainer.setBackground(
+                    app.lawnchair.theme.drawable.DrawableTokens.WidgetsRecommendationBackground.resolve(getContext()));
+            mWidgetRecommendationsView.setBackground(null);
+        }
         mWidgetRecommendationsView.initParentViews(mWidgetRecommendationsContainer);
         mWidgetRecommendationsView.setWidgetCellLongClickListener(this);
         mWidgetRecommendationsView.setWidgetCellOnClickListener(this);
