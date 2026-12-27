@@ -74,7 +74,10 @@ sealed class LawnchairSearchAlgorithm(
         roundBottom = true,
     )
 
-    private fun List<SearchTargetCompat>.filterRenderable(): List<SearchTargetCompat> = asSequence()
+    private fun List<SearchTargetCompat>.filterRenderable(): List<SearchTargetCompat> {
+        val privateSpace = PrivateSpaceSearchFilter(context)
+        return asSequence()
+            .filter { privateSpace.allows(it.userHandle) }
             .filter { target ->
                 // Virtual browser shortcuts intentionally use Prime's package.
                 // Keep those application results, but continue hiding Prime's
@@ -87,6 +90,7 @@ sealed class LawnchairSearchAlgorithm(
             .filter { LawnchairSearchAdapterProvider.viewTypeMap[it.layoutType] != null }
             .removeDuplicateDividers()
             .toList()
+    }
 
     protected fun transformSearchResults(results: List<SearchTargetCompat>): List<SearchAdapterItem> {
         val filtered = results.filterRenderable()

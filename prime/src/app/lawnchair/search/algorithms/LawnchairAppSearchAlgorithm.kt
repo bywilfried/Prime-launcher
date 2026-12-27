@@ -80,10 +80,12 @@ class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(c
         apps: MutableList<AppInfo>,
         query: String,
     ): ArrayList<BaseAllAppsAdapter.AdapterItem> {
+        val privateSpace = PrivateSpaceSearchFilter(context)
         val existingComponents = apps.mapNotNull { it.componentName }.toHashSet()
         val searchableApps = (apps + PrimePinnedDrawerShortcuts.getEntries(context)
             .filter { it.componentName !in existingComponents })
             .filterNot { app.lawnchair.prime.PrimeSelfAppVisibility.shouldHide(context, it) }
+            .filter { privateSpace.allows(it.user) }
         val appResults = if (enableFuzzySearch) {
             SearchUtils.fuzzySearch(searchableApps, query, maxResultsCount, hiddenApps, hiddenAppsInSearch)
         } else {
@@ -93,7 +95,7 @@ class LawnchairAppSearchAlgorithm(context: Context) : LawnchairSearchAlgorithm(c
         // Saved browser shortcuts are independent of Prime's package visibility.
         // Search their persisted titles even when the launcher package is hidden.
         val storedMatches = PrimePinnedDrawerShortcuts.getEntries(context).filter {
-            it.title.toString().contains(query, ignoreCase = true)
+            privateSpace.allows(it.user) && it.title.toString().contains(query, ignoreCase = true)
         }
         val existing = appResults.mapNotNull { it.componentName }.toHashSet()
         val visibleResults = appResults + storedMatches.filter { it.componentName?.let(existing::add) == true }

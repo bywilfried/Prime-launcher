@@ -3,6 +3,7 @@ package app.lawnchair.search.algorithms.engine.provider
 import android.content.Context
 import android.content.pm.ShortcutInfo
 import app.lawnchair.launcher
+import app.lawnchair.search.algorithms.PrivateSpaceSearchFilter
 import app.lawnchair.search.algorithms.engine.SearchResult
 import app.lawnchair.util.isDefaultLauncher
 import com.android.launcher3.model.data.AppInfo
@@ -15,10 +16,12 @@ object ShortcutSearchProvider {
 
         // Multiple matching apps may expose shortcuts. Deduplicate launcher activities
         // and shortcut identities to avoid repeated results.
+        val privateSpace = PrivateSpaceSearchFilter(context)
         val seenApps = HashSet<String>()
         val seenShortcuts = HashSet<String>()
         return appResults.asSequence()
             .map { it.data }
+            .filter { privateSpace.allows(it.user) }
             .filter { app ->
                 seenApps.add("${app.user}:${app.targetComponent?.packageName}")
             }
@@ -27,7 +30,7 @@ object ShortcutSearchProvider {
                     .getOrDefault(emptySequence())
             }
             .filter { shortcut ->
-                seenShortcuts.add("${shortcut.userHandle}:${shortcut.id}:${shortcut.activity}")
+                privateSpace.allows(shortcut.userHandle) && seenShortcuts.add("${shortcut.userHandle}:${shortcut.id}:${shortcut.activity}")
             }
             .map { SearchResult.Shortcut(data = it) }
             .toList()
@@ -55,9 +58,11 @@ object ShortcutSearchProvider {
         val needle = normalize(query.trim())
         val matchedPackages = matchedApps.mapNotNull { it.data.targetComponent?.packageName }.toSet()
         val now = android.os.SystemClock.elapsedRealtime()
+        val privateSpace = PrivateSpaceSearchFilter(context)
         val seenApps = HashSet<String>()
         val seenShortcuts = HashSet<String>()
         return allApps.asSequence()
+            .filter { privateSpace.allows(it.user) }
             .filterNot { app.lawnchair.prime.PrimeSelfAppVisibility.shouldHide(context, it) }
             .filter { app -> seenApps.add("${app.user}:${app.targetComponent?.packageName}") }
             .flatMap { app ->
@@ -84,7 +89,7 @@ object ShortcutSearchProvider {
                 }
             }
             .filter { shortcut ->
-                seenShortcuts.add("${shortcut.userHandle}:${shortcut.id}:${shortcut.activity}")
+                privateSpace.allows(shortcut.userHandle) && seenShortcuts.add("${shortcut.userHandle}:${shortcut.id}:${shortcut.activity}")
             }
             .map { SearchResult.Shortcut(data = it) }
             .toList()

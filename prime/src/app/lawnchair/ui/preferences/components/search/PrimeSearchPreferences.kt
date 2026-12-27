@@ -267,6 +267,7 @@ fun PrimeSearchPreference() {
         )
     }
     PreferenceGroup(heading = stringResource(R.string.prime_search_pref_app_search)) {
+        PrivateSpaceSearchPreference()
         var fuzzyEnabled by remember { mutableStateOf(PrimeSearchResultPreferences.fuzzyApps(context)) }
         PreferenceTemplate(
             title = { Text(stringResource(R.string.prime_search_pref_fuzzy)) },

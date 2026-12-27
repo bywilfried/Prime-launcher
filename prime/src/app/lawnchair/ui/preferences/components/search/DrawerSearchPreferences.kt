@@ -79,6 +79,7 @@ fun DrawerSearchPreference(
             if (hiddenApps.isNotEmpty()) {
                 HiddenAppsInSearchPreference()
             }
+            PrivateSpaceSearchPreference()
             SwitchPreference(
                 adapter = prefs2.autoShowKeyboardInDrawer.getAdapter(),
                 label = stringResource(id = R.string.pref_search_auto_show_keyboard),

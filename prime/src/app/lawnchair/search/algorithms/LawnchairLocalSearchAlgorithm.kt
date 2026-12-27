@@ -93,13 +93,17 @@ class LawnchairLocalSearchAlgorithm(
         // Prime Search must be able to retry an identical query: the previous
         // snapshot may have been published before the app model was ready.
         if (!primeSearch && query == lastQuery && lastDeliveredItems != null) {
-            if (callback !== lastCallback) {
-                lastCallback = callback
-                lastDeliveredItems?.let { items ->
-                    callback.onSearchResult(query, ArrayList(items))
+            val previous = lastDeliveredItems.orEmpty()
+            val visible = PrivateSpaceSearchFilter(context).filterAdapterItems(previous)
+            if (visible == previous) {
+                if (callback !== lastCallback) {
+                    lastCallback = callback
+                    callback.onSearchResult(query, visible)
                 }
+                return
             }
-            return
+            // Revalidate cached results if a profile changed while searching.
+            callback.onSearchResult(query, visible)
         }
         lastQuery = query
         lastCallback = callback
@@ -156,7 +160,7 @@ class LawnchairLocalSearchAlgorithm(
                     val appItems = drawerSectionItems(transformSearchResults(appTargets))
                     withContext(Dispatchers.Main) {
                         if (generation == searchGeneration) {
-                            val snapshot = ArrayList<BaseAllAppsAdapter.AdapterItem>(appItems)
+                            val snapshot = PrivateSpaceSearchFilter(context).filterAdapterItems(appItems)
                             lastDeliveredItems = ArrayList(snapshot)
                             lastCallback?.onSearchResult(query, ArrayList(snapshot))
                         }
@@ -319,7 +323,7 @@ class LawnchairLocalSearchAlgorithm(
                     app.lawnchair.search.PrimeSearchTrace.record("engine transform len=${query.length} items=${adapterItems.size} ms=${SystemClock.elapsedRealtime() - updateStarted}")
                     withContext(Dispatchers.Main) {
                         if (generation != searchGeneration) return@withContext
-                        val snapshot = ArrayList(adapterItems)
+                        val snapshot = PrivateSpaceSearchFilter(context).filterAdapterItems(adapterItems)
                         lastDeliveredItems = ArrayList<BaseAllAppsAdapter.AdapterItem>(snapshot)
                         app.lawnchair.search.PrimeSearchTrace.record("engine deliver len=${query.length} items=${snapshot.size} generation=$generation")
                         lastCallback?.onSearchResult(query, ArrayList(snapshot))
@@ -386,7 +390,7 @@ class LawnchairLocalSearchAlgorithm(
                 val searchTargets = translateToSearchTargets(resultsToTranslate)
                 val adapterItems = transformSearchResults(searchTargets)
                 withContext(Dispatchers.Main) {
-                    callback.onSearchResult("", ArrayList(adapterItems))
+                    callback.onSearchResult("", PrivateSpaceSearchFilter(context).filterAdapterItems(adapterItems))
                 }
             }
         }

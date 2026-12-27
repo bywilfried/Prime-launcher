@@ -3,6 +3,7 @@ package app.lawnchair.search.algorithms.engine.provider.apps
 import android.content.Context
 import app.lawnchair.preferences2.PreferenceManager2
 import app.lawnchair.preferences2.firstCached
+import app.lawnchair.search.algorithms.PrivateSpaceSearchFilter
 import app.lawnchair.search.algorithms.engine.SearchResult
 import app.lawnchair.search.algorithms.filterHiddenApps
 import com.android.launcher3.model.AllAppsList
@@ -43,10 +44,12 @@ object AppSearchProvider {
         // The model can publish a filtered app snapshot while Prime's native
         // pinned shortcuts live in its separate persistent drawer store.
         // Merge by component so entries remain searchable without duplicates.
-        val stored = PrimePinnedDrawerShortcuts.getEntries(context)
+        val privateSpace = PrivateSpaceSearchFilter(context)
+        val stored = PrimePinnedDrawerShortcuts.getEntries(context).filter { privateSpace.allows(it.user) }
         val modelComponents = allApps.data.mapNotNull { it.componentName }.toHashSet()
         val searchableApps = (allApps.data + stored.filter { it.componentName !in modelComponents })
             .filterNot { app.lawnchair.prime.PrimeSelfAppVisibility.shouldHide(context, it) }
+            .filter { privateSpace.allows(it.user) }
 
         val appResults = if (strictTypos) {
             strictTypoSearch(searchableApps, queryNormalized, maxAppResults, hiddenApps, hiddenAppsInSearch)
