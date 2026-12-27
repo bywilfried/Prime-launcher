@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prime_notification_dots_visible">Afficher les pastilles sur les icônes</string>
+    <string name="prime_notification_dots_hidden">Pastilles masquées, accès aux notifications conservé</string>
+    <string name="prime_notification_dots_access_desc">Autorisez l’accès aux notifications de %1$s dans les paramètres Android pour afficher les pastilles. L’accès à l’historique des notifications de Prime Search ne suffit pas.</string>
+    <string name="prime_notification_dots_system_disabled">Pastilles désactivées dans Android</string>
+    <string name="prime_notification_dots_system_disabled_desc">Ouvrez les paramètres de notifications Android pour activer les pastilles sur les icônes.</string>
+</resources>

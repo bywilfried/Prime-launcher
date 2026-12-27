@@ -16,14 +16,17 @@
 
 package app.lawnchair.ui.preferences.components
 
+import android.app.NotificationManager
+import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.database.ContentObserver
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Switch
@@ -35,10 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.core.os.bundleOf
 import androidx.lifecycle.Lifecycle
 import app.lawnchair.ui.preferences.components.layout.PreferenceTemplate
 import app.lawnchair.util.lifecycleState
@@ -46,10 +46,8 @@ import com.android.launcher3.R
 import com.android.launcher3.notification.NotificationListener
 import com.android.launcher3.settings.SettingsActivity.EXTRA_FRAGMENT_ARGS
 import com.android.launcher3.settings.SettingsActivity.EXTRA_FRAGMENT_HIGHLIGHT_KEY
-import com.android.launcher3.util.MSDLPlayerWrapper
 import com.android.launcher3.util.SettingsCache
 import com.android.launcher3.util.SettingsCache.NOTIFICATION_BADGING_URI
-import com.google.android.msdl.data.model.MSDLToken
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 
@@ -63,37 +61,83 @@ fun NotificationDotsPreference(
     val dotPreferences = remember(context) {
         context.getSharedPreferences("prime_notification_display", Context.MODE_PRIVATE)
     }
-    var dotsVisible by remember { mutableStateOf(dotPreferences.getBoolean("show_dots", true)) }
+    var dotsVisible by remember(dotPreferences) {
+        mutableStateOf(dotPreferences.getBoolean("show_dots", true))
+    }
+    var showAccessDialog by remember { mutableStateOf(false) }
+    fun setDotsVisible(visible: Boolean) {
+        dotsVisible = visible
+        dotPreferences.edit().putBoolean("show_dots", visible).apply()
+        // The visibility preference must stay independent of access to notifications.
+        val activity = context as? android.app.Activity
+        fun refresh(node: android.view.View) {
+            node.invalidate()
+            if (node is android.view.ViewGroup) {
+                for (index in 0 until node.childCount) refresh(node.getChildAt(index))
+            }
+        }
+        activity?.window?.decorView?.let(::refresh)
+        if (visible && !serviceEnabled) showAccessDialog = true
+    }
+
     PreferenceTemplate(
         title = { Text(text = stringResource(id = R.string.notification_dots)) },
         modifier = modifier,
         description = {
-            Text(text = if (dotsVisible) "Afficher les pastilles sur les icônes"
-                else "Pastilles masquées, accès aux notifications conservé")
+            Text(text = stringResource(
+                if (dotsVisible) R.string.prime_notification_dots_visible
+                else R.string.prime_notification_dots_hidden,
+            ))
         },
         endWidget = {
             Switch(
                 checked = dotsVisible,
-                onCheckedChange = { checked ->
-                    dotsVisible = checked
-                    dotPreferences.edit().putBoolean("show_dots", checked).apply()
-                    // Refresh visible icons without changing notification permissions.
-                    val activity = context as? android.app.Activity
-                    fun refresh(node: android.view.View) {
-                        node.invalidate()
-                        if (node is android.view.ViewGroup) {
-                            for (index in 0 until node.childCount) refresh(node.getChildAt(index))
-                        }
-                    }
-                    activity?.window?.decorView?.let(::refresh)
-                },
+                onCheckedChange = ::setDotsVisible,
             )
         },
-        onClick = {
-            dotsVisible = !dotsVisible
-            dotPreferences.edit().putBoolean("show_dots", dotsVisible).apply()
-        },
+        onClick = { setDotsVisible(!dotsVisible) },
     )
+
+    if (dotsVisible && !serviceEnabled) {
+        PreferenceTemplate(
+            title = {
+                Text(
+                    text = stringResource(R.string.missing_notification_access_label),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            },
+            description = {
+                Text(stringResource(
+                    R.string.prime_notification_dots_access_desc,
+                    stringResource(R.string.derived_app_name),
+                ))
+            },
+            onClick = { showAccessDialog = true },
+        )
+    }
+
+    if (dotsVisible && !enabled) {
+        PreferenceTemplate(
+            title = {
+                Text(
+                    text = stringResource(R.string.prime_notification_dots_system_disabled),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            },
+            description = { Text(stringResource(R.string.prime_notification_dots_system_disabled_desc)) },
+            onClick = {
+                try {
+                    context.startActivity(Intent("android.settings.NOTIFICATION_SETTINGS"))
+                } catch (_: ActivityNotFoundException) {
+                    context.startActivity(Intent(Settings.ACTION_SETTINGS))
+                }
+            },
+        )
+    }
+
+    if (showAccessDialog && !serviceEnabled) {
+        NotificationAccessConfirmation(onDismissRequest = { showAccessDialog = false })
+    }
 
 }
 
@@ -108,7 +152,7 @@ fun NotificationAccessConfirmation(
     PermissionDialog(
         title = stringResource(id = R.string.missing_notification_access_label),
         modifier = modifier,
-        text = stringResource(id = R.string.missing_notification_access_desc, appName),
+        text = stringResource(id = R.string.prime_notification_dots_access_desc, appName),
         isPermanentlyDenied = true,
         onConfirm = {},
         onDismiss = onDismissRequest,
@@ -126,7 +170,18 @@ fun NotificationAccessConfirmation(
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra(EXTRA_FRAGMENT_HIGHLIGHT_KEY, cn.flattenToString())
                 .putExtra(EXTRA_FRAGMENT_ARGS, showFragmentArgs)
-            context.startActivity(intent)
+            // Android 11+ supports a component-specific settings page. Fall back to the
+            // original listener list on devices that do not implement it.
+            val detail = Intent("android.settings.NOTIFICATION_LISTENER_DETAIL_SETTINGS")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("android.provider.extra.NOTIFICATION_LISTENER_COMPONENT_NAME", cn.flattenToString())
+            try {
+                context.startActivity(detail)
+            } catch (_: ActivityNotFoundException) {
+                context.startActivity(intent)
+            } catch (_: SecurityException) {
+                context.startActivity(intent)
+            }
         },
     )
 }
@@ -143,31 +198,42 @@ fun notificationDotsEnabled(context: Context) = callbackFlow {
 }
 
 fun isNotificationServiceEnabled(context: Context): Boolean {
-    val enabledListeners = Settings.Secure.getString(
-        context.contentResolver,
-        "enabled_notification_listeners",
-    )
-    val myListener = ComponentName(context, NotificationListener::class.java)
-    return enabledListeners != null &&
-        (
-            enabledListeners.contains(myListener.flattenToString()) ||
-                enabledListeners.contains(myListener.flattenToShortString())
-            )
+    val component = ComponentName(context, NotificationListener::class.java)
+    // Check this exact component, not the package: Prime Search has a separate listener,
+    // and Dev and Release have separate application IDs.
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+        val granted = runCatching {
+            context.getSystemService(NotificationManager::class.java)
+                ?.isNotificationListenerAccessGranted(component)
+        }.getOrNull()
+        if (granted != null) return granted
+    }
+    return Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners")
+        .orEmpty()
+        .split(':')
+        .any { ComponentName.unflattenFromString(it.trim()) == component }
 }
 
 @Composable
 fun notificationServiceEnabled(): Boolean {
     val context = LocalContext.current
-
-    val enabledState = remember { mutableStateOf(isNotificationServiceEnabled(context)) }
+    var granted by remember(context) { mutableStateOf(isNotificationServiceEnabled(context)) }
     val resumed = lifecycleState().isAtLeast(Lifecycle.State.RESUMED)
 
-    if (resumed) {
-        DisposableEffect(null) {
-            enabledState.value = isNotificationServiceEnabled(context)
-            onDispose { }
+    DisposableEffect(context, resumed) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                granted = isNotificationServiceEnabled(context)
+            }
         }
+        val resolver = context.contentResolver
+        resolver.registerContentObserver(
+            Settings.Secure.getUriFor("enabled_notification_listeners"),
+            false,
+            observer,
+        )
+        granted = isNotificationServiceEnabled(context)
+        onDispose { resolver.unregisterContentObserver(observer) }
     }
-
-    return enabledState.value
+    return granted
 }

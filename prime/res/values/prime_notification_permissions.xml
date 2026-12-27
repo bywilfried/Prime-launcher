@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prime_notification_dots_visible">Show badges on app icons</string>
+    <string name="prime_notification_dots_hidden">Badges hidden; notification access is retained</string>
+    <string name="prime_notification_dots_access_desc">Allow notification access for %1$s in Android settings to display badges. Access to Prime Search notification history alone is not enough.</string>
+    <string name="prime_notification_dots_system_disabled">Notification badges disabled in Android</string>
+    <string name="prime_notification_dots_system_disabled_desc">Open Android notification settings to enable app icon badges.</string>
+</resources>
