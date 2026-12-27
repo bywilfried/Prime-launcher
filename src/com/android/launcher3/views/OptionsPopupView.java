@@ -26,7 +26,6 @@ import static com.android.launcher3.logging.StatsLogManager.LauncherEvent.LAUNCH
 
 import android.content.Context;
 import android.content.Intent;
-import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
@@ -37,7 +36,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.View.OnClickListener;
 import android.view.View.OnLongClickListener;
-import android.view.ViewGroup;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
@@ -150,18 +148,6 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
         mTargetRect.roundOut(outPos);
     }
 
-    @Override
-    public void assignMarginsAndBackgrounds(ViewGroup viewGroup) {
-        assignMarginsAndBackgrounds(viewGroup, mColors[0]);
-        // last shortcut doesn't need bottom margin
-        final int count = viewGroup.getChildCount() - 1;
-        for (int i = 0; i < count; i++) {
-            // These are shortcuts and not shortcut containers, but they still need bottom margin
-            MarginLayoutParams mlp = (MarginLayoutParams) viewGroup.getChildAt(i).getLayoutParams();
-            mlp.bottomMargin = mChildContainerMargin;
-        }
-    }
-
     public static <T extends Context & ActivityContext> OptionsPopupView<T> show(
             ActivityContext activityContext,
             RectF targetRect,
@@ -220,47 +206,14 @@ public class OptionsPopupView<T extends Context & ActivityContext> extends Arrow
 
         com.android.launcher3.PrimeDebugLog.popup(popup.getContext(), "beforeShow children=" + popup.getChildCount());
         popup.show();
-        // The workspace popup rows are styled during layout/animation. Apply
-        // the resolved theme colors to the actual row views after inflation.
-        // A post also avoids their drawables being replaced during setup.
+        // Keep the selected text and icon roles after layout. ArrowPopup owns the
+        // grouped surface; recoloring a row's background here would fragment it again.
         popup.post(() -> {
+            popup.applyPrimePopupContentColors(popup);
             com.android.launcher3.PrimeDebugLog.popup(popup.getContext(),
                     "afterShow root=" + popup.getClass().getSimpleName()
-                            + " children=" + popup.getChildCount());
-            for (int i = 0; i < popup.getChildCount(); i++) {
-                View child = popup.getChildAt(i);
-                com.android.launcher3.PrimeDebugLog.popup(popup.getContext(),
-                        "child[" + i + "]=" + child.getClass().getSimpleName()
-                                + " background=" + describePrimeBackground(child));
-            }
-
-            final int background = popup.resolvePrimePopupColor(
-                    app.lawnchair.theme.ThemeColorRole.HOME_POPUP_BACKGROUND);
-            final int foreground = popup.getPrimePopupTextColor();
-            final int iconColor = popup.getPrimePopupIconColor();
-            for (View row : popup.mItemMap.keySet()) {
-                com.android.launcher3.PrimeDebugLog.popup(popup.getContext(),
-                        "row before recolor label=" + ((DeepShortcutView) row).getBubbleText().getText()
-                                + " background=" + describePrimeBackground(row)
-                                + " text=" + String.format("#%08X",
-                                        ((DeepShortcutView) row).getBubbleText().getCurrentTextColor()));
-
-                android.graphics.drawable.GradientDrawable shape =
-                        new android.graphics.drawable.GradientDrawable();
-                shape.setColor(background);
-                shape.setCornerRadius(popup.mOutlineRadius);
-                row.setBackground(shape);
-                com.android.launcher3.PrimeDebugLog.popup(popup.getContext(),
-                        "row after recolor background=" + describePrimeBackground(row));
-                if (row instanceof DeepShortcutView) {
-                    DeepShortcutView shortcut = (DeepShortcutView) row;
-                    shortcut.getBubbleText().setTextColor(foreground);
-                    View iconView = shortcut.getIconView();
-                    if (iconView != null && iconView.getBackground() != null) {
-                        iconView.getBackground().mutate().setTint(iconColor);
-                    }
-                }
-            }
+                            + " children=" + popup.getChildCount()
+                            + " background=" + describePrimeBackground(popup));
         });
         return popup;
     }

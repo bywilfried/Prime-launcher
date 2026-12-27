@@ -275,6 +275,14 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
      *                        Otherwise, we will use this color for all child views.
      */
     protected void assignMarginsAndBackgrounds(ViewGroup viewGroup, int backgroundColor) {
+        // One surface per vertical action group. Leave distinct containers (including
+        // deep shortcuts and collapsed icon headers) separated at the outer level.
+        if (PrimePopupStyle.isActionRowGroup(viewGroup)) {
+            PrimePopupStyle.applyActionGroup(viewGroup,
+                    backgroundColor == Color.TRANSPARENT ? mColors[0] : backgroundColor);
+            measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED);
+            return;
+        }
         int[] colors = null;
         if (backgroundColor == Color.TRANSPARENT) {
             // Lazily get the colors so they match the current wallpaper colors.
@@ -482,7 +490,9 @@ public abstract class ArrowPopup<T extends Context & ActivityContext>
                 numVisibleChildren++;
             }
         }
-        int childMargins = (numVisibleChildren - 1) * mChildContainerMargin;
+        // A direct action list (e.g. the home options menu) is one continuous surface.
+        int childMargins = PrimePopupStyle.isActionRowGroup(this) ? 0
+                : Math.max(0, numVisibleChildren - 1) * mChildContainerMargin;
         int height = getMeasuredHeight() + extraVerticalSpace + childMargins;
         int width = getMeasuredWidth() + getPaddingLeft() + getPaddingRight();
 

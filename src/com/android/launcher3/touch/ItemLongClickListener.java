@@ -28,13 +28,15 @@ import app.lawnchair.theme.ThemeColors;
 import app.lawnchair.theme.ThemeColorRole;
 import app.lawnchair.theme.ThemeProfile;
 import app.lawnchair.theme.ThemeAppearanceModeKt;
-import android.graphics.drawable.GradientDrawable;
-import android.widget.PopupWindow;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.Point;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
+import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.view.LayoutInflater;
+import android.view.ViewGroup;
+import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 
 import com.android.launcher3.AppWidgetResizeFrame;
 import com.android.launcher3.R;
@@ -56,6 +58,8 @@ import com.android.launcher3.folder.Folder;
 import com.android.launcher3.logging.StatsLogManager.StatsLogger;
 import com.android.launcher3.model.data.ItemInfo;
 import com.android.launcher3.model.data.PrivateSpaceInstallAppButtonInfo;
+import com.android.launcher3.popup.PrimePopupStyle;
+import com.android.launcher3.shortcuts.DeepShortcutView;
 import com.android.launcher3.testing.TestLogging;
 import com.android.launcher3.testing.shared.TestProtocol;
 import com.android.launcher3.views.BubbleTextHolder;
@@ -109,17 +113,17 @@ public class ItemLongClickListener {
         LinearLayout column = new LinearLayout(launcher);
         column.setOrientation(LinearLayout.VERTICAL);
         float density = launcher.getResources().getDisplayMetrics().density;
-        int padding = Math.round(16 * density);
-        column.setPadding(padding / 2, padding / 2, padding / 2, padding / 2);
-        GradientDrawable background = new GradientDrawable();
         final ThemeProfile profile = ThemeProfile.Companion.current(launcher);
         final app.lawnchair.theme.ThemeVariant variant =
                 ThemeAppearanceModeKt.effectiveThemeVariant(launcher);
-        background.setColor(ThemeColors.INSTANCE.resolve(launcher, profile,
-                ThemeColorRole.HOME_POPUP_BACKGROUND, variant));
-        background.setCornerRadius(Math.round(26 * density));
-        column.setBackground(background);
-        column.setElevation(Math.round(8 * density));
+        final int backgroundColor = ThemeColors.INSTANCE.resolve(launcher, profile,
+                ThemeColorRole.HOME_POPUP_BACKGROUND, variant);
+        final int textColor = ThemeColors.INSTANCE.resolve(launcher, profile,
+                ThemeColorRole.HOME_POPUP_TEXT, variant);
+        final int iconColor = ThemeColors.INSTANCE.resolve(launcher, profile,
+                ThemeColorRole.HOME_POPUP_ICON, variant);
+        final GradientDrawable background = PrimePopupStyle.createSurface(launcher, backgroundColor);
+        final LayoutInflater inflater = LayoutInflater.from(launcher);
 
         // Reuse Prime's existing edit icon; show configuration only when Android
         // declares that this particular widget can be reconfigured.
@@ -140,26 +144,24 @@ public class ItemLongClickListener {
                         R.drawable.ic_widget_margins_dashed, R.drawable.ic_widget_corners};
         for (int i = 0; i < labels.length; i++) {
             final int action = i;
-            LinearLayout row = new LinearLayout(launcher);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(padding / 2, 0, padding / 2, 0);
-            row.setMinimumHeight(launcher.getResources().getDimensionPixelSize(
-                    R.dimen.bg_popup_item_height));
-            ImageView image = new ImageView(launcher);
-            image.setImageResource(icons[i]);
-            image.setColorFilter(ThemeColors.INSTANCE.resolve(launcher, profile,
-                    ThemeColorRole.HOME_POPUP_ICON, variant));
-            LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(
-                    launcher.getResources().getDimensionPixelSize(R.dimen.system_shortcut_icon_size),
-                    launcher.getResources().getDimensionPixelSize(R.dimen.system_shortcut_icon_size));
-            iconParams.rightMargin = padding;
-            row.addView(image, iconParams);
-            TextView label = new TextView(launcher);
+            DeepShortcutView row = (DeepShortcutView) inflater.inflate(
+                    R.layout.system_shortcut, column, false);
+            row.getLayoutParams().width = ViewGroup.LayoutParams.MATCH_PARENT;
+            row.getIconView().setBackgroundResource(icons[i]);
+            row.getIconView().setBackgroundTintList(ColorStateList.valueOf(iconColor));
+            // Widgets have longer action labels: use the common row layout, but allow
+            // wrapping instead of clipping the configuration action in some languages.
+            com.android.launcher3.BubbleTextView label = row.getBubbleText();
+            label.setSingleLine(false);
+            label.setMinLines(1);
+            label.setMaxLines(Integer.MAX_VALUE);
+            label.setEllipsize(null);
+            int verticalPadding = launcher.getResources().getDimensionPixelSize(
+                    R.dimen.bg_popup_item_vertical_padding);
+            label.setPaddingRelative(label.getPaddingStart(), verticalPadding,
+                    label.getPaddingEnd(), verticalPadding);
             label.setText(labels[i]);
-            label.setTextSize(14);
-            label.setTextColor(ThemeColors.INSTANCE.resolve(launcher, profile,
-                    ThemeColorRole.HOME_POPUP_TEXT, variant));
-            row.addView(label);
+            label.setTextColor(textColor);
             row.setOnClickListener(clicked -> {
                 popup.dismiss();
                 if (action == 1) {
@@ -182,27 +184,34 @@ public class ItemLongClickListener {
             });
             column.addView(row);
         }
+        // PopupWindow owns the opaque/transparent tinted surface, so its content
+        // contributes only row ripple masks, not a second layer of the same color.
+        PrimePopupStyle.applyActionGroup(column, Color.TRANSPARENT);
+        column.setElevation(0f);
+        final Rect visibleFrame = new Rect();
+        widget.getWindowVisibleDisplayFrame(visibleFrame);
+        final int edgeMargin = Math.min(launcher.getResources().getDimensionPixelSize(
+                R.dimen.popup_padding_start), Math.max(0, (visibleFrame.width() - 1) / 2));
+        final int menuWidth = Math.min(launcher.getResources().getDimensionPixelSize(
+                R.dimen.bg_popup_item_width), Math.max(1, visibleFrame.width() - 2 * edgeMargin));
         popup.setContentView(column);
-        popup.setWidth(Math.round(250 * density));
-        popup.setHeight(android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+        popup.setWidth(menuWidth);
+        popup.setHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         popup.setBackgroundDrawable(background);
         popup.setOutsideTouchable(true);
         // A focusable popup consumes Android Back and dismisses itself.
         popup.setFocusable(true);
         popup.setTouchable(true);
-        popup.setElevation(Math.round(10 * density));
+        popup.setElevation(launcher.getResources().getDimension(
+                R.dimen.deep_shortcuts_elevation));
         // Anchor to the actual long-press point, like workspace icon menus.
         // Clamp the popup inside the visible display frame (including system bars).
         column.measure(
-                View.MeasureSpec.makeMeasureSpec(Math.round(250 * density),
-                        View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(menuWidth, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        final int menuWidth = Math.round(250 * density);
         final int menuHeight = column.getMeasuredHeight();
         final int[] widgetLocation = new int[2];
         widget.getLocationOnScreen(widgetLocation);
-        final Rect visibleFrame = new Rect();
-        widget.getWindowVisibleDisplayFrame(visibleFrame);
         final float touchX = Float.isNaN(widget.getPrimeLongPressX())
                 ? widget.getWidth() / 2f : widget.getPrimeLongPressX();
         final float touchY = Float.isNaN(widget.getPrimeLongPressY())
@@ -210,8 +219,8 @@ public class ItemLongClickListener {
         final int gap = Math.round(12 * density);
         final int anchorX = widgetLocation[0] + Math.round(touchX);
         final int anchorY = widgetLocation[1] + Math.round(touchY);
-        final int x = Math.max(visibleFrame.left,
-                Math.min(anchorX, visibleFrame.right - menuWidth));
+        final int x = Math.max(visibleFrame.left + edgeMargin,
+                Math.min(anchorX, visibleFrame.right - edgeMargin - menuWidth));
         final int below = anchorY + gap;
         final int above = anchorY - menuHeight - gap;
         final int desiredY = below + menuHeight <= visibleFrame.bottom
