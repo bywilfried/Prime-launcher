@@ -693,6 +693,20 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         reset(animate, true);
     }
 
+    /** Prime categories override the global setting; native Personal/Work use it when
+     * Prime category navigation is disabled. Search results never inherit the category offset. */
+    boolean shouldRememberDrawerPosition(@Nullable AllAppsRecyclerView rv) {
+        if (rv == null || rv == getSearchRecyclerView()) return false;
+        PrimeDrawerTabsRepository repository = new PrimeDrawerTabsRepository(getContext());
+        if (repository.isTabsModeEnabled()) {
+            PrimeDrawerVisualOverrides overrides = repository.getSelectedTabVisualOverrides();
+            if (overrides != null && overrides.getRememberPosition() != null) {
+                return overrides.getRememberPosition();
+            }
+        }
+        return PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition());
+    }
+
     /**
      * Resets the UI to be ready for fresh interactions in the future.
      *
@@ -703,12 +717,14 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         clearPrimeSequenceCache();
         mPrimeSequenceTouchActive = false;
         schedulePrimeSequenceWarmup();
-        // Scroll Main and Work RV to top. Search RV is done in `resetSearch`.
-        if (!PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition())) {
-            for (int i = 0; i < mAH.size(); i++) {
-                if (i != SEARCH && mAH.get(i).mRecyclerView != null) {
-                    mAH.get(i).mRecyclerView.scrollToTop();
-                }
+        // Reset the physical visible page, not the invisible spare after a Prime swipe.
+        AllAppsRecyclerView canonicalActive = getActiveAppsRecyclerView();
+        for (int i = 0; i < mAH.size(); i++) {
+            if (i == SEARCH) continue;
+            AllAppsRecyclerView rv = mAH.get(i).mRecyclerView;
+            if (rv == canonicalActive) rv = getPrimeVisibleRecyclerViewForHeader(rv);
+            if (rv != null && !shouldRememberDrawerPosition(rv)) {
+                rv.scrollToTopIgnoringSavedPosition();
             }
         }
         if (mTouchHandler != null) {
@@ -718,8 +734,18 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             mHeader.reset(animate);
         }
         updateBackgroundVisibility(mActivityContext.getDeviceProfile());
-        // Reset the base recycler view after transitioning home.
-        updateHeaderScroll(0);
+        // Keep header protection aligned with the actual retained vertical offset.
+        AllAppsRecyclerView visibleApps = getPrimeVisibleRecyclerViewForHeader(canonicalActive);
+        int headerScrollOffset = !isSearching() && mHeader != null
+                && shouldRememberDrawerPosition(visibleApps)
+                ? mHeader.getCurrentRVScrollOffset() : 0;
+        if (mSearchUiManager.getEditText() != null && !isSearching()
+                && headerScrollOffset > 0 && headerScrollOffset <= mHeaderThreshold) {
+            float prog = Utilities.boundToRange(
+                    (float) headerScrollOffset / mHeaderThreshold, 0f, 1f);
+            mSearchUiManager.setBackgroundVisibility(true, 1 - prog);
+        }
+        updateHeaderScroll(headerScrollOffset);
         if (exitSearch) {
             // Reset the search bar and search RV after transitioning home.
             MAIN_EXECUTOR.getHandler().post(mSearchUiManager::resetSearch);
@@ -1732,6 +1758,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
         mPrimeDirectSelectionGeneration++;
         mPrimePromotedRecyclerView = null;
         mPrimeCanonicalRecyclerView = null;
+        if (mHeader != null && mHeader.isSetUp()) mHeader.setActiveRV(getCurrentPage());
     }
 
     /**
@@ -1745,6 +1772,12 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
             return mPrimePromotedRecyclerView;
         }
         return fallback;
+    }
+
+    @Nullable
+    AllAppsRecyclerView getPrimeVisibleRecyclerViewForHeader(@Nullable AllAppsRecyclerView fallback) {
+        return fallback != null && fallback == mPrimeCanonicalRecyclerView
+                ? getPrimeVisibleRecyclerView(fallback) : fallback;
     }
 
     /** Resolves one immutable destination snapshot for preview and live handoff. */
@@ -2222,6 +2255,7 @@ public class ActivityAllAppsContainerView<T extends Context & ActivityContext>
                         oldActivePage == mAH.get(AdapterHolder.MAIN).mRecyclerView
                                 || oldActivePage == mAH.get(AdapterHolder.WORK).mRecyclerView
                                 ? oldActivePage : mPrimeCanonicalRecyclerView;
+                if (mHeader != null && mHeader.isSetUp()) mHeader.setActiveRV(getCurrentPage());
 
                 // Swap roles instead of swapping pixels: the exact RecyclerView that the user
                 // watched arrive remains on screen. The previous active page becomes the spare

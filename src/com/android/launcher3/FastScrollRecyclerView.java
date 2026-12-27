@@ -224,9 +224,16 @@ public abstract class FastScrollRecyclerView extends RecyclerView  {
         if (isLayoutSuppressed()) info.setScrollable(false);
     }
 
-    /**
-     * Scrolls this recycler view to the top.
-     */
+    /** Reset to the first adapter row irrespective of the global remember-position setting. */
+    public void scrollToTopIgnoringSavedPosition() {
+        if (mScrollbar != null) {
+            mScrollbar.reattachThumbToScroll();
+        }
+        savedScrollPosition = 0;
+        scrollToPosition(0);
+    }
+
+    /** Scrolls this recycler view to the top. */
     public void scrollToTop() {
         if (mScrollbar != null) {
             mScrollbar.reattachThumbToScroll();

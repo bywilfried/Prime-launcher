@@ -277,7 +277,11 @@ public class FloatingHeaderView extends LinearLayout implements
         mCurrentRV =
                 rvType == AdapterHolder.MAIN ? mMainRV
                 : rvType == AdapterHolder.WORK ? mWorkRV : mSearchRV;
-        mCurrentRV.addOnScrollListener(mOnScrollListener);
+        if (rvType != AdapterHolder.SEARCH
+                && getParent() instanceof ActivityAllAppsContainerView<?> parent) {
+            mCurrentRV = parent.getPrimeVisibleRecyclerViewForHeader(mCurrentRV);
+        }
+        if (mCurrentRV != null) mCurrentRV.addOnScrollListener(mOnScrollListener);
         maybeSetTabVisibility(rvType == AdapterHolder.SEARCH ? GONE : VISIBLE);
     }
 
@@ -342,9 +346,9 @@ public class FloatingHeaderView extends LinearLayout implements
     }
 
     protected void applyVerticalMove() {
-        int maxTranslation = mMaxTranslation - mCurrentRV.getSavedScrollPosition();
+        if (mCurrentRV == null) return;
         int uncappedTranslationY = mTranslationY;
-        mTranslationY = Math.max(mTranslationY, -maxTranslation);
+        mTranslationY = Math.max(mTranslationY, -mMaxTranslation);
 
         if (mFloatingRowsCollapsed || uncappedTranslationY < mTranslationY - getPaddingTop()) {
             // we hide it completely if already capped (for opening search anim)
@@ -401,6 +405,9 @@ public class FloatingHeaderView extends LinearLayout implements
         if (mSearchRV != null) {
             mSearchRV.setClipBounds(mRVClip);
         }
+        if (mCurrentRV != mMainRV && mCurrentRV != mWorkRV && mCurrentRV != mSearchRV) {
+            mCurrentRV.setClipBounds(mRVClip);
+        }
     }
 
     /**
@@ -423,24 +430,38 @@ public class FloatingHeaderView extends LinearLayout implements
         if (mAnimator.isStarted()) {
             mAnimator.cancel();
         }
+        boolean rememberPosition = getParent() instanceof ActivityAllAppsContainerView<?> parent
+                ? parent.shouldRememberDrawerPosition(mCurrentRV)
+                : PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition());
+        int targetTranslationY = 0;
+        if (rememberPosition && mCurrentRV != null && mCurrentRV != mSearchRV) {
+            int currentScroll = mCurrentRV.computeVerticalScrollOffset();
+            targetTranslationY = Math.max(-Math.max(0, currentScroll), -mMaxTranslation);
+        }
+        mHeaderCollapsed = targetTranslationY <= -mMaxTranslation && mMaxTranslation > 0;
+        mSnappedScrolledY = -mMaxTranslation;
         if (animate) {
-            mAnimator.setIntValues(mTranslationY, 0);
+            mAnimator.setIntValues(mTranslationY, targetTranslationY);
+            mAnimator.removeUpdateListener(this);
             mAnimator.addUpdateListener(this);
             mAnimator.setDuration(150);
             mAnimator.start();
         } else {
-            mTranslationY = 0;
+            mTranslationY = targetTranslationY;
             applyVerticalMove();
         }
-        mHeaderCollapsed = false;
-        mSnappedScrolledY = -mMaxTranslation;
-        if (!PreferenceCacheExtensionsKt.firstCached(pref2.getRememberPosition())) {
-            mCurrentRV.scrollToTop();
+        if (!rememberPosition && mCurrentRV != null && mCurrentRV != mSearchRV) {
+            mCurrentRV.scrollToTopIgnoringSavedPosition();
         }
     }
 
     public boolean isExpanded() {
         return !mHeaderCollapsed;
+    }
+
+    int getCurrentRVScrollOffset() {
+        return mCurrentRV != null && mCurrentRV != mSearchRV
+                ? Math.max(0, mCurrentRV.computeVerticalScrollOffset()) : 0;
     }
 
     /** Returns true if personal/work tabs are currently in use. */
@@ -524,7 +545,7 @@ public class FloatingHeaderView extends LinearLayout implements
                 : PreferenceCacheExtensionsKt.firstCached(
                         PreferenceManager2.getInstance(getContext()).getRememberPosition());
         if (!shouldRememberPosition) {
-            rv.scrollToTop();
+            rv.scrollToTopIgnoringSavedPosition();
         }
 
         if (direction == 0 || rv.getWidth() == 0) return;
@@ -562,6 +583,9 @@ public class FloatingHeaderView extends LinearLayout implements
     public void onAnimationUpdate(ValueAnimator animation) {
         mTranslationY = (Integer) animation.getAnimatedValue();
         applyVerticalMove();
+        if (getParent() instanceof ActivityAllAppsContainerView<?> parent) {
+            parent.invalidateHeader();
+        }
     }
 
     @Override
