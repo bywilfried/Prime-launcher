@@ -1,6 +1,6 @@
 # Suivi des commits upstream — Prime Launcher
 
-Dernière mise à jour : **28 décembre 2026** — lot ICONES terminé par [152fef2](https://github.com/bywilfried/Prime-launcher/commit/152fef209eded3a07fcb5e6956bc2bfb317409db) ; contre-audit des six références ANIM effectué, un portage technique reste planifié. Lot ICONES (correctifs techniques) [048ce37](https://github.com/bywilfried/Prime-launcher/commit/048ce374e4464f14431f1a1149bc5067f3a6c1f2) ; compilation et tests matériels à confirmer. Contre-audit NAV [054a347](https://github.com/bywilfried/Prime-launcher/commit/054a347eacf29568d8ca9f4b0db305bb75052740) : 3 adaptations ciblées, 1 report motivé ; compilation et tests matériels à confirmer. Lot SEARCH/DRAWER [1a76e9a](https://github.com/bywilfried/Prime-launcher/commit/1a76e9a927704e9a1ec4d769034a0bc1d97b63d5) porté ; compilation Android à confirmer. Lot MODELE compilé avec succès (build #1074), lot COMPAT/ICONES en cours de compilation (#1075 lors de la dernière vérification). Audit de référence : 234 commits.
+Dernière mise à jour : **28 décembre 2026** — lot ICONES terminé par [152fef2](https://github.com/bywilfried/Prime-launcher/commit/152fef209eded3a07fcb5e6956bc2bfb317409db) ; contre-audit des six références ANIM suivi du portage minimal [ccdf8ae](https://github.com/bywilfried/Prime-launcher/commit/ccdf8ae6bd2435f242599dbd9f56a6dbb97de2c4) ; lot ANIM clôturé, compilation Android à confirmer. Lot ICONES (correctifs techniques) [048ce37](https://github.com/bywilfried/Prime-launcher/commit/048ce374e4464f14431f1a1149bc5067f3a6c1f2) ; compilation et tests matériels à confirmer. Contre-audit NAV [054a347](https://github.com/bywilfried/Prime-launcher/commit/054a347eacf29568d8ca9f4b0db305bb75052740) : 3 adaptations ciblées, 1 report motivé ; compilation et tests matériels à confirmer. Lot SEARCH/DRAWER [1a76e9a](https://github.com/bywilfried/Prime-launcher/commit/1a76e9a927704e9a1ec4d769034a0bc1d97b63d5) porté ; compilation Android à confirmer. Lot MODELE compilé avec succès (build #1074), lot COMPAT/ICONES en cours de compilation (#1075 lors de la dernière vérification). Audit de référence : 234 commits.
 
 Source : [LawnchairLauncher/lawnchair, branche 16-dev](https://github.com/LawnchairLauncher/lawnchair/tree/16-dev).
 
@@ -27,22 +27,22 @@ La fusion `ours` enregistre une relation historique avec l'upstream sans importe
 - **Écarté** : décision de non-portage pour le périmètre actuel de Prime, motif explicite. À rouvrir uniquement si le besoin produit change.
 - **Nouveau** ou **À confirmer / reporté** : uniquement temporaire pendant un nouvel audit, jamais une décision finale.
 
-La fermeture d'une ligne décrit la décision pour le changement upstream, pas une certification de bon fonctionnement sur tous appareils. Un portage doit conserver sa référence Prime et son état de validation. Les 28 « À intégrer » et 18 « À adapter » ne sont pas déclarés appliqués. Le portage du 28 décembre est documenté séparément ci-dessous.
+La fermeture d'une ligne décrit la décision pour le changement upstream, pas une certification de bon fonctionnement sur tous appareils. Un portage doit conserver sa référence Prime et son état de validation. Les 28 « À intégrer » et 17 « À adapter » ne sont pas déclarés appliqués. Le portage du 28 décembre est documenté séparément ci-dessous.
 
 ## Bilan — décision par commit
 
 - **Intégré** : 55
-- **Adapté** : 51
+- **Adapté** : 52
 - **Déjà présent** : 25
 - **À intégrer** : 28
-- **À adapter** : 18
+- **À adapter** : 17
 - **Reporté** : 10
 - **Remplacé / annulé** : 31
 - **Écarté** : 16
 - **À confirmer / reporté** : 0
 - **Nouveau** : 0
 
-**234 références uniques, 178 décisions closes (dont 131 couvertes par Prime, 31 versions/patches remplacés ou annulés, 16 écartés), 56 références ouvertes dont 46 planifiées et 10 reportées.**
+**234 références uniques, 179 décisions closes (dont 132 couvertes par Prime, 31 versions/patches remplacés ou annulés, 16 écartés), 55 références ouvertes dont 45 planifiées et 10 reportées.**
 
 ## Portage MODELE — 28 décembre 2026
 
@@ -107,7 +107,13 @@ Contrôle statique et diff GitHub uniquement. Test appareil et compilation à ef
 | 586cb6d | Écarté | Adaptation mécanique IconShape/PathShapeDelegate au PathWrapper du précédent. Pas d'utilité autonome ; préserver les formes libres, formes propres à chaque dossier et ressorts Prime. À réexaminer seulement si un vrai consommateur des métadonnées est retenu. |
 | 9f1ed85 | À adapter | Défaut concret : playSpringAnimation accepte Property<in T,Float> et le caste en FloatProperty<T>, alors que View.TRANSLATION_X/Y/Z et View.ALPHA sont exposées comme Property. Prime possède déjà VIEW_TRANSLATE_X/Y et VIEW_ALPHA (wrappers sûrs). Ajouter VIEW_TRANSLATE_Z et utiliser uniquement FloatProperty avec typage générique, conserver les MultiScalePropertyFactory workspace/dock. Exclure renommage DepthController, corrections de syntaxe du port e9c655d et réinitialisation de blur upstream (non applicable à la version Prime). Test ressorts, ouverture/fermeture/interruption des dossiers, labels masqués, Glass, dock et Android 11+. Aucun portage ANIM effectué durant cet audit. |
 
-Ces quatre exclusions ne sont pas des reports : réouverture seulement si un besoin utilisateur ou un consommateur réel apparait. Le correctif 9f1ed85 reste le prochain portage ANIM planifié. Aucun workflow déclenché manuellement.
+Ces quatre exclusions ne sont pas des reports : réouverture seulement si un besoin utilisateur ou un consommateur réel apparait. Le correctif 9f1ed85, encore planifié lors du contre-audit, a ensuite été adapté par [ccdf8ae](https://github.com/bywilfried/Prime-launcher/commit/ccdf8ae6bd2435f242599dbd9f56a6dbb97de2c4). Aucun workflow déclenché manuellement.
+
+## Portage minimal ANIM — 28 décembre 2026
+
+[ccdf8ae](https://github.com/bywilfried/Prime-launcher/commit/ccdf8ae6bd2435f242599dbd9f56a6dbb97de2c4) : 9f1ed85 uniquement. Deux fichiers : LauncherAnimUtils et FolderSpringAnimatorSet. Le helper conserve T : View et exige FloatProperty<T> ; le cast non garanti est supprimé. Toutes les translations X/Y/Z et l'opacité utilisent les wrappers sûrs, dont le nouveau VIEW_TRANSLATE_Z (cast générique après vérification instanceof ou repli get/set de View). MultiScalePropertyFactory workspace/hotseat et autres paramètres des ressorts, temporisations, couleur/scrim, découpe, visibilité des libellés, Glass et DepthController sont inchangés.
+
+Validation : code réel des quatre wrappers extrait et testé avec stubs Java représentant les deux familles de propriétés Android (FloatProperty natif et Property générique) : 32 allers-retours get/set, vérification du choix natif/repli ; deux tests supplémentaires sur le wrapper Z final typé réussis. Diff GitHub limité aux deux fichiers. Pas de compilation Kotlin/Android complète, pas de test instrumenté : vérifier ouverture/fermeture rapide et annulation de dossiers mono-app/paginés depuis l'accueil et le tiroir, réglages des libellés, dock et Glass sur appareil. Aucun workflow déclenché manuellement.
 
 ## Audit de clôture — 28 décembre 2026 (historique, avant portage MODELE)
 
@@ -117,7 +123,7 @@ Ces quatre exclusions ne sont pas des reports : réouverture seulement si un bes
 - Les 88 anciens reports comprenaient 57 dépendances, 12 traductions et 19 changements fonctionnels. Décisions : 2 déjà présents, 29 remplacés/annulés, 2 écartés, 24 à intégrer, 22 à adapter, 9 reportés avec prérequis. Une traduction précédemment écartée en bloc est réouverte pour sélection des seules chaînes communes. Le dossier mono-app a été reclassé de « Déjà présent » en « À adapter » (réglage Prime confondu avec dossiers vides et chemins divergents). Plusieurs correctifs historiques ont été requalifiés en « Adapté » pour refléter le vrai point d'implémentation.
 - Limite : audit statique avec patches, références, code courant et dépendances déclarées ; pas d'APK nouvellement compilé pour ces changements, pas de tests instrumentés ni validation sur appareils Android 11–17 / profils / QuickSwitch. La résolution effective des dépendances proposées et les chaînes de traduction par clé seront vérifiées à l'exécution des lots.
 
-### Plan de travail ordonné (46 références encore planifiées ; état actualisé après clôture ICONES et contre-audit ANIM)
+### Plan de travail ordonné (45 références encore planifiées ; état actualisé après clôture ICONES et ANIM)
 
 | Lot | Références | Validation et dépendances avant clôture |
 |---|---:|---|
@@ -128,7 +134,7 @@ Ces quatre exclusions ne sont pas des reports : réouverture seulement si un bes
 | SEARCH | 0 | Porté ; tester le focus du tiroir, rotation/multi-fenêtre, recherche par catégorie et Back. Overlay inchangé. |
 | DRAWER | 0 | Porté ; validation dossiers (classique/catégories/swipe) et badges travail/privé à faire. |
 | NAV | 0 | Trois adaptations ciblées ; refonte wrap reportée (6c2c2c2), tests matériels requis. |
-| ANIM | 1 | 9f1ed85 : uniquement typage sûr des propriétés ressorts et wrapper translation Z, sans changement de rendu. 1 déjà présent, 4 écartés. P2. |
+| ANIM | 0 | 9f1ed85 adapté (wrappers sûrs, aucun changement de rendu intentionnel) ; d66ece9 déjà présent, 4 écartés. Tests fonctionnels requis. |
 | FONTS | 1 | Catalogue par famille/variante, conserver métadonnées et vérifier fallback. P3. |
 | I18N | 15 | 13 lots Crowdin + pluriels et accessibilité ; fusion par clé depuis version finale, traductions Prime et métadonnées Fastlane conservées. P2/P3. |
 | BUILD | 5 | Wrapper/AGP/Kotlin/KSP/Dagger en une matrice compatible ; isoler F-Droid, dev, release et builds signés. P2. |
@@ -262,7 +268,7 @@ Cinq des six correctifs P1 précédemment non confirmés sont déjà couverts fo
 | [c754a21](https://github.com/LawnchairLauncher/lawnchair/commit/c754a217b9725e4cd9399164cdf8ea0ed10f0c73) | Fix folder view sticking during close anim when transitioning launcher page and/or state | Déjà présent | Workspace ferme TYPE_FOLDER sur transition, Folder annule l’animation avant une double fermeture ; couverture statique. Périmètre upstream : 2 fichier(s) — `src/com/android/launcher3/Workspace.java`, `src/com/android/launcher3/folder/Folder.java`. |
 | [2efdc9b](https://github.com/LawnchairLauncher/lawnchair/commit/2efdc9b81444ff6916e75cb8490780af7640e9b9) | Introduce PathWrapper that also tracks bounds and radii | Écarté | PathWrapper ajoute des métadonnées bounds/radius non consommées par ce patch, pour futur BackgroundBlurDrawable. Prime possède Path et HomeBackdrop ; migration transversale sans bénéfice autonome. Réouvrir si un consommateur concret des métadonnées est retenu. Périmètre upstream : 9 fichier(s) — `src/com/android/launcher3/folder/Folder.java` et autres. |
 | [586cb6d](https://github.com/LawnchairLauncher/lawnchair/commit/586cb6d5ba9848fe1502da83f37e209049b47386) | refactor: Adapt Lawnchair Shape function to PathWrapper | Écarté | Dépend de 2efdc9b exclu ; adaptation mécanique des formes au wrapper, aucun bénéfice autonome. Préserver les formes indépendantes Prime. Périmètre upstream : 2 fichier(s) — `prime/src/app/lawnchair/icons/shape/IconShape.kt`, `prime/src/app/lawnchair/icons/shape/PathShapeDelegate.kt`. |
-| [9f1ed85](https://github.com/LawnchairLauncher/lawnchair/commit/9f1ed85224413105362ee4462bc8e7757e6ff0fa) | fix: Adapt BaseDepthControllerImpl and folder spring animation properties | À adapter | **Lot ANIM** — Seule correction utile : supprimer le cast non garanti Property→FloatProperty dans playSpringAnimation ; réutiliser VIEW_TRANSLATE_X/Y, VIEW_ALPHA et ajouter VIEW_TRANSLATE_Z, typage généralisé sans changer ressorts/multi-échelle Prime. Renommages DepthController et syntaxe du port e9c655d non applicables ; pas de réinitialisation blur upstream. Tester dossiers mono-app/paginés, formes, labels masqués, interruption et API 30+. Pas encore porté. Périmètre upstream : 7 fichier(s) — `quickstep/src/com/android/launcher3/uioverrides/states/AllAppsState.java` et autres. |
+| [9f1ed85](https://github.com/LawnchairLauncher/lawnchair/commit/9f1ed85224413105362ee4462bc8e7757e6ff0fa) | fix: Adapt BaseDepthControllerImpl and folder spring animation properties | Adapté | [ccdf8ae](https://github.com/bywilfried/Prime-launcher/commit/ccdf8ae6bd2435f242599dbd9f56a6dbb97de2c4) — Typage FloatProperty<T> sans cast non garanti ; wrappers X/Y/alpha et nouvel adaptateur translation Z, multi-échelle Prime et paramètres de ressorts inchangés. Partie DepthController et reset blur non applicable non portée. Tests des propriétés avec stubs réussis ; compilation Android et tests dossiers à valider. Périmètre upstream : 7 fichier(s) — `quickstep/src/com/android/launcher3/uioverrides/states/AllAppsState.java` et autres. |
 | [e53dcc5](https://github.com/LawnchairLauncher/lawnchair/commit/e53dcc5c4210928c09224bb678db514a190f3102) | fix: (DON'T MAKE) Folder reset scrim during allapps | Écarté | Patch intermédiaire marqué DON'T MAKE : Prime restaure le scrim selon l’état Launcher et possède le traitement tiroir. Ne pas imposer un scrim transparent depuis ALL_APPS. Périmètre upstream : 1 fichier(s) — `src/com/android/launcher3/folder/FolderAnimationSpringBuilderManager.kt`. |
 | [7436e74](https://github.com/LawnchairLauncher/lawnchair/commit/7436e7408d8de8384ee6ef7ee1946c9fcb06d27b) | refactor: Pass swipe down gesture notifications panel to native touch controller (#7448) | Adapté | [054a347](https://github.com/bywilfried/Prime-launcher/commit/054a347eacf29568d8ca9f4b0db305bb75052740) — Déclenchement descendant selon maxPointerCount, comme montant. Routage notifications natif upstream écarté : Prime gère déjà actions, dock, dossiers et vibrations personnalisées ; aucune modification de ces chemins. Tests gestes à valider. Périmètre upstream : 3 fichier(s) — `prime/src/app/lawnchair/gestures/VerticalSwipeTouchController.kt`, `prime/src/app/lawnchair/preferences2/PreferenceManager2.kt`, `quickstep/src/com/android/launcher3/uioverrides/touchcontrollers/StatusBarTouchController.java`. |
 | [1d68a13](https://github.com/LawnchairLauncher/lawnchair/commit/1d68a13644785e6ad7f60d401f76e0b738234393) | fix: Fall back to the default mask when config_icon_mask is unparsable (#7424) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. Périmètre upstream : 2 fichier(s) — `src/com/android/launcher3/graphics/ShapeDelegate.kt`, `tests/multivalentTests/src/com/android/launcher3/graphics/ShapeDelegateTest.kt`. |
