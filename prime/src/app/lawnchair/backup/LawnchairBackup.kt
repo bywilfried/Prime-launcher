@@ -67,7 +67,6 @@ class LawnchairBackup(
         val handlers = mutableMapOf<String, suspend (InputStream) -> Unit>()
         val contents = selectedContents and info.contents
         if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
-            handlers[PREFS_FILE_NAME] = { restoreLauncherPreferences(it) }
             EXTRA_PREF_STORES.forEach { store ->
                 handlers["$store.xml"] = { input ->
                     restoreLauncherPreferences(input, context.getSharedPreferences(store, Context.MODE_PRIVATE))
@@ -94,11 +93,16 @@ class LawnchairBackup(
         var hasWorkspace = false
         var hasRoom = false
         var hasDataStore = false
+        var archivedLauncherPreferences: MutableMap<String, Any>? = null
+        var restoredGrid: RestoredWorkspaceGrid? = null
         try {
             if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
                 // Validate database entries before writing any live preferences, web shortcuts,
                 // themes or assets. Archive order must not affect database validation.
                 val stagedHandlers = mutableMapOf<String, suspend (InputStream) -> Unit>()
+                stagedHandlers[PREFS_FILE_NAME] = { input ->
+                    archivedLauncherPreferences = readLauncherPreferences(input)
+                }
                 stagedHandlers[PREFS_DB_FILE_NAME] = { input ->
                     stagedRoom.outputStream().use { input.copyTo(it) }
                     SQLiteDatabase.openDatabase(stagedRoom.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { db ->
@@ -133,6 +137,12 @@ class LawnchairBackup(
                 }
                 readZip(stagedHandlers)
                 check(hasWorkspace) { "Backup workspace database is missing" }
+                val grid = info.gridState
+                restoredGrid = RestoredWorkspaceGrid.resolve(
+                    grid.gridSize, grid.hotseatCount, grid.deviceType,
+                    grid.deviceType == com.android.launcher3.InvariantDeviceProfile.TYPE_MULTI_DISPLAY,
+                    archivedLauncherPreferences ?: LauncherPrefs.getPrefs(context).all,
+                )
             }
             if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
                 // Older archives do not contain individual widget customizations.
@@ -141,20 +151,24 @@ class LawnchairBackup(
             }
             readZip(handlers, restoreAssets = contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS))
             if (contents.hasFlag(INCLUDE_LAYOUT_AND_SETTINGS)) {
-                DeviceGridState(info.gridState).writeToPrefs(context, true)
-
-                // DB_FILE comes from the restored launcher preferences, not the
-                // pre-restore IDP, which may still reflect the default grid.
-                val dbName = LauncherPrefs.get(context).get(LauncherPrefs.DB_FILE)
-                    .takeIf { it.isNotBlank() }
-                    ?: LauncherAppState.getIDP(context).dbFile
-                require(dbName.isNotBlank()) { "Restored grid has no workspace database name" }
+                val grid = requireNotNull(restoredGrid)
+                // Apply the archive's preferences together with the authoritative grid values.
+                // If an older archive has no preferences file, change only grid-related keys.
+                val restored = archivedLauncherPreferences
+                val values = (restored ?: mutableMapOf()).apply {
+                    putAll(grid.preferences)
+                    remove("EMPTY_DATABASE_CREATED")
+                    keys.removeAll { it.startsWith("EMPTY_DATABASE_CREATED@") }
+                }
+                writeLauncherPreferences(
+                    LauncherPrefs.getPrefs(context), values, clear = restored != null,
+                )
                 // Keep all SQLite and DataStore connections in this process intact.
                 // Apply the workspace on fresh startup, before Launcher3 opens its model.
                 if (hasRoom) PendingBackupRestore.stageRoom(context, stagedRoom)
                 if (hasDataStore) PendingBackupRestore.stageDataStore(context, stagedDataStore)
                 PrimeWidgetRestoreSettings.snapshot(context, stagedWorkspace)
-                PendingBackupRestore.stageWorkspace(context, stagedWorkspace, dbName, keepMissingItems)
+                PendingBackupRestore.stageWorkspace(context, stagedWorkspace, grid.database, keepMissingItems, grid.preferences)
             }
         } finally {
             stagedWorkspace.delete()
@@ -172,9 +186,15 @@ class LawnchairBackup(
         input: InputStream,
         preferences: android.content.SharedPreferences = LauncherPrefs.getPrefs(context),
     ) {
+        writeLauncherPreferences(preferences, readLauncherPreferences(input), clear = true)
+    }
+
+    private fun readLauncherPreferences(input: InputStream): MutableMap<String, Any> {
         val parser = Xml.newPullParser()
         parser.setInput(input, "UTF-8")
         val values = linkedMapOf<String, Any>()
+        parser.nextTag()
+        parser.require(XmlPullParser.START_TAG, null, "map")
         var event = parser.eventType
         while (event != XmlPullParser.END_DOCUMENT) {
             if (event == XmlPullParser.START_TAG) {
@@ -190,6 +210,7 @@ class LawnchairBackup(
                         "set" -> {
                             val strings = linkedSetOf<String>()
                             while (parser.next() != XmlPullParser.END_TAG || parser.name != "set") {
+                                check(parser.eventType != XmlPullParser.END_DOCUMENT) { "Invalid preferences set" }
                                 if (parser.eventType == XmlPullParser.START_TAG && parser.name == "string") {
                                     strings.add(parser.nextText())
                                 }
@@ -201,7 +222,21 @@ class LawnchairBackup(
             }
             event = parser.next()
         }
-        val editor = preferences.edit().clear()
+        return values
+    }
+
+    private fun writeLauncherPreferences(
+        preferences: android.content.SharedPreferences,
+        values: Map<String, Any>,
+        clear: Boolean,
+    ) {
+        val editor = preferences.edit()
+        if (clear) editor.clear()
+        if (preferences === LauncherPrefs.getPrefs(context)) {
+            // A restored nonempty DB must never inherit an empty-database marker.
+            editor.remove("EMPTY_DATABASE_CREATED")
+            values["migration_src_db_file"]?.let { editor.remove("EMPTY_DATABASE_CREATED@$it") }
+        }
         values.forEach { (key, value) ->
             when (value) {
                 is String -> editor.putString(key, value)

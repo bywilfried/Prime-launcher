@@ -88,6 +88,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 @LauncherAppSingleton
@@ -131,6 +132,16 @@ class PreferenceManager2 @Inject constructor(
      */
     fun refreshCachedPreferencesForGrid() {
         cachedPreferences = runBlocking { preferencesDataStore.data.first() }
+    }
+
+    /** Refresh asynchronously before a grid rebuild, without replacing a newer cache snapshot. */
+    internal fun withFreshCache(block: () -> Unit) {
+        scope.launch {
+            val cacheBeforeRead = cachedPreferences
+            val freshPreferences = preferencesDataStore.data.first()
+            if (cachedPreferences === cacheBeforeRead) cachedPreferences = freshPreferences
+            block()
+        }
     }
 
     private val reloadHelper = ReloadHelper(context)

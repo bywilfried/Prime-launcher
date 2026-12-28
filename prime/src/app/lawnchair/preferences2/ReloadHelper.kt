@@ -33,7 +33,7 @@ class ReloadHelper(private val context: Context) {
     private val tisBinder = TISBindHelper(context) { tis = it }
 
     fun reloadGrid() {
-        idp.onPreferencesChanged(context)
+        PreferenceManager2.getInstance(context).withFreshCache { idp.onPreferencesChanged(context) }
     }
 
     fun recreate() {
@@ -41,8 +41,10 @@ class ReloadHelper(private val context: Context) {
     }
 
     fun restart() {
-        reloadGrid()
-        recreate()
+        PreferenceManager2.getInstance(context).withFreshCache {
+            idp.onPreferencesChanged(context)
+            recreate()
+        }
     }
 
     /**

@@ -3,6 +3,7 @@ package app.lawnchair.backup
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.util.AtomicFile
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.provider.RestoreDbTask
 import org.json.JSONObject
 import java.util.UUID
@@ -34,7 +35,10 @@ internal object PendingBackupRestore {
 
     /** Publish the validated workspace only after its full copy is safely staged. */
     @Synchronized
-    fun stageWorkspace(context: Context, source: File, dbName: String, keepMissingItems: Boolean) {
+    fun stageWorkspace(
+        context: Context, source: File, dbName: String, keepMissingItems: Boolean,
+        gridPreferences: Map<String, Any> = emptyMap(),
+    ) {
         require(workspaceName.matches(dbName)) { "Invalid workspace database name" }
         val manifest = AtomicFile(workspaceManifest(context))
         val oldStage = runCatching {
@@ -45,7 +49,12 @@ internal object PendingBackupRestore {
         copyAtomic(source, target)
         val output = manifest.startWrite()
         try {
-            output.write(JSONObject().put("file", name).put("database", dbName).put("keepMissingItems", keepMissingItems).toString().toByteArray(Charsets.UTF_8))
+            output.write(
+                JSONObject().put("file", name).put("database", dbName)
+                    .put("keepMissingItems", keepMissingItems)
+                    .put("gridPreferences", JSONObject(gridPreferences))
+                    .toString().toByteArray(Charsets.UTF_8),
+            )
             manifest.finishWrite(output)
         } catch (error: Throwable) {
             manifest.failWrite(output)
@@ -90,6 +99,28 @@ internal object PendingBackupRestore {
             moved.asReversed().forEach { (sidecar, saved) -> saved.renameTo(sidecar) }
             throw error
         }
+        // Reassert the grid on a fresh process, before IDP and LauncherPrefs are consulted.
+        // The old process may have rebuilt its grid between import and restart.
+        val prefs = LauncherPrefs.getPrefs(context)
+        val editor = prefs.edit()
+        metadata.optJSONObject("gridPreferences")?.let { grid ->
+            for (key in listOf(
+                "pref_workspaceColumns", "pref_workspaceRows",
+                "pref_hotseatColumns", "pref_hotseatColumnsUnfolded",
+                "pref_hotseatRows", "pref_dockPages",
+                "migration_src_hotseat_count", "migration_src_device_type",
+            )) {
+                if (grid.has(key)) editor.putInt(key, grid.getInt(key))
+            }
+            if (grid.has("migration_src_workspace_size")) {
+                editor.putString("migration_src_workspace_size", grid.getString("migration_src_workspace_size"))
+            }
+        }
+        editor.putString("migration_src_db_file", dbName)
+        editor.remove("EMPTY_DATABASE_CREATED")
+        editor.remove("EMPTY_DATABASE_CREATED@$dbName")
+        check(editor.commit()) { "Unable to apply restored workspace grid" }
+
         // Only now mark Launcher3 profile/widget remapping as pending.
         RestoreDbTask.setPrimeRestoreKeepMissing(context, metadata.optBoolean("keepMissingItems", true))
         RestoreDbTask.setPending(context)

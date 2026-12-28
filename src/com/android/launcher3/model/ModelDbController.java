@@ -133,18 +133,21 @@ public class ModelDbController {
 
     protected DatabaseHelper createDatabaseHelper(boolean forMigration, String dbFile) {
         boolean isSandbox = mContext instanceof SandboxContext;
-        String dbName = isSandbox ? null : InvariantDeviceProfile.INSTANCE.get(mContext).dbFile;
-
         try {
-            if (!forMigration && dbName != null) {
+            if (!forMigration && !isSandbox && dbFile != null && !dbFile.isEmpty()) {
                 LawnchairApp app = LawnchairAppKt.getLawnchairAppOrNull(mContext);
                 if (app != null) {
-                    app.renameRestoredDb(dbName);
-                    app.migrateDbName(dbName);
+                    // Migrate the legacy slot first, then restore into the file actually opened.
+                    // The IDP can point to another grid while restore preferences are changing.
+                    try {
+                        app.migrateDbName(dbFile);
+                    } finally {
+                        app.renameRestoredDb(dbFile);
+                    }
                 }
             }
         } catch (Throwable t) {
-            // LC-Ignored
+            Log.e(TAG, "Unable to prepare workspace database " + dbFile, t);
         }
 
         // Set the flag for empty DB

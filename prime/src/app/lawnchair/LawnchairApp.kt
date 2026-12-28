@@ -170,7 +170,25 @@ class LawnchairApp : LauncherApplication() {
         val restoredDbFile = getDatabasePath(LawnchairBackup.RESTORED_DB_FILE_NAME)
         if (!restoredDbFile.exists()) return
         val dbFile = getDatabasePath(dbName)
-        restoredDbFile.renameTo(dbFile)
+        // A legacy restored DB must not be opened with a journal belonging to the old grid.
+        val moved = mutableListOf<Pair<File, File>>()
+        try {
+            for (suffix in listOf("-wal", "-shm", "-journal")) {
+                val sidecar = File(dbFile.path + suffix)
+                val saved = File(sidecar.path + ".prime-legacy-before-restore")
+                if (sidecar.exists()) {
+                    check(!saved.exists() && sidecar.renameTo(saved)) { "Unable to preserve workspace journal" }
+                    moved += sidecar to saved
+                }
+            }
+            check(restoredDbFile.renameTo(dbFile)) { "Unable to install restored workspace database: $dbName" }
+        } catch (error: Throwable) {
+            moved.asReversed().forEach { (sidecar, saved) -> saved.renameTo(sidecar) }
+            throw error
+        }
+        for (suffix in listOf("-wal", "-shm", "-journal")) {
+            File(dbFile.path + suffix + ".prime-legacy-before-restore").delete()
+        }
     }
 
     fun migrateDbName(dbName: String) {
@@ -184,7 +202,7 @@ class LawnchairApp : LauncherApplication() {
         val oldDbJournalFile = getJournalFile(oldDbFile)
         if (oldDbFile.exists()) {
             oldDbFile.copyTo(dbFile)
-            oldDbJournalFile.copyTo(dbJournalFile)
+            if (oldDbJournalFile.exists()) oldDbJournalFile.copyTo(dbJournalFile)
             oldDbFile.delete()
             oldDbJournalFile.delete()
         }
