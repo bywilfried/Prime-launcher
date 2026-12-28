@@ -76,9 +76,6 @@ import app.lawnchair.ui.preferences.components.layout.NestedScrollStretch
 import app.lawnchair.ui.preferences.components.layout.PreferenceGroup
 import app.lawnchair.ui.preferences.components.layout.PreferenceLayout
 import app.lawnchair.ui.theme.preferenceGroupColor
-import app.lawnchair.util.Constants
-import app.lawnchair.util.getThemedIconPacksInstalled
-import app.lawnchair.util.isPackageInstalled
 import com.android.launcher3.R
 import com.android.launcher3.util.MSDLPlayerWrapper
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
@@ -98,6 +95,7 @@ enum class ThemedIconsState(
 ) {
     Off(labelResourceId = R.string.themed_icons_off_label, themedIcons = false),
     Home(labelResourceId = R.string.themed_icons_home_label),
+    Drawer(labelResourceId = R.string.app_drawer_label, themedIcons = false, drawerThemedIcons = true),
     HomeAndDrawer(
         labelResourceId = R.string.themed_icons_home_and_drawer_label,
         drawerThemedIcons = true,
@@ -129,6 +127,7 @@ fun IconPackPreferences(
     val isPortrait = LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT
     val scrollState = rememberScrollState()
     val drawerThemedIconsEnabled = drawerThemedIconsAdapter.state.value
+    val anyThemedSurface = themedIconsAdapter.state.value || drawerThemedIconsEnabled
     val tintIconpack = prefs.tintIconPackBackgrounds.getAdapter()
     val forceMonochromeAdapter = prefs.forceIconMonochrome.getAdapter()
     val themedPriorityAdapter = prefs.prioritizeThemedIconPack.getAdapter()
@@ -157,7 +156,15 @@ fun IconPackPreferences(
                             wallpaper = wallpaper,
                             modifier = Modifier.fillMaxSize(),
                         )
-                        key(iconPackAdapter.state.value, themedIconPackAdapter.state.value, themedIconsAdapter.state.value, tintIconpack.state.value, themedPriorityAdapter.state.value) {
+                        key(
+                            iconPackAdapter.state.value,
+                            themedIconPackAdapter.state.value,
+                            themedIconsAdapter.state.value,
+                            drawerThemedIconsEnabled,
+                            tintIconpack.state.value,
+                            themedPriorityAdapter.state.value,
+                            forceMonochromeAdapter.state.value,
+                        ) {
                             DummyLauncherLayout(
                                 idp = invariantDeviceProfile(),
                                 modifier = Modifier.fillMaxSize(),
@@ -218,15 +225,8 @@ fun IconPackPreferences(
                         }
 
                         1 -> {
-                            val packageManager = context.packageManager
-
-                            val themedIconsAvailable = packageManager
-                                .getThemedIconPacksInstalled(LocalContext.current)
-                                .any { packageManager.isPackageInstalled(it) } ||
-                                packageManager
-                                    .isPackageInstalled(Constants.LAWNICONS_PACKAGE_NAME)
-
-                            if (themedIconsAvailable && themedIconsAdapter.state.value) {
+                            // The built-in source is available even without a third-party pack.
+                            if (anyThemedSurface) {
                                 IconPackGrid(
                                     adapter = themedIconPackAdapter,
                                     true,
@@ -254,7 +254,7 @@ fun IconPackPreferences(
                                     },
                                 )
                                 ExpandAndShrink(
-                                    visible = themedIconsAdapter.state.value,
+                                    visible = anyThemedSurface,
                                 ) {
                                     ListPreference(
                                         adapter = themedPriorityAdapter,
@@ -294,10 +294,16 @@ fun IconPackGrid(
     val lazyListState = rememberLazyListState()
     val padding = 12.dp
 
-    val iconPacksLocal = iconPacks
-
     val selectedPack = adapter.state.value
-    LaunchedEffect(selectedPack) {
+    val iconPacksLocal = if (isThemedIconPack) {
+        // Preserve the installed legacy selection even if it is not advertised as themed.
+        (themedIconPacks + iconPacks.filter { it.packageName == selectedPack })
+            .distinctBy { it.packageName }
+    } else {
+        iconPacks
+    }
+
+    LaunchedEffect(selectedPack, iconPacksLocal) {
         val selectedIndex = iconPacksLocal.indexOfFirst { it.packageName == selectedPack }
         if (selectedIndex != -1) {
             lazyListState.animateScrollToItem(selectedIndex)

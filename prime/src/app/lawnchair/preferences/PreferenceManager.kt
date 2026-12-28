@@ -252,7 +252,7 @@ class PreferenceManager @Inject constructor(
         context.getApkVersionComparison().first[0],
     )
 
-    val forceIconMonochrome = BoolPref("pref_forceIconMonochrome", false)
+    val forceIconMonochrome = BoolPref("pref_forceIconMonochrome", false, reloadIcons)
 
     override fun close() {
         TODO("Not yet implemented")

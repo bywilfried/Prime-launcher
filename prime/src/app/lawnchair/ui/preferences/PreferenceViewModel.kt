@@ -16,6 +16,7 @@
 
 package app.lawnchair.ui.preferences
 
+import android.annotation.SuppressLint
 import android.app.Application
 import android.content.Intent
 import androidx.core.content.ContextCompat
@@ -72,8 +73,13 @@ class PreferenceViewModel(private val app: Application) :
 
     override val themedIconPacks = flow {
         val pm = app.packageManager
-        val themedIconPacks = themedIconPackIntents
+        // Some compatible packs only advertise normal icon-pack intents, but provide
+        // the grayscale resource map used by Prime's themed icon provider.
+        val compatibleRegularPacks = iconPackIntents
             .flatMap { pm.queryIntentActivities(it, 0) }
+            .filter { hasGrayscaleMap(it.activityInfo.packageName) }
+        val themedIconPacks = (themedIconPackIntents
+            .flatMap { pm.queryIntentActivities(it, 0) } + compatibleRegularPacks)
             .associateBy { it.activityInfo.packageName }
             .mapTo(mutableSetOf()) { (_, info) ->
                 IconPackInfo(
@@ -102,9 +108,16 @@ class PreferenceViewModel(private val app: Application) :
                 ),
             )
         }
-        val withSystemIcons = defaultIconPack + themedIconPacks.sortedBy { it.name }
+        val withSystemIcons = (defaultIconPack + themedIconPacks.sortedBy { it.name })
+            .distinctBy { it.packageName }
         emit(withSystemIcons)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, listOf())
+
+    @SuppressLint("DiscouragedApi")
+    private fun hasGrayscaleMap(packageName: String): Boolean = runCatching {
+        app.packageManager.getResourcesForApplication(packageName)
+            .getIdentifier("grayscale_icon_map", "xml", packageName) != 0
+    }.getOrDefault(false)
 }
