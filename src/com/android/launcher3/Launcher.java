@@ -1668,8 +1668,12 @@ public class Launcher extends StatefulActivity<LauncherState>
         // Check this condition before handling isActionMain, as this will get reset.
         boolean returnToMainHomePage = app.lawnchair.preferences.PreferenceManager
                 .getInstance(this).getReturnToMainHomePage().get();
+        // External navigation gestures can briefly take window focus while Home is still active.
+        // Use the active flag only for page navigation, not for Prime's Home-tap gesture.
+        boolean activeOnHome = alreadyOnHome || (isUserActive()
+                && (intent.getFlags() & Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0);
         boolean shouldMoveToDefaultScreen = (returnToMainHomePage
-                || (alreadyOnHome && isInState(NORMAL)))
+                || (activeOnHome && isInState(NORMAL)))
                 && AbstractFloatingView.getTopOpenView(this) == null;
         boolean isActionMain = Intent.ACTION_MAIN.equals(intent.getAction());
         boolean internalStateHandled = ACTIVITY_TRACKER.handleNewIntent(this);
