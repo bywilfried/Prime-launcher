@@ -39,13 +39,13 @@
     <string name="action_paste">Вставити</string>
     <string name="action_done">Виконано</string>
     <string name="select_all">Виділити все</string>
-    <string name="deselect_all">Deselect all</string>
-    <string name="inverse_selection">Inverse selection</string>
+    <string name="deselect_all">Зняти виділення з усього</string>
+    <string name="inverse_selection">Зворотний відбір</string>
     <string name="loading">Завантаження…</string>
-    <string name="dismiss">Dismiss</string>
-    <string name="download_update">Download update</string>
+    <string name="dismiss">Відхилити</string>
+    <string name="download_update">Завантажити оновлення</string>
     <string name="install_update">Встановіть оновлення</string>
-    <string name="view_changes">View changes</string>
+    <string name="view_changes">Переглянути зміни</string>
     <string name="pro_updated">You\'re up-to-date</string>
     <!-- Changes dialog strings -->
     <string name="changes_dialog_title">Updates</string>
@@ -55,12 +55,42 @@
     <string name="changes_dialog_commit_info">by %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">just now</string>
-    <string name="time_minutes_ago">%dm</string>
-    <string name="time_hours_ago">%dh</string>
-    <string name="time_days_ago">%dd</string>
-    <string name="time_weeks_ago">%dw</string>
-    <string name="time_months_ago">%dmo</string>
-    <string name="time_years_ago">%dy</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%dm</item>
+        <item quantity="few">%dm</item>
+        <item quantity="many">%dm</item>
+        <item quantity="other">%dm</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%dh</item>
+        <item quantity="few">%dh</item>
+        <item quantity="many">%dh</item>
+        <item quantity="other">%dh</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%dd</item>
+        <item quantity="few">%dd</item>
+        <item quantity="many">%dd</item>
+        <item quantity="other">%dd</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%dw</item>
+        <item quantity="few">%dw</item>
+        <item quantity="many">%dw</item>
+        <item quantity="other">%dw</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%dmo</item>
+        <item quantity="few">%dmo</item>
+        <item quantity="many">%dmo</item>
+        <item quantity="other">%dmo</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%dy</item>
+        <item quantity="few">%dy</item>
+        <item quantity="many">%dy</item>
+        <item quantity="other">%dy</item>
+    </plurals>
     <string name="managed_by_lawnchair">Керується Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Налаштування</string>
@@ -826,4 +856,6 @@
     <string name="lawnchair_actions">Actions</string>
     <string name="lawnchair_action_failed">Failed to trigger action</string>
     <string name="please_wait">Please wait…</string>
+    <string name="more_options">Більше Опцій</string>
+    <string name="back">Назад</string>
 </resources>

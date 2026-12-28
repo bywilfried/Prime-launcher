@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">توسط %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">همین الان</string>
-    <string name="time_minutes_ago">%dد</string>
-    <string name="time_hours_ago">%dس</string>
-    <string name="time_days_ago">%dر</string>
-    <string name="time_weeks_ago">%dه</string>
-    <string name="time_months_ago">%dماه</string>
-    <string name="time_years_ago">%dسال</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%dد</item>
+        <item quantity="other">%dد</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%dس</item>
+        <item quantity="other">%dس</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%dر</item>
+        <item quantity="other">%dر</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%dه</item>
+        <item quantity="other">%dه</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%dماه</item>
+        <item quantity="other">%dماه</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%dسال</item>
+        <item quantity="other">%dسال</item>
+    </plurals>
     <string name="managed_by_lawnchair">مدیریت شده توسط Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">ترجیحات</string>

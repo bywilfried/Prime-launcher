@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">ni %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">ngayon lang</string>
-    <string name="time_minutes_ago">%dm</string>
-    <string name="time_hours_ago">%do</string>
-    <string name="time_days_ago">%da</string>
-    <string name="time_weeks_ago">%dl</string>
-    <string name="time_months_ago">%db</string>
-    <string name="time_years_ago">%dt</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%dm</item>
+        <item quantity="other">%dm</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%do</item>
+        <item quantity="other">%do</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%da</item>
+        <item quantity="other">%da</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%dl</item>
+        <item quantity="other">%dl</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%db</item>
+        <item quantity="other">%db</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%dt</item>
+        <item quantity="other">%dt</item>
+    </plurals>
     <string name="managed_by_lawnchair">Pinamamahalaan ng Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Mga Kagustuhan</string>
@@ -824,4 +842,6 @@
     <string name="lawnchair_actions">Actions</string>
     <string name="lawnchair_action_failed">Failed to trigger action</string>
     <string name="please_wait">Please wait…</string>
+    <string name="more_options">Higit pang mga opsyon</string>
+    <string name="back">Bumalik</string>
 </resources>

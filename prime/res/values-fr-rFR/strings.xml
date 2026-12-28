@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">par %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">à l\'instant</string>
-    <string name="time_minutes_ago">%d min</string>
-    <string name="time_hours_ago">%d h</string>
-    <string name="time_days_ago">%d j</string>
-    <string name="time_weeks_ago">%d sem.</string>
-    <string name="time_months_ago">%d m.</string>
-    <string name="time_years_ago">%d a</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%d h</item>
+        <item quantity="other">%d h</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%d j</item>
+        <item quantity="other">%d j</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%d sem.</item>
+        <item quantity="other">%d sem.</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%d m.</item>
+        <item quantity="other">%d m.</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%d a</item>
+        <item quantity="other">%d a</item>
+    </plurals>
     <string name="managed_by_lawnchair">Couleur par défaut</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Préférences</string>
@@ -846,4 +864,8 @@
     <string name="prime_haptic_reorder_cancel">Annulation de réorganisation</string>
     <string name="prime_haptic_reset">Rétablir à 100 %</string>
     <string name="prime_haptic_reset_all">Rétablir toutes les vibrations à 100 %</string>
+    <string name="more_options">Plus d\'options</string>
+    <string name="back">Retour</string>
+    <string name="folder_manage_apps">Gérer les applis</string>
+    <string name="settings_pick_a_page">Choisissez un paramètre dans le menu</string>
 </resources>

@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">từ %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">chỉ bây giờ</string>
-    <string name="time_minutes_ago">%dph</string>
-    <string name="time_hours_ago">%dg</string>
-    <string name="time_days_ago">%dng</string>
-    <string name="time_weeks_ago">%dt</string>
-    <string name="time_months_ago">%dth</string>
-    <string name="time_years_ago">%dn</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%dph</item>
+        <item quantity="other">%dph</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%dg</item>
+        <item quantity="other">%dg</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%dng</item>
+        <item quantity="other">%dng</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%dt</item>
+        <item quantity="other">%dt</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%dth</item>
+        <item quantity="other">%dth</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%dn</item>
+        <item quantity="other">%dn</item>
+    </plurals>
     <string name="managed_by_lawnchair">Quản lí bởi Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Tùy chỉnh</string>
@@ -823,4 +841,6 @@
     <string name="lawnchair_actions">Actions</string>
     <string name="lawnchair_action_failed"></string>
     <string name="please_wait">Vui lòng đợi…</string>
+    <string name="more_options">Nhiều tùy chọn hơn</string>
+    <string name="back">Quay lại</string>
 </resources>

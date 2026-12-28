@@ -33,10 +33,12 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.lawnchair.ui.preferences.settingsGlassLayer
+import com.android.launcher3.R
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -74,6 +76,7 @@ fun TopBar(
                     Box(modifier = Modifier.padding(buttonPadding)) {
                         ClickableIcon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
                             onClick = { onBack?.invoke() ?: backDispatcher?.onBackPressed() },
                         )
                     }
@@ -104,6 +107,7 @@ fun TopBar(
                     Box(modifier = Modifier.padding(horizontal = buttonPadding)) {
                         ClickableIcon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.back),
                             onClick = { onBack?.invoke() ?: backDispatcher?.onBackPressed() },
                         )
                     }

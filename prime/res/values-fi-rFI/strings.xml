@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">näiltä: %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">juuri nyt</string>
-    <string name="time_minutes_ago">%d min</string>
-    <string name="time_hours_ago">%d h</string>
-    <string name="time_days_ago">%d vrk</string>
-    <string name="time_weeks_ago">%d vk</string>
-    <string name="time_months_ago">%d kk</string>
-    <string name="time_years_ago">%d v</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%d h</item>
+        <item quantity="other">%d h</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%d vrk</item>
+        <item quantity="other">%d vrk</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%d vk</item>
+        <item quantity="other">%d vk</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%d kk</item>
+        <item quantity="other">%d kk</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%d v</item>
+        <item quantity="other">%d v</item>
+    </plurals>
     <string name="managed_by_lawnchair">Lawnchairin hallinnoima</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Asetukset</string>

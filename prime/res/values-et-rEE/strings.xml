@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">autorilt %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">just nüüd</string>
-    <string name="time_minutes_ago">%dmin.</string>
-    <string name="time_hours_ago">%dtundi</string>
-    <string name="time_days_ago">%dpäeva</string>
-    <string name="time_weeks_ago">%dnäd.</string>
-    <string name="time_months_ago">%dkuud</string>
-    <string name="time_years_ago">%daastat</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%dmin.</item>
+        <item quantity="other">%dmin.</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%dtundi</item>
+        <item quantity="other">%dtundi</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%dpäeva</item>
+        <item quantity="other">%dpäeva</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%dnäd.</item>
+        <item quantity="other">%dnäd.</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%dkuud</item>
+        <item quantity="other">%dkuud</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%daastat</item>
+        <item quantity="other">%daastat</item>
+    </plurals>
     <string name="managed_by_lawnchair">Haldab Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Eelistused</string>
@@ -209,7 +227,7 @@
     <string name="prediction_weighted_usage_stats_description">Use your device\'s usage statistics to make suggestions more accurate</string>
     <string name="dismissed_prediction_apps_label">Blokeeritud rakendused</string>
     <string name="dismissed_prediction_apps_label_with_count">Blokeeritud rakendused (%1$d)</string>
-    <string name="prediction_system_settings">Manage system suggestions</string>
+    <string name="prediction_system_settings">Halda süsteemi soovitusi</string>
     <string name="missing_usage_access_label">Usage access needed</string>
     <string name="missing_usage_access_desc">To improve app suggestions, turn on usage access for <xliff:g id="name" example="Lawnchair">%1$s</xliff:g></string>
     <!--
@@ -819,4 +837,5 @@
     <string name="lawnchair_actions">Toimingud</string>
     <string name="lawnchair_action_failed">Toimingu käivitamine nurjus</string>
     <string name="please_wait">Palun oota…</string>
+    <string name="folder_manage_apps">Halda rakendusi</string>
 </resources>

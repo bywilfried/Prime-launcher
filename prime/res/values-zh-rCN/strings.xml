@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">由 %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">现在</string>
-    <string name="time_minutes_ago">%d分钟</string>
-    <string name="time_hours_ago">%d小时</string>
-    <string name="time_days_ago">%d天</string>
-    <string name="time_weeks_ago">%d周</string>
-    <string name="time_months_ago">%d月</string>
-    <string name="time_years_ago">%d年</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%d分钟</item>
+        <item quantity="other">%d分钟</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%d小时</item>
+        <item quantity="other">%d小时</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%d天</item>
+        <item quantity="other">%d天</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%d周</item>
+        <item quantity="other">%d周</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%d月</item>
+        <item quantity="other">%d月</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%d年</item>
+        <item quantity="other">%d年</item>
+    </plurals>
     <string name="managed_by_lawnchair">由 Lawnchair 管理</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">首选项</string>
@@ -110,9 +128,9 @@
     <string name="edit_label">编辑</string>
     <string name="apply_label">应用</string>
     <string name="delete_label">删除</string>
-    <string name="folder_list_note">向左滑动用来编辑, 向右滑动用来删除, 或点击用来更新内容</string>
+    <string name="folder_list_note">左滑编辑，右滑删除，或点击以更新内容</string>
     <string name="apps_in_folder_label">隐藏应用文件夹</string>
-    <string name="apps_in_folder_description">分配给文件夹的应用程序被排除在应用程序列表之外</string>
+    <string name="apps_in_folder_description">分配给文件夹的应用程序被排除在应用抽屜之外</string>
     <string name="folders_filter_duplicates">仅显示唯一应用</string>
     <string name="my_folder_label">我的文件夹</string>
     <string name="sort_active_items_action">排序活跃项目</string>
@@ -167,7 +185,7 @@
     <string name="font_picker_description">部分文字保持不变</string>
     <string name="smartspace_calendar_label">自定义资讯一览日历</string>
     <string name="smartspace_calendar_description">允许显示非公历系统的日期</string>
-    <string name="workspace_increase_max_grid_size_label">增加最大网格大小限制</string>
+    <string name="workspace_increase_max_grid_size_label">增加网格大小上限</string>
     <string name="workspace_increase_max_grid_size_description">主屏幕网格最大尺寸从 10 &#xd7; 10 提升至 20 &#xd7; 20</string>
     <string name="always_reload_icons_label">始终重载图标</string>
     <string name="always_reload_icons_description">避免使用图标包中的缓存图标</string>
@@ -202,11 +220,11 @@
     <string name="global_predictions_label">显示建议功能</string>
     <string name="app_predictions_label">应用建议</string>
     <string name="prediction_mode_label">建议提供商</string>
-    <string name="app_predictions_disable_reason_pre_q_description">这个功能需要Android 10或更高</string>
+    <string name="app_predictions_disable_reason_pre_q_description">此功能需要Android 10以上</string>
     <string name="prediction_mode_system">跟随系统</string>
     <string name="prediction_mode_none">关</string>
     <string name="prediction_weighted_usage_stats_label">使用设备使用数据</string>
-    <string name="prediction_weighted_usage_stats_description">使用你设备使用统计数据为了使建议更加准确</string>
+    <string name="prediction_weighted_usage_stats_description">使用您设备使用统计数据使建议更加准确</string>
     <string name="dismissed_prediction_apps_label">锁定应用</string>
     <string name="dismissed_prediction_apps_label_with_count">锁定应用 (%1$d)</string>
     <string name="prediction_system_settings">管理系统建议</string>
@@ -242,13 +260,13 @@
     <string name="transparent_background_icons_description">用于主题图标和自适应图标</string>
     <string name="auto_adaptive_icons_label">自适应图标</string>
     <string name="auto_adaptive_icons_description">用于全部非自适应图标</string>
-    <string name="shadow_bg_icons_label">在图标后显示阴影</string>
+    <string name="shadow_bg_icons_label">图标后方显示阴影</string>
     <string name="background_lightness_label">背景亮度</string>
     <string name="adaptive_icon_background_description">使用 100% 背景亮度为白色</string>
     <string name="reset_custom_icons">重置自定义图标</string>
     <string name="reset_custom_icons_confirmation">所有自定义图标将被重置。您想要继续吗？</string>
     <string name="remove_all_views_from_home_screen">清除主屏幕</string>
-    <string name="remove_all_views_from_home_screen_desc">主屏幕将被清除。您确定要继续吗？</string>
+    <string name="remove_all_views_from_home_screen_desc">主屏幕将被清除。是否继续？</string>
     <!-- Icon picker -->
     <string name="icon_picker_default_category">图标</string>
     <string name="icon_picker_reset_to_default">重置为默认</string>
@@ -818,4 +836,8 @@
     <string name="lawnchair_actions">操作</string>
     <string name="lawnchair_action_failed">未能触发操作</string>
     <string name="please_wait">请稍等…</string>
+    <string name="more_options">更多选项</string>
+    <string name="back">返回</string>
+    <string name="folder_manage_apps">管理应用程式</string>
+    <string name="settings_pick_a_page">请从菜单中选择一个设置页面</string>
 </resources>

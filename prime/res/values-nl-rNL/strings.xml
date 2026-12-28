@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">door %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">zojuist</string>
-    <string name="time_minutes_ago">%dm</string>
-    <string name="time_hours_ago">%dh</string>
-    <string name="time_days_ago">%dd</string>
-    <string name="time_weeks_ago">%dw</string>
-    <string name="time_months_ago">%dmo</string>
-    <string name="time_years_ago">%dy</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%dm</item>
+        <item quantity="other">%dm</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%dh</item>
+        <item quantity="other">%dh</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%dd</item>
+        <item quantity="other">%dd</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%dw</item>
+        <item quantity="other">%dw</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%dmo</item>
+        <item quantity="other">%dmo</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%dy</item>
+        <item quantity="other">%dy</item>
+    </plurals>
     <string name="managed_by_lawnchair">Beheerd door Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Voorkeuren</string>
@@ -98,8 +116,8 @@
     <!-- Miscellaneous -->
     <string name="what_to_show">Weergeven</string>
     <string name="wallpapers">Achtergrond</string>
-    <string name="caddy_beta">Caddy (beta)</string>
-    <string name="caddy">Caddy</string>
+    <string name="caddy_beta">Blik (beta)</string>
+    <string name="caddy">Blik</string>
     <string name="app_drawer_folder">Mappen</string>
     <string name="selected_apps">Geselecteerde apps</string>
     <string name="add_apps">Apps toevoegen</string>
@@ -819,4 +837,8 @@
     <string name="lawnchair_actions">Acties</string>
     <string name="lawnchair_action_failed">Actie activeren mislukt</string>
     <string name="please_wait">Wachten a.u.b...</string>
+    <string name="more_options">Meer opties</string>
+    <string name="back">Terug</string>
+    <string name="folder_manage_apps">Apps beheren</string>
+    <string name="settings_pick_a_page">Kies een instelling uit het menu</string>
 </resources>

@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">by %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">たった今</string>
-    <string name="time_minutes_ago">%d分</string>
-    <string name="time_hours_ago">%d時間</string>
-    <string name="time_days_ago">%d日</string>
-    <string name="time_weeks_ago">%d週間</string>
-    <string name="time_months_ago">%d月</string>
-    <string name="time_years_ago">%d年</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%d分</item>
+        <item quantity="other">%d分</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%d時間</item>
+        <item quantity="other">%d時間</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%d日</item>
+        <item quantity="other">%d日</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%d週間</item>
+        <item quantity="other">%d週間</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%d月</item>
+        <item quantity="other">%d月</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%d年</item>
+        <item quantity="other">%d年</item>
+    </plurals>
     <string name="managed_by_lawnchair">Lawnchair に管理されています</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">設定</string>
@@ -818,4 +836,6 @@
     <string name="lawnchair_actions">アクション</string>
     <string name="lawnchair_action_failed">アクションのトリガーに失敗しました</string>
     <string name="please_wait">しばらくお待ちください…</string>
+    <string name="more_options">追加オプション</string>
+    <string name="back">戻る</string>
 </resources>

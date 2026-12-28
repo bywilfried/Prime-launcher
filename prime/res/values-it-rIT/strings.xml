@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">di %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">adesso</string>
-    <string name="time_minutes_ago">%d minuti</string>
-    <string name="time_hours_ago">%d ore</string>
-    <string name="time_days_ago">%d giorni</string>
-    <string name="time_weeks_ago">%d settimane</string>
-    <string name="time_months_ago">%d mesi</string>
-    <string name="time_years_ago">%d anni</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%d minuti</item>
+        <item quantity="other">%d minuti</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%d ore</item>
+        <item quantity="other">%d ore</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%d giorni</item>
+        <item quantity="other">%d giorni</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%d settimane</item>
+        <item quantity="other">%d settimane</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%d mesi</item>
+        <item quantity="other">%d mesi</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%d anni</item>
+        <item quantity="other">%d anni</item>
+    </plurals>
     <string name="managed_by_lawnchair">Gestito da Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Preferenze</string>
@@ -825,4 +843,6 @@
     <string name="lawnchair_actions">Azioni</string>
     <string name="lawnchair_action_failed">Impossibile attivare l\'azione</string>
     <string name="please_wait">Per favore attendere</string>
+    <string name="more_options">Altre opzioni</string>
+    <string name="back">Indietro</string>
 </resources>

@@ -55,12 +55,29 @@
     <string name="changes_dialog_commit_info">oleh %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">baru saja</string>
-    <string name="time_minutes_ago">%dm</string>
-    <string name="time_hours_ago">%dj</string>
-    <string name="time_days_ago">%dh</string>
-    <string name="time_weeks_ago">%dmg</string>
-    <string name="time_months_ago">%dbln</string>
-    <string name="time_years_ago">%dthn</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="other">%dm</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%dj</item>
+        <item quantity="other">%dj</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%dh</item>
+        <item quantity="other">%dh</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%dmg</item>
+        <item quantity="other">%dmg</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%dbln</item>
+        <item quantity="other">%dbln</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%dthn</item>
+        <item quantity="other">%dthn</item>
+    </plurals>
     <string name="managed_by_lawnchair">Dikelola oleh Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Preferensi</string>
@@ -823,4 +840,6 @@
     <string name="lawnchair_actions">Aksi</string>
     <string name="lawnchair_action_failed">Gagal untuk memicu aksi</string>
     <string name="please_wait">Mohon tunggu…</string>
+    <string name="more_options">Opsi lainnya</string>
+    <string name="back">Kembali</string>
 </resources>

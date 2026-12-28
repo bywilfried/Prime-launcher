@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">%1$s • %2$s • %3$s द्वारा</string>
     <!-- Time ago strings -->
     <string name="time_just_now">अभी</string>
-    <string name="time_minutes_ago">%dमिनट पहले</string>
-    <string name="time_hours_ago">%dघंटे पहले</string>
-    <string name="time_days_ago">%dदिन पहले</string>
-    <string name="time_weeks_ago">%dहफ्ते पहले</string>
-    <string name="time_months_ago">%dमाह पहले</string>
-    <string name="time_years_ago">%dवर्ष पहले</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%dमिनट पहले</item>
+        <item quantity="other">%dमिनट पहले</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%dघंटे पहले</item>
+        <item quantity="other">%dघंटे पहले</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%dदिन पहले</item>
+        <item quantity="other">%dदिन पहले</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%dहफ्ते पहले</item>
+        <item quantity="other">%dहफ्ते पहले</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%dमाह पहले</item>
+        <item quantity="other">%dमाह पहले</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%dवर्ष पहले</item>
+        <item quantity="other">%dवर्ष पहले</item>
+    </plurals>
     <string name="managed_by_lawnchair">Lawnchair द्वारा प्रबंधित</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">पसंद</string>
@@ -824,4 +842,5 @@
     <string name="lawnchair_actions">Actions</string>
     <string name="lawnchair_action_failed">Failed to trigger action</string>
     <string name="please_wait">Please wait…</string>
+    <string name="back">वापस</string>
 </resources>

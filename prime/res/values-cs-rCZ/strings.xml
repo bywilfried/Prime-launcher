@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">od %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">právě teď</string>
-    <string name="time_minutes_ago">%d min</string>
-    <string name="time_hours_ago">%d h</string>
-    <string name="time_days_ago">%d d</string>
-    <string name="time_weeks_ago">%d týd.</string>
-    <string name="time_months_ago">%d měs.</string>
-    <string name="time_years_ago">%d let</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%d min</item>
+        <item quantity="other">%d min</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%d h</item>
+        <item quantity="other">%d h</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%d d</item>
+        <item quantity="other">%d d</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%d týd.</item>
+        <item quantity="other">%d týd.</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%d měs.</item>
+        <item quantity="other">%d měs.</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%d let</item>
+        <item quantity="other">%d let</item>
+    </plurals>
     <string name="managed_by_lawnchair">Spravováno aplikací Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Předvolby</string>
@@ -826,4 +844,6 @@
     <string name="lawnchair_actions">Akce</string>
     <string name="lawnchair_action_failed">Spuštění akce se nezdařilo</string>
     <string name="please_wait">Počkejte prosím…</string>
+    <string name="more_options">Více nastavení</string>
+    <string name="back">Zpět</string>
 </resources>

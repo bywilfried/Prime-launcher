@@ -33,6 +33,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
@@ -43,6 +44,7 @@ import app.lawnchair.ui.preferences.SettingsGlassScaffoldContent
 import app.lawnchair.ui.preferences.settingsGlassLayer
 import app.lawnchair.ui.preferences.settingsGlassPageColor
 import app.lawnchair.ui.util.preview.PreviewLawnchair
+import com.android.launcher3.R
 
 @Composable
 fun PreferenceSearchScaffold(
@@ -103,6 +105,7 @@ private fun SearchBar(
     ) {
         ClickableIcon(
             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+            contentDescription = stringResource(R.string.back),
             onClick = { backDispatcher?.onBackPressed() },
         )
         Box(modifier = Modifier.weight(1f)) {
@@ -125,6 +128,7 @@ private fun SearchBar(
                     if (it) {
                         ClickableIcon(
                             imageVector = Icons.Rounded.Clear,
+                            contentDescription = stringResource(R.string.search_input_action_clear_results),
                             onClick = { onValueChange("") },
                         )
                     }

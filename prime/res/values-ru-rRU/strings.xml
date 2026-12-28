@@ -55,12 +55,42 @@
     <string name="changes_dialog_commit_info">от %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">только что</string>
-    <string name="time_minutes_ago">%dm</string>
-    <string name="time_hours_ago">%dh</string>
-    <string name="time_days_ago">%dd</string>
-    <string name="time_weeks_ago">%dw</string>
-    <string name="time_months_ago">%dmo</string>
-    <string name="time_years_ago">%dy</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%dm</item>
+        <item quantity="few">%dm</item>
+        <item quantity="many">%dm</item>
+        <item quantity="other">%dm</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%dh</item>
+        <item quantity="few">%dh</item>
+        <item quantity="many">%dh</item>
+        <item quantity="other">%dh</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%dd</item>
+        <item quantity="few">%dd</item>
+        <item quantity="many">%dd</item>
+        <item quantity="other">%dd</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%dw</item>
+        <item quantity="few">%dw</item>
+        <item quantity="many">%dw</item>
+        <item quantity="other">%dw</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%dmo</item>
+        <item quantity="few">%dmo</item>
+        <item quantity="many">%dmo</item>
+        <item quantity="other">%dmo</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%dy</item>
+        <item quantity="few">%dy</item>
+        <item quantity="many">%dy</item>
+        <item quantity="other">%dy</item>
+    </plurals>
     <string name="managed_by_lawnchair">Управляется Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Настройки</string>
@@ -182,9 +212,9 @@
     <string name="gesturenavcontract_label">Использовать API GestureNavContract</string>
     <string name="gesturenavcontract_description">Поддержка расширенной анимации Android при использовании жестов навигации</string>
     <string name="gesturenavcontract_warning_incompatibility">Поддержка Вашего устройства - неполная. Это может привести к визуальным проблемам с анимацией.</string>
-    <string name="vibration_feedback_level_label">Vibration feedback level</string>
+    <string name="vibration_feedback_level_label">Вибрация</string>
     <string name="vibration_feedback_no_feedback_choice">Отключено</string>
-    <string name="vibration_feedback_minimal_choice">Minimal</string>
+    <string name="vibration_feedback_minimal_choice">Слабая</string>
     <string name="vibration_feedback_default_choice">По умолчанию</string>
     <string name="vibration_feedback_expressive_choice">Выразительно</string>
     <string name="recents_lock_unlock">Блокировка приложений</string>
@@ -199,18 +229,18 @@
     App suggestions
     -->
     <string name="suggestion_pref_screen_title">Рекомендации</string>
-    <string name="global_predictions_label">Show suggestion features</string>
-    <string name="app_predictions_label">App suggestions</string>
-    <string name="prediction_mode_label">Suggestions provider</string>
-    <string name="app_predictions_disable_reason_pre_q_description">This feature requires Android 10 or higher</string>
+    <string name="global_predictions_label">Посмотреть предложенные фишки</string>
+    <string name="app_predictions_label">Предложенные приложения</string>
+    <string name="prediction_mode_label">Предложенный провайдер</string>
+    <string name="app_predictions_disable_reason_pre_q_description">Эта фишка требует Android 10 и больше</string>
     <string name="prediction_mode_system">На основе системы</string>
     <string name="prediction_mode_none">Выкл</string>
-    <string name="prediction_weighted_usage_stats_label">Use device usage data</string>
-    <string name="prediction_weighted_usage_stats_description">Use your device\'s usage statistics to make suggestions more accurate</string>
-    <string name="dismissed_prediction_apps_label">Blocked apps</string>
-    <string name="dismissed_prediction_apps_label_with_count">Blocked apps (%1$d)</string>
-    <string name="prediction_system_settings">Manage system suggestions</string>
-    <string name="missing_usage_access_label">Usage access needed</string>
+    <string name="prediction_weighted_usage_stats_label">Использовать данные устройства</string>
+    <string name="prediction_weighted_usage_stats_description">Используя статистику данных устройства, мы сможем сделать предложения намного больше аккуратными</string>
+    <string name="dismissed_prediction_apps_label">Заблокированные приложения</string>
+    <string name="dismissed_prediction_apps_label_with_count">Заблокированные приложения (%1$d)</string>
+    <string name="prediction_system_settings">Использовать системные предложения</string>
+    <string name="missing_usage_access_label">Требуются разрешение на чтение использования устройства</string>
     <string name="missing_usage_access_desc">To improve app suggestions, turn on usage access for <xliff:g id="name" example="Lawnchair">%1$s</xliff:g></string>
     <!--
 
@@ -643,7 +673,7 @@
     <string name="open_in_store_drop_target_label">Открыть в магазине приложений</string>
     <string name="dock_icons">Иконки док-панели</string>
     <string name="dock_rows">Строки док-панели</string>
-    <string name="dock_pages">Dock pages</string>
+    <string name="dock_pages">Страницы для дока с иконками</string>
     <string name="state_folded">%1$s (сложено)</string>
     <string name="state_unfolded">%1$s (разложено)</string>
     <string name="folded_label">Сложено</string>
@@ -821,4 +851,8 @@
     <string name="lawnchair_actions">Команды</string>
     <string name="lawnchair_action_failed">Не удалось выполнить команду</string>
     <string name="please_wait">Пожалуйста, подождите…</string>
+    <string name="more_options">Ещё</string>
+    <string name="back">Назад</string>
+    <string name="folder_manage_apps">Управлять приложениями</string>
+    <string name="settings_pick_a_page">Выбрать настройку из меню</string>
 </resources>

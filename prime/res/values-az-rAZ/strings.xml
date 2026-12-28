@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">%1$s tərəfindən • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">indicə</string>
-    <string name="time_minutes_ago">%ddəq</string>
-    <string name="time_hours_ago">%dsa</string>
-    <string name="time_days_ago">%dg</string>
-    <string name="time_weeks_ago">%dhəf</string>
-    <string name="time_months_ago">%day</string>
-    <string name="time_years_ago">%dil</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%ddəq</item>
+        <item quantity="other">%ddəq</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%dsa</item>
+        <item quantity="other">%dsa</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%dg</item>
+        <item quantity="other">%dg</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%dhəf</item>
+        <item quantity="other">%dhəf</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%day</item>
+        <item quantity="other">%day</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%dil</item>
+        <item quantity="other">%dil</item>
+    </plurals>
     <string name="managed_by_lawnchair">Lawnchair tərəfindən idarə olunur</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Tənzimləmələr</string>
@@ -182,9 +200,9 @@
     <string name="gesturenavcontract_label">GestureNavContract API-dən istifadə et</string>
     <string name="gesturenavcontract_description">Jest naviqasiyasından istifadə edilərkən Android-in təkmilləşdirilmiş animasiyalarını dəstəklə</string>
     <string name="gesturenavcontract_warning_incompatibility">Cihazınız tam dəstəklənmir. Bu, bəzi animasiyalarda vizual problemlərə səbəb ola bilər.</string>
-    <string name="vibration_feedback_level_label">Vibration feedback level</string>
+    <string name="vibration_feedback_level_label">Vibrasiya geribildirim səviyyəsi</string>
     <string name="vibration_feedback_no_feedback_choice">Heç biri</string>
-    <string name="vibration_feedback_minimal_choice">Minimal</string>
+    <string name="vibration_feedback_minimal_choice">Minimum</string>
     <string name="vibration_feedback_default_choice">Standart</string>
     <string name="vibration_feedback_expressive_choice">Ekspressiv</string>
     <string name="recents_lock_unlock">Tətbiq kilidləmə</string>
@@ -199,18 +217,18 @@
     App suggestions
     -->
     <string name="suggestion_pref_screen_title">Təkliflər</string>
-    <string name="global_predictions_label">Show suggestion features</string>
-    <string name="app_predictions_label">App suggestions</string>
-    <string name="prediction_mode_label">Suggestions provider</string>
-    <string name="app_predictions_disable_reason_pre_q_description">This feature requires Android 10 or higher</string>
+    <string name="global_predictions_label">Təklif funksiyalarını göstər</string>
+    <string name="app_predictions_label">Tətbiq təklifləri</string>
+    <string name="prediction_mode_label">Təklif provayderi</string>
+    <string name="app_predictions_disable_reason_pre_q_description">Bu funksiya Android 10 və ya daha yeni versiya tələb edir</string>
     <string name="prediction_mode_system">Sistem</string>
     <string name="prediction_mode_none">Söndürülüb</string>
-    <string name="prediction_weighted_usage_stats_label">Use device usage data</string>
-    <string name="prediction_weighted_usage_stats_description">Use your device\'s usage statistics to make suggestions more accurate</string>
-    <string name="dismissed_prediction_apps_label">Blocked apps</string>
-    <string name="dismissed_prediction_apps_label_with_count">Blocked apps (%1$d)</string>
-    <string name="prediction_system_settings">Manage system suggestions</string>
-    <string name="missing_usage_access_label">Usage access needed</string>
+    <string name="prediction_weighted_usage_stats_label">Cihaz istifadə məlumatlarından istifadə et</string>
+    <string name="prediction_weighted_usage_stats_description">Təkliflərin dəqiqliyini artırmaq üçün cihazınızın istifadə statistikasından istifadə et</string>
+    <string name="dismissed_prediction_apps_label">Bloklanmış tətbiqlər</string>
+    <string name="dismissed_prediction_apps_label_with_count">Bloklanmış tətbiqlər (%1$d)</string>
+    <string name="prediction_system_settings">Sistem təkliflərini idarə et</string>
+    <string name="missing_usage_access_label">İstifadə məlumatlarına giriş tələb olunur</string>
     <string name="missing_usage_access_desc">To improve app suggestions, turn on usage access for <xliff:g id="name" example="Lawnchair">%1$s</xliff:g></string>
     <!--
 
@@ -631,7 +649,7 @@
     <string name="hotseat_bg_vertical_inset_top">Yuxarı kənar boşluğu</string>
     <string name="hotseat_bg_vertical_inset_bottom">Aşağı kənar boşluğu</string>
     <string name="hotseat_bg_color_label">Fon rəngi</string>
-    <string name="hotseat_bg_corner_radius">Background corner radius</string>
+    <string name="hotseat_bg_corner_radius">Fon künclərinin radiusu</string>
     <string name="hotseat_bg_alpha">Fonun şəffaflıq səviyyəsi</string>
     <!-- Pause apps shortcut -->
     <string name="pause">Dayandır</string>
@@ -643,7 +661,7 @@
     <string name="open_in_store_drop_target_label">Mağazada aç</string>
     <string name="dock_icons">Dok ikonları</string>
     <string name="dock_rows">Dok sətirləri</string>
-    <string name="dock_pages">Dock pages</string>
+    <string name="dock_pages">Dok səhifələri</string>
     <string name="state_folded">%1$s (qatlanmış)</string>
     <string name="state_unfolded">%1$s (açılmış)</string>
     <string name="folded_label">Qatlanmış</string>
@@ -819,4 +837,6 @@
     <string name="lawnchair_actions">Əməliyyatlar</string>
     <string name="lawnchair_action_failed">Əməliyyatı yerinə yetirmək mümkün olmadı</string>
     <string name="please_wait">Zəhmət olmasa gözləyin…</string>
+    <string name="folder_manage_apps">Tətbiqləri idarə et</string>
+    <string name="settings_pick_a_page">Menyudan bir parametr seçin</string>
 </resources>

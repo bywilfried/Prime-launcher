@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">ע\"י %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">הרגע</string>
-    <string name="time_minutes_ago">%d דק\'</string>
-    <string name="time_hours_ago">%d שע\'</string>
-    <string name="time_days_ago">%d י\'</string>
-    <string name="time_weeks_ago">%d שב\'</string>
-    <string name="time_months_ago">%d ח\'</string>
-    <string name="time_years_ago">%d שנ\'</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%d דק\'</item>
+        <item quantity="other">%d דק\'</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%d שע\'</item>
+        <item quantity="other">%d שע\'</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%d י\'</item>
+        <item quantity="other">%d י\'</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%d שב\'</item>
+        <item quantity="other">%d שב\'</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%d ח\'</item>
+        <item quantity="other">%d ח\'</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%d שנ\'</item>
+        <item quantity="other">%d שנ\'</item>
+    </plurals>
     <string name="managed_by_lawnchair">מנוהל ע\"י Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">העדפות</string>

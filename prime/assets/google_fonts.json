@@ -7819,7 +7819,13 @@
    "family":"Castoro",
    "variants":[
     "regular",
-    "italic"
+    "500",
+    "600",
+    "700",
+    "italic",
+    "500italic",
+    "600italic",
+    "700italic"
    ],
    "subsets":[
     "latin",
@@ -44935,7 +44941,24 @@
   {
    "family":"Tiny5",
    "variants":[
-    "regular"
+    "100",
+    "200",
+    "300",
+    "regular",
+    "500",
+    "600",
+    "700",
+    "800",
+    "900",
+    "100italic",
+    "200italic",
+    "300italic",
+    "italic",
+    "500italic",
+    "600italic",
+    "700italic",
+    "800italic",
+    "900italic"
    ],
    "subsets":[
     "cyrillic",
@@ -48523,6 +48546,25 @@
    "category":"serif",
    "kind":"webfonts#webfont",
    "menu":"https://fonts.gstatic.com/s/zillaslabhighlight/v21/gNMbW2BrTpK8-inLtBJgMMfbm6uNVDvRxitJaWQ.ttf"
-  }
+  },
+  {"family":"Agrave Pro","variants":["100","200","300","regular","500","600","700"]},
+  {"family":"Asap Sharp","variants":["100","200","300","regular","500","600","700","800","900","100italic","200italic","300italic","italic","500italic","600italic","700italic","800italic","900italic"]},
+  {"family":"Caacupe One","variants":["regular"]},
+  {"family":"Clarity City","variants":["100","200","300","regular","500","600","700","800","900","100italic","200italic","300italic","italic","500italic","600italic","700italic","800italic","900italic"]},
+  {"family":"Firjar","variants":["100","200","300","regular","500","600","700","800"]},
+  {"family":"Isometra","variants":["regular"]},
+  {"family":"Kripa","variants":["100","200","300","regular","500","600","700","800","900"]},
+  {"family":"Libre Caslon Condensed","variants":["regular","500","600","700","italic","500italic","600italic","700italic"]},
+  {"family":"Redaction","variants":["regular","italic","700"]},
+  {"family":"Redaction 10","variants":["regular","italic","700"]},
+  {"family":"Redaction 100","variants":["regular","italic","700"]},
+  {"family":"Redaction 20","variants":["regular","italic","700"]},
+  {"family":"Redaction 35","variants":["regular","italic","700"]},
+  {"family":"Redaction 50","variants":["regular","italic","700"]},
+  {"family":"Redaction 70","variants":["regular","italic","700"]},
+  {"family":"Scoutie Sans","variants":["200","300","regular","500","600","700","800","200italic","300italic","italic","500italic","600italic","700italic","800italic"]},
+  {"family":"Tiny5 Duo","variants":["100","200","300","regular","500","600","700","800","900","100italic","200italic","300italic","italic","500italic","600italic","700italic","800italic","900italic"]},
+  {"family":"Valley Sans","variants":["100","200","300","regular","500","600","700","800","900","100italic","200italic","300italic","italic","500italic","600italic","700italic","800italic","900italic"]},
+  {"family":"Xmind","variants":["100","200","300","regular","500","600","700","800","900","100italic","200italic","300italic","italic","500italic","600italic","700italic","800italic","900italic"]}
  ]
 }

@@ -55,12 +55,30 @@
     <string name="changes_dialog_commit_info">από %1$s • %2$s • %3$s</string>
     <!-- Time ago strings -->
     <string name="time_just_now">μόλις τώρα</string>
-    <string name="time_minutes_ago">%dλεπτά</string>
-    <string name="time_hours_ago">%dώρες</string>
-    <string name="time_days_ago">%dημέρες</string>
-    <string name="time_weeks_ago">%dεβδομάδες</string>
-    <string name="time_months_ago">%dμήνες</string>
-    <string name="time_years_ago">%dχρόνια</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%dλεπτά</item>
+        <item quantity="other">%dλεπτά</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%dώρες</item>
+        <item quantity="other">%dώρες</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%dημέρες</item>
+        <item quantity="other">%dημέρες</item>
+    </plurals>
+    <plurals name="time_weeks_ago">
+        <item quantity="one">%dεβδομάδες</item>
+        <item quantity="other">%dεβδομάδες</item>
+    </plurals>
+    <plurals name="time_months_ago">
+        <item quantity="one">%dμήνες</item>
+        <item quantity="other">%dμήνες</item>
+    </plurals>
+    <plurals name="time_years_ago">
+        <item quantity="one">%dχρόνια</item>
+        <item quantity="other">%dχρόνια</item>
+    </plurals>
     <string name="managed_by_lawnchair">Διαχειριζόμενο από τον εκκινητή Lawnchair</string>
     <!-- When mentioning settings UI -->
     <string name="smartspace_preferences">Προτιμήσεις</string>
@@ -819,4 +837,7 @@
     <string name="lawnchair_actions">Ενέργειες</string>
     <string name="lawnchair_action_failed">Απέτυχε η ενεργοποίηση ενέργειας</string>
     <string name="please_wait">Παρακαλώ περιμένετε…</string>
+    <string name="back">Πίσω</string>
+    <string name="folder_manage_apps">Διαχείριση εφαρμογών</string>
+    <string name="settings_pick_a_page">Επιλέξτε μια ρύθμιση από το μενού</string>
 </resources>
