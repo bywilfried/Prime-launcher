@@ -37,7 +37,6 @@ class VerticalSwipeTouchController(
     private var currentVelocity = 0f
     private var currentDisplacement = 0f
 
-    private var pointerCount = 0
     private var maxPointerCount = 0
     private var triggered = false
     private val touchSlop = ViewConfiguration.get(launcher).scaledTouchSlop
@@ -97,7 +96,6 @@ class VerticalSwipeTouchController(
 
     override fun onControllerTouchEvent(ev: MotionEvent): Boolean {
         // We don't need to check when the pointer count changes during a swipe
-        pointerCount = ev.pointerCount
         maxPointerCount = maxOf(maxPointerCount, ev.pointerCount)
         return detector.onTouchEvent(ev)
     }
@@ -179,9 +177,9 @@ class VerticalSwipeTouchController(
                     gestureController.onTwoFingerSwipeUp()
                 }
             } else {
-                if (pointerCount == 1) {
+                if (maxPointerCount == 1) {
                     gestureController.onSwipeDown()
-                } else if (pointerCount == 2) {
+                } else if (maxPointerCount == 2) {
                     gestureController.onTwoFingerSwipeDown()
                 }
             }

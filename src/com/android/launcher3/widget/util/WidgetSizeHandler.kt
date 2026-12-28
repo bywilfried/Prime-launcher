@@ -21,6 +21,7 @@ import android.appwidget.AppWidgetManager.OPTION_APPWIDGET_SIZES
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.os.Bundle
+import android.util.Log
 import android.util.SizeF
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.util.Executors
@@ -52,16 +53,21 @@ open class WidgetSizeHandler @Inject constructor(@ApplicationContext private val
                 context, info.provider, spanX, spanY,
                 PrimeWidgetMargins.readOverrides(context, widgetId),
             ) ?: return@execute
-            val previous = widgetManager.getAppWidgetOptions(widgetId)
-            val boundsChanged = listOf(
-                AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
-                AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
-                AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
-                AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
-            ).any { sizeOptions.getInt(it) != previous.getInt(it) }
-            // Android 11 has no size list: compare min/max in all Android versions.
-            if (boundsChanged || sizeOptions.getWidgetSizeList() != previous.getWidgetSizeList()) {
-                widgetManager.updateAppWidgetOptions(widgetId, sizeOptions)
+            try {
+                val previous = widgetManager.getAppWidgetOptions(widgetId)
+                val boundsChanged = listOf(
+                    AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH,
+                    AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,
+                    AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH,
+                    AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT,
+                ).any { sizeOptions.getInt(it) != previous.getInt(it) }
+                // Android 11 has no size list: compare min/max in all Android versions.
+                if (boundsChanged || sizeOptions.getWidgetSizeList() != previous.getWidgetSizeList()) {
+                    widgetManager.updateAppWidgetOptions(widgetId, sizeOptions)
+                }
+            } catch (e: RuntimeException) {
+                // The widget or its host may have disappeared while this update was queued.
+                Log.w("WidgetSizeHandler", "Unable to update options for widget $widgetId", e)
             }
         }
     }
