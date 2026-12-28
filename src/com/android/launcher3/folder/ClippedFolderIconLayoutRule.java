@@ -28,6 +28,11 @@ public class ClippedFolderIconLayoutRule {
     private boolean mIsRtl;
     private float mBaselineIconScale;
     private int mNumFolderColumns;
+    private boolean mCenterSingleItem;
+
+    public void setCenterSingleItem(boolean centerSingleItem) {
+        mCenterSingleItem = centerSingleItem;
+    }
 
     /**
      * initialize the layout rule
@@ -138,6 +143,10 @@ public class ClippedFolderIconLayoutRule {
     }
 
     private void getPosition(int index, int curNumItems, float[] result) {
+        if (mCenterSingleItem && curNumItems == 1) {
+            result[0] = result[1] = (mAvailableSpace - mIconSize * scaleForItem(1, 0)) / 2f;
+            return;
+        }
         // The case of two items is homomorphic to the case of one.
         curNumItems = Math.max(curNumItems, 2);
 

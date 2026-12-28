@@ -389,7 +389,9 @@ class LawnchairAlphabeticalAppsList<T>(
                     appsStore.getApp(componentKey) as? AppInfo
                 }
 
-                if (resolvedApps.size > 1) {
+                // Reuse Prime's existing zero/single-item folder preference in the classic
+                // drawer as well. Leave automatic category grouping unchanged.
+                if (resolvedApps.size > 1 || prefs.primeShowEmptyFolders.get()) {
                     val folderInfo = FolderInfo().apply {
                         id = folderEntry.id
                         title = folderEntry.title

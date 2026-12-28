@@ -331,7 +331,13 @@ public abstract class ItemInfoWithIcon extends ItemInfo {
      * Returns a FastBitmapDrawable with the icon and context theme applied
      */
     public FastBitmapDrawable newIcon(Context context, @DrawableCreationFlags int creationFlags) {
-        var shouldTheme = PreferenceManager.getInstance(context).getThemedIcons().get();
+        return newIcon(context, creationFlags,
+                PreferenceManager.getInstance(context).getThemedIcons().get());
+    }
+
+    /** Apply the explicit themed-icon setting without changing other creation flags. */
+    public FastBitmapDrawable newIcon(Context context, @DrawableCreationFlags int creationFlags,
+            boolean shouldTheme) {
         if (!shouldTheme) {
             creationFlags &= ~FLAG_THEMED;
         }

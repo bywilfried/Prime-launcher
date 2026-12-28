@@ -1254,6 +1254,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
         int size = getIconsInReadingOrder().size();
         if (size <= 1) {
             Log.d(TAG, "Couldn't animate folder closed because there's " + size + " icons");
+            // Prime already opens retained zero/single-item folders. Stop the opening
+            // animator before closing, otherwise its end listener can reopen the state.
+            cancelRunningAnimations();
             closeComplete(false);
             post(this::announceAccessibilityChanges);
             return;
@@ -1541,7 +1544,8 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
                     && target != this) {
                 replaceFolderWithFinalItem();
             }
-        } else {
+        } else if (!isInAppDrawer()) {
+            // Drawer folders never remove the dragged child; returning it would duplicate it.
             // The drag failed, we need to return the item to the folder
             ItemInfo info = d.dragInfo;
             View icon = (mCurrentDragView != null && mCurrentDragView.getTag() == info)
@@ -1752,6 +1756,8 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     }
 
     void replaceFolderWithFinalItem() {
+        // Drawer folders are projections, not workspace cells.
+        if (isInAppDrawer()) return;
         mDestroyed = mLauncherDelegate.replaceFolderWithFinalItem(this);
     }
 

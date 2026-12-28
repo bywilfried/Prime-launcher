@@ -57,6 +57,8 @@ constructor(
         prefs1.coloredBackgroundLightness,
         prefs1.forceIconMonochrome,
         prefs1.prioritizeThemedIconPack,
+        prefs1.themedIcons,
+        prefs1.drawerThemedIcons,
     )
 
     private val prefListener = PreferenceChangeListener {
@@ -130,7 +132,7 @@ constructor(
         val currentPrefs1State = prefs1State()
         val appShapeKey = currentAppShape.getHashString() + currentPrefs1State
         val folderShapeKey = currentFolderShape.getHashString() + currentPrefs1State
-        val paletteKey = if (prefs1.themedIcons.get()) {
+        val paletteKey = if (prefs1.themedIcons.get() || prefs1.drawerThemedIcons.get()) {
             runCatching { ThemedIconDrawable.getColors(context).joinToString(",") }.getOrDefault("")
         } else ""
         val combinedKey = "$appShapeKey:$folderShapeKey:$paletteKey"

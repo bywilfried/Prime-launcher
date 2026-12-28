@@ -177,12 +177,23 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     @Nullable
     public static FastBitmapDrawable renderPrimeIconForExternalView(
             Context context, ItemInfoWithIcon info, int iconSize, IconShape shape) {
+        return renderPrimeIconForExternalView(context, info, iconSize, shape, false);
+    }
+
+    /** Folder previews may request their own themed-icon setting. */
+    @Nullable
+    public static FastBitmapDrawable renderPrimeIconForExternalView(
+            Context context, ItemInfoWithIcon info, int iconSize, IconShape shape,
+            boolean useTheme) {
         if (shape == null) return null;
         ActivityContext activity = ActivityContext.lookupContextNoThrow(context);
         if (!(activity instanceof Launcher launcher)) return null;
         BitmapInfo fitted = PrimeIconRenderCache.renderAndCache(
-                launcher, info, shape, iconSize, false);
-        return fitted == null ? null : fitted.newIcon(context, 0);
+                launcher, info, shape, iconSize, useTheme);
+        if (fitted == null) return null;
+        FastBitmapDrawable drawable = fitted.newIcon(context, useTheme ? FLAG_THEMED : 0);
+        drawable.setDisabled(info.isDisabled());
+        return drawable;
     }
 
     private static final class PrimeIconRenderCache {
@@ -210,9 +221,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                     + "|" + prefs.getIconPackPackage().get()
                     + "|" + prefs.getThemedIconPackPackage().get()
                     + "|" + prefs.getThemedIcons().get()
+                    + "|" + prefs.getDrawerThemedIcons().get()
                     + "|" + prefs.getPrioritizeThemedIconPack().get()
                     + "|" + prefs.getForceIconMonochrome().get()
-                    + (useTheme && prefs.getThemedIcons().get()
+                    + (useTheme
                             ? "|" + java.util.Arrays.toString(
                                     com.android.launcher3.icons.mono.ThemedIconDrawable.getColors(context))
                             : "");
@@ -906,7 +918,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         if (mSkipUserBadge) {
             flags |= FLAG_SKIP_USER_BADGE;
         }
-        FastBitmapDrawable iconDrawable = info.newIcon(getContext(), flags);
+        FastBitmapDrawable iconDrawable = !isPrivateSpaceIcon
+                ? info.newIcon(getContext(), flags, shouldUseTheme())
+                : info.newIcon(getContext(), flags);
         mDotParams.appColor = iconDrawable.getIconColor();
         mDotParams.dotColor = Themes.getAttrColor(getContext(), R.attr.notificationDotColor);
         if (isPrivateSpaceIcon) {
@@ -921,8 +935,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                 || mDisplay == DISPLAY_PREDICTION_ROW) {
             return PreferenceManager.getInstance(getContext()).getDrawerThemedIcons().get();
         }
-        return mDisplay == DISPLAY_WORKSPACE || mDisplay == DISPLAY_FOLDER
-                || mDisplay == DISPLAY_TASKBAR;
+        return (mDisplay == DISPLAY_WORKSPACE || mDisplay == DISPLAY_FOLDER
+                || mDisplay == DISPLAY_TASKBAR)
+                && PreferenceManager.getInstance(getContext()).getThemedIcons().get();
     }
 
     /**

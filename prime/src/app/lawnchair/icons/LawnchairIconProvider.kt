@@ -61,6 +61,7 @@ class LawnchairIconProvider @Inject constructor(
 ) {
     private val prefs = PreferenceManager.getInstance(context)
     private val themedIconsEnabled get() = prefs.themedIcons.get()
+    private val anyThemedSurface get() = themedIconsEnabled || prefs.drawerThemedIcons.get()
 
     private val iconPackPref = prefs.iconPackPackage
     private val themedIconSourcePref = prefs.themedIconPackPackage
@@ -81,7 +82,7 @@ class LawnchairIconProvider @Inject constructor(
     val themeMap: Map<String, ThemeData>
         get() = synchronized(themeMapLock) {
             val sourceName = themedIconSource?.packPackageName.orEmpty()
-            val enabled = themedIconsEnabled
+            val enabled = anyThemedSurface
             if (
                 _themeMap == null ||
                 themeMapName != sourceName ||
@@ -168,7 +169,9 @@ class LawnchairIconProvider @Inject constructor(
         } else iconEntry
         val iconPackIcon = iconPackEntry?.let { iconPackProvider.getDrawable(it, iconDpi, user) }
         val base = iconPackIcon ?: super.getIcon(info, appInfo, iconDpi)
-        if (!themedIconsEnabled || surfaceTheme == false) return base
+        // Explicit surface requests must not depend on the workspace switch.
+        // The shared cache keeps its original workspace policy.
+        if (surfaceTheme == false || (surfaceTheme == null && !themedIconsEnabled)) return base
 
         // Obtain the system icon only when we need its monochrome or dynamic layer.
         val systemIcon = if (iconPackIcon != null) super.getIcon(info, appInfo, iconDpi) else base
@@ -256,7 +259,7 @@ class LawnchairIconProvider @Inject constructor(
             "dti=${prefs.drawerThemedIcons.get()}," +
             "fm=${prefs.forceIconMonochrome.get()}," +
             "mono-v2=${prefs.prioritizeThemedIconPack.get()}:" +
-            (if (themedIconsEnabled) runCatching { ThemedIconDrawable.getColors(context).joinToString(",") }.getOrDefault("") else "") + "," +
+            (if (anyThemedSurface) runCatching { ThemedIconDrawable.getColors(context).joinToString(",") }.getOrDefault("") else "") + "," +
             "tb=${prefs.tintIconPackBackgrounds.get()}," +
             // Explicitly invalidate persisted app bitmaps even if the package
             // and icon shape did not change between launcher builds.

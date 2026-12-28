@@ -412,11 +412,15 @@ public class PreviewItemManager {
     public void setDrawable(PreviewItemDrawingParams p, ItemInfo item, boolean folderCover) {
         // Lawnchair: Find the correct folder size depending on which parent owned them
         int iconSize = getChildIconSize();
+        PreferenceManager prefs = PreferenceManager.getInstance(mContext);
+        boolean themed = mIcon.isInAppDrawer()
+                ? prefs.getDrawerThemedIcons().get() : prefs.getThemedIcons().get();
+        int themedFlags = themed ? FLAG_THEMED : 0;
         if (item instanceof WorkspaceItemInfo wii) {
             if (isActivePendingIcon(wii)) {
                 p.drawable = newPendingIcon(mContext, wii);
             } else {
-                p.drawable = wii.newIcon(mContext, FLAG_THEMED);
+                p.drawable = wii.newIcon(mContext, themedFlags, themed);
             }
             p.drawable.setBounds(0, 0, iconSize, iconSize);
         } else if (item instanceof AppPairInfo api) {
@@ -424,8 +428,7 @@ public class PreviewItemManager {
             p.drawable = AppPairIconGraphic.composeDrawable(api, appPairParams);
             p.drawable.setBounds(0, 0, iconSize, iconSize);
         } else if (item instanceof ItemInfoWithIcon withIcon){
-            var isThemed = PreferenceManager.getInstance(mContext).getDrawerThemedIcons().get() ? FLAG_THEMED : 0;
-            p.drawable = withIcon.newIcon(mContext, isThemed);
+            p.drawable = withIcon.newIcon(mContext, themedFlags, themed);
             p.drawable.setBounds(0, 0, iconSize, iconSize);
         }
 
@@ -443,7 +446,7 @@ public class PreviewItemManager {
             IconShape renderShape = folderCover
                     ? mIcon.getFolderBackground().getCoverIconShape() : childShape;
             Drawable fitted = BubbleTextView.renderPrimeIconForExternalView(
-                    mContext, info, iconSize, renderShape);
+                    mContext, info, iconSize, renderShape, themed);
             if (fitted != null) {
                 p.drawable = fitted;
                 p.drawable.setBounds(0, 0, iconSize, iconSize);
