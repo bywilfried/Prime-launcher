@@ -1,6 +1,6 @@
 # Suivi des commits upstream — Prime Launcher
 
-Dernière mise à jour : **28 décembre 2026** — contre-audit NAV [054a347](https://github.com/bywilfried/Prime-launcher/commit/054a347eacf29568d8ca9f4b0db305bb75052740) : 3 adaptations ciblées, 1 report motivé ; compilation et tests matériels à confirmer. Lot SEARCH/DRAWER [1a76e9a](https://github.com/bywilfried/Prime-launcher/commit/1a76e9a927704e9a1ec4d769034a0bc1d97b63d5) porté ; compilation Android à confirmer. Lot MODELE compilé avec succès (build #1074), lot COMPAT/ICONES en cours de compilation (#1075 lors de la dernière vérification). Audit de référence : 234 commits.
+Dernière mise à jour : **28 décembre 2026** — lot ICONES (correctifs techniques) [048ce37](https://github.com/bywilfried/Prime-launcher/commit/048ce374e4464f14431f1a1149bc5067f3a6c1f2) ; compilation et tests matériels à confirmer. Contre-audit NAV [054a347](https://github.com/bywilfried/Prime-launcher/commit/054a347eacf29568d8ca9f4b0db305bb75052740) : 3 adaptations ciblées, 1 report motivé ; compilation et tests matériels à confirmer. Lot SEARCH/DRAWER [1a76e9a](https://github.com/bywilfried/Prime-launcher/commit/1a76e9a927704e9a1ec4d769034a0bc1d97b63d5) porté ; compilation Android à confirmer. Lot MODELE compilé avec succès (build #1074), lot COMPAT/ICONES en cours de compilation (#1075 lors de la dernière vérification). Audit de référence : 234 commits.
 
 Source : [LawnchairLauncher/lawnchair, branche 16-dev](https://github.com/LawnchairLauncher/lawnchair/tree/16-dev).
 
@@ -27,14 +27,14 @@ La fusion `ours` enregistre une relation historique avec l'upstream sans importe
 - **Écarté** : décision de non-portage pour le périmètre actuel de Prime, motif explicite. À rouvrir uniquement si le besoin produit change.
 - **Nouveau** ou **À confirmer / reporté** : uniquement temporaire pendant un nouvel audit, jamais une décision finale.
 
-La fermeture d'une ligne décrit la décision pour le changement upstream, pas une certification de bon fonctionnement sur tous appareils. Un portage doit conserver sa référence Prime et son état de validation. Les 30 « À intégrer » et 24 « À adapter » ne sont pas déclarés appliqués. Le portage du 28 décembre est documenté séparément ci-dessous.
+La fermeture d'une ligne décrit la décision pour le changement upstream, pas une certification de bon fonctionnement sur tous appareils. Un portage doit conserver sa référence Prime et son état de validation. Les 28 « À intégrer » et 24 « À adapter » ne sont pas déclarés appliqués. Le portage du 28 décembre est documenté séparément ci-dessous.
 
 ## Bilan — décision par commit
 
 - **Intégré** : 55
-- **Adapté** : 48
+- **Adapté** : 50
 - **Déjà présent** : 24
-- **À intégrer** : 30
+- **À intégrer** : 28
 - **À adapter** : 24
 - **Reporté** : 10
 - **Remplacé / annulé** : 31
@@ -42,7 +42,7 @@ La fermeture d'une ligne décrit la décision pour le changement upstream, pas u
 - **À confirmer / reporté** : 0
 - **Nouveau** : 0
 
-**234 références uniques, 170 décisions closes (dont 127 couvertes par Prime, 31 versions/patches remplacés ou annulés, 12 écartés), 64 références ouvertes dont 54 planifiées et 10 reportées.**
+**234 références uniques, 172 décisions closes (dont 129 couvertes par Prime, 31 versions/patches remplacés ou annulés, 12 écartés), 62 références ouvertes dont 52 planifiées et 10 reportées.**
 
 ## Portage MODELE — 28 décembre 2026
 
@@ -69,6 +69,19 @@ Règle produit confirmée : Prime Launcher est la référence fonctionnelle. Ne 
 
 Contrôle statique des quatre fichiers et du diff GitHub, sans compilation ni test instrumenté. Tests à réaliser : swipe haut/bas 1/2 doigts (lever un doigt avant le seuil), dock paginé et vibrations personnalisées ; page principale non initiale avec retour automatique activé/désactivé, geste système HINT et aide ; redimensionnement widget Android 11+ avec marges personnalisées et suppression concurrente. Aucun workflow déclenché manuellement.
 
+## Portage technique ICONES / sous-module dédié — 28 décembre 2026
+
+[048ce37](https://github.com/bywilfried/Prime-launcher/commit/048ce374e4464f14431f1a1149bc5067f3a6c1f2) : b66d36f et c8de9ee adaptés via le fork [bywilfried/platform_frameworks_libs_systemui](https://github.com/bywilfried/platform_frameworks_libs_systemui). Branche `prime/16-dev` créée depuis le gitlink Prime exact `7d9e92bda50359dc66a530248e15f9748343524e`, puis [c649bdc](https://github.com/bywilfried/platform_frameworks_libs_systemui/commit/c649bdc43aca5e114092e7c7c281a7ade3e3e5f5) ; branche `16-dev` du fork laissée intacte comme référence upstream. Gitlink épinglé à ce commit, non à la tête flottante de l'upstream. Les checkouts existants doivent exécuter `git submodule sync --recursive && git submodule update --init --recursive` après mise à jour ; les workflows dev/release utilisent déjà checkout avec submodules.
+
+Audit des 17 références entre 7d9e92b et 3a7369c (4 merges, 13 commits de code). Les deux patches exacts 0b92dec et 1819c8d sont portés sur l'ancienne base : conversion d'un bitmap monochrome HARDWARE en ARGB_8888 avant insertion dans une AdaptiveIconDrawable ; repli sur l'icône d'origine si la copie retourne null ; remplacement des appels BlendMode/SRC par PaintCompat et des filtres SRC_IN par BlendModeColorFilterCompat. Le mode, les couleurs, la mise à l'échelle et les formes restent identiques. Dépendance AndroidX Core déjà déclarée dans build.gradle ; minSdk Prime 26. Ce changement n'active pas à lui seul toutes les icônes thématiques sur API 26–32 et n'élargit aucune garde SDK.
+
+Les autres changements ne sont pas importés par ces deux portages :
+- 24bfa2e (ombres/fonds transparents) modifie BaseIconFactory et supprime des gardes de transparence : non retenu dans Prime sans besoin démontré.
+- d10aa21, 56cc3ee, e0e767f, 942740d, 9bb4833, 281c66d, 9422bd4, e3dd34a, cbf075c, bc16c1f forment la refonte thématique et dynamique des packs : analyse détaillée effectuée, pas de bump global. Les changements de priorité/contrat de sources et backports de l'horloge/calendrier seront comparés aux équivalents Prime dans fc100ae ; ne pas importer automatiquement. Les 4 merges a62297d, 233c33f, 5392ec6 et 3a7369c ne sont pas portés comme tels, les deux corrections utiles sont reprises sans leurs merges.
+- Aucun changement des autres bibliothèques SystemUI, de Smart Icons, packs, masques, dossiers, ombres, transparence, règles de thème par surface, modèles ou réglages Prime.
+
+Vérification statique : diff du fork limité à trois fichiers, un seul commit au-dessus de l'ancienne base ; .gitmodules et gitlink vérifiés dans Prime ; checkout dev et release avec submodules: true. Pas de compilation Android ni test matériel. Tests recommandés : icônes normales et thématiques sur accueil/tiroir (4 combinaisons), transparence/ombres, packs, Smart Icons ON/OFF, icônes de calendrier/horloge, cache après redémarrage, Android 11 et versions modernes. Tester API 26–28 si supportés, sans supposer la compatibilité des autres chemins. Aucun workflow déclenché manuellement.
+
 ## Audit de clôture — 28 décembre 2026 (historique, avant portage MODELE)
 
 - Périmètre : comparaison GitHub de l'ancêtre `494399a69904fb6f3d1201d2878a6c1bfb884d64` à `b8504b85a5074803a3e0d05ec7c210748c16de30` : 234 commits en avant, aucun en arrière. Branche upstream 16-dev identique au checkpoint lors de l'audit. Les 234 SHAs uniques du registre ont été récupérés avec leurs patches/métadonnées.
@@ -77,14 +90,14 @@ Contrôle statique des quatre fichiers et du diff GitHub, sans compilation ni te
 - Les 88 anciens reports comprenaient 57 dépendances, 12 traductions et 19 changements fonctionnels. Décisions : 2 déjà présents, 29 remplacés/annulés, 2 écartés, 24 à intégrer, 22 à adapter, 9 reportés avec prérequis. Une traduction précédemment écartée en bloc est réouverte pour sélection des seules chaînes communes. Le dossier mono-app a été reclassé de « Déjà présent » en « À adapter » (réglage Prime confondu avec dossiers vides et chemins divergents). Plusieurs correctifs historiques ont été requalifiés en « Adapté » pour refléter le vrai point d'implémentation.
 - Limite : audit statique avec patches, références, code courant et dépendances déclarées ; pas d'APK nouvellement compilé pour ces changements, pas de tests instrumentés ni validation sur appareils Android 11–17 / profils / QuickSwitch. La résolution effective des dépendances proposées et les chaînes de traduction par clé seront vérifiées à l'exécution des lots.
 
-### Plan de travail ordonné (54 références encore planifiées ; état actualisé après NAV)
+### Plan de travail ordonné (52 références encore planifiées ; état actualisé après ICONES)
 
 | Lot | Références | Validation et dépendances avant clôture |
 |---|---:|---|
 | MODELE | 1 | Reste le rang/installation Deck (41da23e) ; ne porter que si bénéfice concret après validation restauration/grille. Les trois corrections initiales sont adaptées et compilées (#1074) ; test de restauration sur appareil encore requis. P1. |
 | COMPAT | 0 | Porté ; tester API 26/29/30 et modernes. |
 | QS-BASE | 3 | TaskContainer (un port pour 2e1dc49 et 3cc0354), compat runtime Android 17. Branche de test Quickstep dédiée ; release actuelle limitée SDK 35–36, ne pas augmenter avant tests privilégiés. P1/P2. |
-| ICONES | 3 | Palette et thèmes par surface portés ; restent UX, bitmap et BlendMode ; comparer sous-module 7d9e92b aux révisions cibles, examiner tous intermédiaires, tester Smart Icons et formes. P1/P2. |
+| ICONES | 1 | Palette, thèmes par surface, bitmap et BlendMode portés ; reste fc100ae (UX/sources/cache), à contre-auditer sans importer la refonte externe ni modifier Smart Icons et formes. P1/P2. |
 | SEARCH | 0 | Porté ; tester le focus du tiroir, rotation/multi-fenêtre, recherche par catégorie et Back. Overlay inchangé. |
 | DRAWER | 0 | Porté ; validation dossiers (classique/catégories/swipe) et badges travail/privé à faire. |
 | NAV | 0 | Trois adaptations ciblées ; refonte wrap reportée (6c2c2c2), tests matériels requis. |
@@ -250,7 +263,7 @@ Cinq des six correctifs P1 précédemment non confirmés sont déjà couverts fo
 | [428b6a6](https://github.com/LawnchairLauncher/lawnchair/commit/428b6a60624beff5ead4261b3a3ff901fe36f42c) | chore(deps): update plugin google-protobuf to v0.10.1 (#7493) | Remplacé / annulé | Mise à jour 0.10.1 explicitement annulée par f1c1220 ; ne pas porter. Périmètre upstream : 1 fichier(s) — `gradle/libs.versions.toml`. |
 | [f1c1220](https://github.com/LawnchairLauncher/lawnchair/commit/f1c1220f1f93c0a84c4e5338736b8ad3baa1d40d) | Revert "chore(deps): update plugin google-protobuf to v0.10.1" (#7494) | Déjà présent | Revert upstream rétablit 0.10.0, déjà fixé dans gradle/libs.versions.toml Prime ; ne pas réappliquer. Périmètre upstream : 1 fichier(s) — `gradle/libs.versions.toml`. |
 | [8801864](https://github.com/LawnchairLauncher/lawnchair/commit/88018645047e12920a2b04ea7d401a4911b5931b) | fix: crash in icon cache when a component disappears during package update (#7481) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. Périmètre upstream : 1 fichier(s) — `prime/src/app/lawnchair/LawnchairActivityCachingLogic.kt`. |
-| [b66d36f](https://github.com/LawnchairLauncher/lawnchair/commit/b66d36f8cfde6fe7d65e94f4252b16cbe92a1f48) | fix: HW bitmaps copied to SW before placed inside adaptive icons (#7496) | À intégrer | **Lot ICONES** — Sous-module actuellement à 7d9e92b ; correctif réel 233c33f est 4 commits en avant. Conversion bitmap HARDWARE vers ARGB_8888 avant dessin software ; vérifier les 3 fichiers intermédiaires avant changement de gitlink. Périmètre upstream : 1 fichier(s) — `platform_frameworks_libs_systemui`. |
+| [b66d36f](https://github.com/LawnchairLauncher/lawnchair/commit/b66d36f8cfde6fe7d65e94f4252b16cbe92a1f48) | fix: HW bitmaps copied to SW before placed inside adaptive icons (#7496) | Adapté | [048ce37](https://github.com/bywilfried/Prime-launcher/commit/048ce374e4464f14431f1a1149bc5067f3a6c1f2) — [c649bdc](https://github.com/bywilfried/platform_frameworks_libs_systemui/commit/c649bdc43aca5e114092e7c7c281a7ade3e3e5f5) : reprise du patch réel 0b92dec sur le fork dédié, copie ARGB_8888 pour bitmap HARDWARE dans le drawable adaptatif, fallback original si copie impossible ; préserve ombres/transparence, pas de bump global. Tests à valider. Périmètre upstream : 1 fichier(s) — `platform_frameworks_libs_systemui`. |
 | [448f542](https://github.com/LawnchairLauncher/lawnchair/commit/448f542eac09f0c5afa575d1dd2580298fdcedb7) | chore(deps): update agp to v9.5.1 (#7498) | Remplacé / annulé | agp = "9.5.1" : version intermédiaire remplacée par 012020a (agp = "9.5.3"). Clôturé, traiter seulement le lot final ; cela ne signifie pas que la version finale est déjà installée. Périmètre upstream : 1 fichier(s) — `gradle/libs.versions.toml`. |
 | [fcbf433](https://github.com/LawnchairLauncher/lawnchair/commit/fcbf433f39c88e96f4fdf18d9c795a3480939730) | fix(folder): crash when opening a folder with an empty preview (#7482) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. Périmètre upstream : 1 fichier(s) — `src/com/android/launcher3/folder/FolderAnimationData.kt`. |
 | [2b719d5](https://github.com/LawnchairLauncher/lawnchair/commit/2b719d513439bd21fb4fd166caccc157dd8e9b4c) | fix(notification): NPE when the listener disconnects before connecting (#7483) | Adapté | NotificationListener protège mSettingsCache avant unregister, historique Prime conservé ; adaptation explicitement référencée dans 6d409eaa. Périmètre upstream : 1 fichier(s) — `src/com/android/launcher3/notification/NotificationListener.java`. |
@@ -352,7 +365,7 @@ Cinq des six correctifs P1 précédemment non confirmés sont déjà couverts fo
 | [a3b81d8](https://github.com/LawnchairLauncher/lawnchair/commit/a3b81d83cb02db5292ac91be281846f4fe848c4c) | chore: Use play signing key for bundle generation in release APK workflow | Écarté | Workflow release upstream utilise clé Play pour bundle ; préserver les clés et workflows Prime (GitHub/F-Droid/Play distincts), ne pas modifier la signature pour ce commit. Périmètre upstream : 1 fichier(s) — `.github/workflows/build_release_apk.yml`. |
 | [e4b8835](https://github.com/LawnchairLauncher/lawnchair/commit/e4b88352a54e2f9a3acf829e4a027f0bdd468d04) | chore: Fix closing tag in telegram changelog | Écarté | Changelog Telegram automatisé spécifique à upstream ; non requis pour le pipeline de publication Prime. Périmètre upstream : 1 fichier(s) — `TELEGRAM_CHANGELOG.txt`. |
 | [bc9e1a6](https://github.com/LawnchairLauncher/lawnchair/commit/bc9e1a66451685a14a92bba948239618b72f6d5d) | fix: Don't check APM on pre-Q build (#7765) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. Périmètre upstream : 1 fichier(s) — `prime/src/app/lawnchair/predictions/PredictionMode.kt`. |
-| [c8de9ee](https://github.com/LawnchairLauncher/lawnchair/commit/c8de9ee4bba9ed23702804e5cef4fb85ea11e5da) | refactor: Move BlendMode to BlendModeCompat (#7766) | À intégrer | **Lot ICONES** — Sous-module à 7d9e92b ; révision 3a7369c est 17 commits en avant. BlendModeCompat dans ClockDrawableWrapper, MonochromeIconFactory et MonoIconThemeController ; analyser le lot complet avant mise à jour, pas de bump aveugle. Périmètre upstream : 1 fichier(s) — `platform_frameworks_libs_systemui`. |
+| [c8de9ee](https://github.com/LawnchairLauncher/lawnchair/commit/c8de9ee4bba9ed23702804e5cef4fb85ea11e5da) | refactor: Move BlendMode to BlendModeCompat (#7766) | Adapté | [048ce37](https://github.com/bywilfried/Prime-launcher/commit/048ce374e4464f14431f1a1149bc5067f3a6c1f2) — [c649bdc](https://github.com/bywilfried/platform_frameworks_libs_systemui/commit/c649bdc43aca5e114092e7c7c281a7ade3e3e5f5) : reprise de 1819c8d dans ClockDrawableWrapper, MonochromeIconFactory et MonoIconThemeController ; mêmes modes SRC/SRC_IN via AndroidX. Pas de refonte thématique intermédiaire. Tests à valider. Périmètre upstream : 1 fichier(s) — `platform_frameworks_libs_systemui`. |
 | [d6c9a1e](https://github.com/LawnchairLauncher/lawnchair/commit/d6c9a1eb75e10aad4b462cb05027fca5bc850c69) | fix: Don't crash when workspace page is missing during hotseat edu (#7768) | Adapté | HotseatEduController utilise vrais identifiants de pages et gardes null ; port 6d409eaa explicite. Périmètre upstream : 1 fichier(s) — `quickstep/src/com/android/launcher3/hybridhotseat/HotseatEduController.java`. |
 | [306beec](https://github.com/LawnchairLauncher/lawnchair/commit/306beeca4301376d23b2ebbd7e26d96085991739) | fix: Make db cleanup more reliable when the active workspace db changed (#7769) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. Périmètre upstream : 2 fichier(s) — `prime/src/app/lawnchair/LawnchairApp.kt`, `src/com/android/launcher3/model/ModelDbController.java`. |
 | [f20ce8c](https://github.com/LawnchairLauncher/lawnchair/commit/f20ce8cf9b543614b6566513c9cd09be5bd591ae) | fix: Remember appwidget binding in LawnchairWidgetHolder.kt (#7771) | Adapté | Port historique 6d409eaa ; implémentation actuelle transférée dans LauncherWidgetHolder : tag, focus, listener et callback de création copiés sur la vue recyclée ; couvre aussi 79c9de0. Éviter duplication de l'override. Périmètre upstream : 1 fichier(s) — `prime/src/app/lawnchair/factory/LawnchairWidgetHolder.kt`. |
