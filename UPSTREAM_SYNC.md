@@ -1,6 +1,6 @@
 # Suivi des commits upstream — Prime Launcher
 
-Dernière mise à jour : **28 décembre 2026** — les 19 dernières références ont une décision ; portages [749c384](https://github.com/bywilfried/Prime-launcher/commit/749c384213b511c9fa85b085dffd48837356bf57) et [47b79ed](https://github.com/bywilfried/Prime-launcher/commit/47b79ed39b04b78bcd9cdc54b52bd848d2e391c6) ; TOOLS clôturé par [1986830](https://github.com/bywilfried/Prime-launcher/commit/1986830f2492e7cb54aa5856b4043af3e9c5a38d) (LeakCanary Studio 1.1.0) ; contre-audit TOOLS : 7 exclusions, 1 déjà présent, 1 retenu ; lots FONTS et I18N traités par [c187bb1](https://github.com/bywilfried/Prime-launcher/commit/c187bb15930b008a745429261f75d986b240eb28), 41da23e reporté avec prérequis précis ; lot ICONES terminé par [152fef2](https://github.com/bywilfried/Prime-launcher/commit/152fef209eded3a07fcb5e6956bc2bfb317409db) ; contre-audit des six références ANIM suivi du portage minimal [ccdf8ae](https://github.com/bywilfried/Prime-launcher/commit/ccdf8ae6bd2435f242599dbd9f56a6dbb97de2c4) ; lot ANIM clôturé, compilation Android à confirmer. Lot ICONES (correctifs techniques) [048ce37](https://github.com/bywilfried/Prime-launcher/commit/048ce374e4464f14431f1a1149bc5067f3a6c1f2) ; compilation et tests matériels à confirmer. Contre-audit NAV [054a347](https://github.com/bywilfried/Prime-launcher/commit/054a347eacf29568d8ca9f4b0db305bb75052740) : 3 adaptations ciblées, 1 report motivé ; compilation et tests matériels à confirmer. Lot SEARCH/DRAWER [1a76e9a](https://github.com/bywilfried/Prime-launcher/commit/1a76e9a927704e9a1ec4d769034a0bc1d97b63d5) porté ; compilation Android à confirmer. Lot MODELE compilé avec succès (build #1074), lot COMPAT/ICONES en cours de compilation (#1075 lors de la dernière vérification). Audit de référence : 234 commits.
+Dernière mise à jour : **28 décembre 2026** — audit des 5 nouvelles références (239 au total) : 3 portages ciblés [0716ed3](https://github.com/bywilfried/Prime-launcher/commit/0716ed3cbd90eefdf92078d28869adfd5025e565), 1 déjà présent, 1 report motivé (séparation profondeur/flou). Compilation Android et tests matériels à confirmer. Registre précédent : les 19 dernières références ont une décision ; portages [749c384](https://github.com/bywilfried/Prime-launcher/commit/749c384213b511c9fa85b085dffd48837356bf57) et [47b79ed](https://github.com/bywilfried/Prime-launcher/commit/47b79ed39b04b78bcd9cdc54b52bd848d2e391c6) ; TOOLS clôturé par [1986830](https://github.com/bywilfried/Prime-launcher/commit/1986830f2492e7cb54aa5856b4043af3e9c5a38d) (LeakCanary Studio 1.1.0) ; contre-audit TOOLS : 7 exclusions, 1 déjà présent, 1 retenu ; lots FONTS et I18N traités par [c187bb1](https://github.com/bywilfried/Prime-launcher/commit/c187bb15930b008a745429261f75d986b240eb28), 41da23e reporté avec prérequis précis ; lot ICONES terminé par [152fef2](https://github.com/bywilfried/Prime-launcher/commit/152fef209eded3a07fcb5e6956bc2bfb317409db) ; contre-audit des six références ANIM suivi du portage minimal [ccdf8ae](https://github.com/bywilfried/Prime-launcher/commit/ccdf8ae6bd2435f242599dbd9f56a6dbb97de2c4) ; lot ANIM clôturé, compilation Android à confirmer. Lot ICONES (correctifs techniques) [048ce37](https://github.com/bywilfried/Prime-launcher/commit/048ce374e4464f14431f1a1149bc5067f3a6c1f2) ; compilation et tests matériels à confirmer. Contre-audit NAV [054a347](https://github.com/bywilfried/Prime-launcher/commit/054a347eacf29568d8ca9f4b0db305bb75052740) : 3 adaptations ciblées, 1 report motivé ; compilation et tests matériels à confirmer. Lot SEARCH/DRAWER [1a76e9a](https://github.com/bywilfried/Prime-launcher/commit/1a76e9a927704e9a1ec4d769034a0bc1d97b63d5) porté ; compilation Android à confirmer. Lot MODELE compilé avec succès (build #1074), lot COMPAT/ICONES en cours de compilation (#1075 lors de la dernière vérification). Audit précédent : 234 commits.
 
 Source : [LawnchairLauncher/lawnchair, branche 16-dev](https://github.com/LawnchairLauncher/lawnchair/tree/16-dev).
 
@@ -9,11 +9,13 @@ Source : [LawnchairLauncher/lawnchair, branche 16-dev](https://github.com/Lawnch
 - Ancêtre commun avant synchronisation : `494399a69904fb6f3d1201d2878a6c1bfb884d64`.
 - Audit initial du 26 décembre : `ff5bdec9e6d32d695da5bb885adbbefdf2a926dc` (205 commits recensés).
 - Dernier lot complémentaire : `37dbad5ceda5b88551410c77a24cae12fd2dcdc5` (6 commits examinés).
-- Point de référence de la fusion `ours` : `37dbad5ceda5b88551410c77a24cae12fd2dcdc5` (211 commits recensés au total).
-- Dernier upstream observé : `b8504b85a5074803a3e0d05ec7c210748c16de30` (23 commits postérieurs au checkpoint précédent, audités ci-dessous ; 21 portés, pas de nouvelle fusion ours).
+- Ancien checkpoint de fusion `ours` : `37dbad5ceda5b88551410c77a24cae12fd2dcdc5` (211 commits).
+- Nouveau checkpoint historique visé par la fusion `ours` de ce registre : `f394a120101089aee745c6cab4e16e76e2e72ea6` (239 commits recensés). La fusion conserve l'arbre Prime après portages et registre.
+- Point intermédiaire audité : `b8504b85a5074803a3e0d05ec7c210748c16de30` (23 commits postérieurs à l'ancien checkpoint).
+- Dernier upstream observé et audité : `f394a120101089aee745c6cab4e16e76e2e72ea6` (5 commits supplémentaires).
 - État Prime avant ajout du registre : `1ed1733f502eb580e943b54cc7cd0162cee87c30` sur `dev/next-version`.
 
-La fusion `ours` enregistre une relation historique avec l'upstream sans importer ses fichiers. Elle **ne signifie pas** que les 211 changements ont été tous implémentés. Les adaptations partielles, décisions reportées et incertitudes restent visibles ici, même si GitHub ne les affiche plus comme commits de retard. Aucun changement de code upstream ne doit être déduit du seul compteur ahead/behind.
+La fusion `ours` enregistre une relation historique avec l'upstream sans importer ses fichiers. Elle **ne signifie pas** que les 239 changements ont été tous implémentés. Les adaptations partielles, décisions reportées et incertitudes restent visibles ici, même si GitHub ne les affiche plus comme commits de retard. Aucun changement de code upstream ne doit être déduit du seul compteur ahead/behind.
 
 ## Statuts et méthode — règle de suivi durable
 
@@ -31,18 +33,30 @@ La fermeture d'une ligne décrit la décision pour le changement upstream, pas u
 
 ## Bilan — décision par commit
 
-- **Intégré** : 62
-- **Adapté** : 66
-- **Déjà présent** : 26
+- **Intégré** : 63
+- **Adapté** : 68
+- **Déjà présent** : 27
 - **À intégrer** : 0
 - **À adapter** : 0
-- **Reporté** : 14
+- **Reporté** : 15
 - **Remplacé / annulé** : 32
 - **Écarté** : 34
 - **À confirmer / reporté** : 0
 - **Nouveau** : 0
 
-**234 références uniques, 220 décisions closes (dont 154 couvertes par Prime, 32 versions/patches remplacés ou annulés, 34 écartés), 14 références ouvertes, toutes reportées volontairement.**
+**239 références uniques, 224 décisions closes (dont 158 couvertes par Prime, 32 versions/patches remplacés ou annulés, 34 écartés), 15 références ouvertes, toutes reportées volontairement.**
+
+## Audit complémentaire — 5 nouveaux commits du 28 décembre 2026
+
+Base Prime : `965d583d3fda0074164306cdb4cf5f5eb1d40ec6`. Les 5 patches et leurs chemins Prime ont été vérifiés. Comparaison depuis l'ancêtre initial : 239 commits. Le portage modifie quatre fichiers de code seulement. Vérification statique du diff et des signatures existantes ; aucune compilation Android ni test matériel. Tests prioritaires : Home avec/sans retour page principale, gestes externes, retour d'une app/tiroir/dossier, app drawer transparent avec profondeur ON/OFF sur API 30 et 31+, icônes thématiques accueil/tiroir sans pack et après suppression d'un pack sur Android 11 et récent.
+
+| Commit upstream | Objet | Statut | Décision / référence Prime |
+|---|---|---|---|
+| [1e132ab](https://github.com/LawnchairLauncher/lawnchair/commit/1e132ab65b5643b7f13d175e8c8a9a648b037f1c) | fix: return to the default home page on every home gesture (#7877) | Adapté | [0716ed3](https://github.com/bywilfried/Prime-launcher/commit/0716ed3cbd90eefdf92078d28869adfd5025e565) — Retour à la page principale : isUserActive() uniquement dans le choix de page, sans élargir alreadyOnHome utilisé par le geste Home-tap, le reset du tiroir ou l'animation. Réglage Prime returnToMainHomePage et protection des vues flottantes conservés. |
+| [f24e6c3](https://github.com/LawnchairLauncher/lawnchair/commit/f24e6c3b55e79a8e7d000e1b957aacc51fdcff57) | fix(drawer): Don't show the home screen through a transparent drawer without blur (#7798) | Adapté | [0716ed3](https://github.com/bywilfried/Prime-launcher/commit/0716ed3cbd90eefdf92078d28869adfd5025e565) — Masque bureau/dock derrière le tiroir téléphone si RenderEffect (API 31+) ou voie de flou natif indisponible, ou profondeur désactivée. Tablette inchangée. Utilise la préférence existante et isAllAppsBackgroundBlurEnabled(), sans copier le fallback Lawnchair ; le backdrop Prime ne floute pas les icônes du bureau. |
+| [cf2e25c](https://github.com/LawnchairLauncher/lawnchair/commit/cf2e25c32bc5995071be676cebd45a0aac04555b) | fix: separate dept effect from drawer blur | Reporté | Prime utilise BaseDepthController (pas BaseDepthControllerImpl), un HomeBackdrop dédié et un réglage de profondeur qui contrôle actuellement la voie native zoom/flou. La réécriture upstream couplerait les réglages Prime aux surfaces Glass de Lawnchair et modifierait également récents, dossiers et widgets. Reprendre sur branche visuelle dédiée après validation du correctif f24e6c3 : définir la matrice voulue zoom ON/OFF × Glass tiroir ON/OFF × flou système disponible/indisponible, puis adapter séparément le zoom, le flou natif et le fallback Prime, en conservant les réglages indépendants des surfaces, tester Android 11 (S10), API 31+ avec/sans blur compositor et économie d'énergie, récents, dossiers, widgets, fermeture tiroir et absence de flou bloqué. Aucun changement de comportement global aujourd'hui. |
+| [da7a97b](https://github.com/LawnchairLauncher/lawnchair/commit/da7a97bbe998ece7e097a237f0deb70af09e5281) | fix: make the Back button work again on Android 12 and older (#7873) | Déjà présent | QuickstepLauncher.tryHandleBackKey retourne déjà false pré-Android 14 et laisse Activity dispatch legacy ; callback prédictif uniquement API 34+. Aucun patch dupliqué. Vérifié au SHA Prime 965d583. |
+| [f394a12](https://github.com/LawnchairLauncher/lawnchair/commit/f394a120101089aee745c6cab4e16e76e2e72ea6) | fix(icons): Remove legacy themed icon pack check (#7882) | Intégré | [0716ed3](https://github.com/bywilfried/Prime-launcher/commit/0716ed3cbd90eefdf92078d28869adfd5025e565) — Suppression exacte des deux contrôles legacy qui désactivaient themedIcons à l'absence de pack externe au démarrage ou à la désinstallation. Prime dispose de sources monochromes natives et d'un moteur par surface ; conserve reset des références de pack désinstallé, priorité et overrides, cache et formes. |
 
 ## Clôture des 19 dernières références — 28 décembre 2026
 
@@ -163,10 +177,11 @@ Validation : code réel des quatre wrappers extrait et testé avec stubs Java re
 
 Ne pas enchaîner des ports massifs : appliquer chaque lot sur une branche dédiée, compiler, tester et enregistrer le SHA Prime et les preuves. Les 22 références retenues lors de l'audit des 49 sont incluses dans ces lots et ne sont pas à compter deux fois.
 
-### Reports volontaires — 14 références
+### Reports volontaires — 15 références
 
 | Référence | Motif et condition de reprise |
 |---|---|
+| cf2e25c | Prime utilise BaseDepthController (pas BaseDepthControllerImpl), un HomeBackdrop dédié et un réglage de profondeur qui contrôle actuellement la voie native zoom/flou. La réécriture upstream couplerait les réglages Prime aux surfaces Glass de Lawnchair et modifierait également récents, dossiers et widgets. Reprendre sur branche visuelle dédiée après validation du correctif f24e6c3 : définir la matrice voulue zoom ON/OFF × Glass tiroir ON/OFF × flou système disponible/indisponible, puis adapter séparément le zoom, le flou natif et le fallback Prime, en conservant les réglages indépendants des surfaces, tester Android 11 (S10), API 31+ avec/sans blur compositor et économie d'énergie, récents, dossiers, widgets, fermeture tiroir et absence de flou bloqué. Aucun changement de comportement global aujourd'hui. |
 | 026593e | Android 17 Quickstep : 37 fichiers ABI/Parcel/gestes, brancher et tester sur QuickSwitch Android 17.0/17.1/17.2 et 15–16 avant changement du seuil release 35–36. Condition préalable aux autres reports Quickstep. |
 | fa2f274 | Material3 stable : bénéfice concret pour curseurs, mais modifications d'API et interaction avec vibrations et réglages Prime ; reprendre sur branche UI dédiée, compiler et valider sur Android 11 et récent avant fusion. |
 | e3aed04 | BOM Compose : reprise avec fa2f274 seulement si nécessaire à sa résolution/compatibilité ; vérifier UI, blur, animations, paramètres et thèmes sur appareils. |
@@ -456,5 +471,5 @@ Cinq des six correctifs P1 précédemment non confirmés sont déjà couverts fo
 
 1. Traiter les lots du plan de travail ci-dessus. Conserver les changements Prime et les variantes dev/release/F-Droid.
 2. À chaque portage, enregistrer le SHA Prime et les validations (statique, CI, appareil). Vérifier que le patch ne détruit pas les choix propres à Prime. Ne pas requalifier un lot complet si seuls certains commits ont été portés.
-3. Examiner les prérequis des 10 reports dès qu'ils sont satisfaits. Aucun report sans motif/action/événement de reprise. Ne pas réimporter les patches remplacés / annulés ou délibérément écartés.
-4. Comparer les nouveaux commits à partir de `b8504b85` ; ne pas relancer l'audit historique à chaque synchronisation. Ne créer aucune fusion ours sans vérifier son arbre et la relation historique, et tenir compte du registre indépendamment du compteur GitHub.
+3. Examiner les prérequis des 15 reports dès qu'ils sont satisfaits. Aucun report sans motif/action/événement de reprise. Ne pas réimporter les patches remplacés / annulés ou délibérément écartés.
+4. Comparer les nouveaux commits à partir de `f394a12` ; ne pas relancer l'audit historique à chaque synchronisation. Ne créer aucune fusion ours sans vérifier son arbre et la relation historique, et tenir compte du registre indépendamment du compteur GitHub.
