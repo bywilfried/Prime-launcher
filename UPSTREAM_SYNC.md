@@ -1,6 +1,6 @@
 # Suivi des commits upstream — Prime Launcher
 
-Dernière mise à jour : **28 décembre 2026** — contre-audit TOOLS : 7 exclusions, 1 déjà présent, 1 retenu ; lots FONTS et I18N traités par [c187bb1](https://github.com/bywilfried/Prime-launcher/commit/c187bb15930b008a745429261f75d986b240eb28), 41da23e reporté avec prérequis précis ; lot ICONES terminé par [152fef2](https://github.com/bywilfried/Prime-launcher/commit/152fef209eded3a07fcb5e6956bc2bfb317409db) ; contre-audit des six références ANIM suivi du portage minimal [ccdf8ae](https://github.com/bywilfried/Prime-launcher/commit/ccdf8ae6bd2435f242599dbd9f56a6dbb97de2c4) ; lot ANIM clôturé, compilation Android à confirmer. Lot ICONES (correctifs techniques) [048ce37](https://github.com/bywilfried/Prime-launcher/commit/048ce374e4464f14431f1a1149bc5067f3a6c1f2) ; compilation et tests matériels à confirmer. Contre-audit NAV [054a347](https://github.com/bywilfried/Prime-launcher/commit/054a347eacf29568d8ca9f4b0db305bb75052740) : 3 adaptations ciblées, 1 report motivé ; compilation et tests matériels à confirmer. Lot SEARCH/DRAWER [1a76e9a](https://github.com/bywilfried/Prime-launcher/commit/1a76e9a927704e9a1ec4d769034a0bc1d97b63d5) porté ; compilation Android à confirmer. Lot MODELE compilé avec succès (build #1074), lot COMPAT/ICONES en cours de compilation (#1075 lors de la dernière vérification). Audit de référence : 234 commits.
+Dernière mise à jour : **28 décembre 2026** — TOOLS clôturé par [1986830](https://github.com/bywilfried/Prime-launcher/commit/1986830f2492e7cb54aa5856b4043af3e9c5a38d) (LeakCanary Studio 1.1.0) ; contre-audit TOOLS : 7 exclusions, 1 déjà présent, 1 retenu ; lots FONTS et I18N traités par [c187bb1](https://github.com/bywilfried/Prime-launcher/commit/c187bb15930b008a745429261f75d986b240eb28), 41da23e reporté avec prérequis précis ; lot ICONES terminé par [152fef2](https://github.com/bywilfried/Prime-launcher/commit/152fef209eded3a07fcb5e6956bc2bfb317409db) ; contre-audit des six références ANIM suivi du portage minimal [ccdf8ae](https://github.com/bywilfried/Prime-launcher/commit/ccdf8ae6bd2435f242599dbd9f56a6dbb97de2c4) ; lot ANIM clôturé, compilation Android à confirmer. Lot ICONES (correctifs techniques) [048ce37](https://github.com/bywilfried/Prime-launcher/commit/048ce374e4464f14431f1a1149bc5067f3a6c1f2) ; compilation et tests matériels à confirmer. Contre-audit NAV [054a347](https://github.com/bywilfried/Prime-launcher/commit/054a347eacf29568d8ca9f4b0db305bb75052740) : 3 adaptations ciblées, 1 report motivé ; compilation et tests matériels à confirmer. Lot SEARCH/DRAWER [1a76e9a](https://github.com/bywilfried/Prime-launcher/commit/1a76e9a927704e9a1ec4d769034a0bc1d97b63d5) porté ; compilation Android à confirmer. Lot MODELE compilé avec succès (build #1074), lot COMPAT/ICONES en cours de compilation (#1075 lors de la dernière vérification). Audit de référence : 234 commits.
 
 Source : [LawnchairLauncher/lawnchair, branche 16-dev](https://github.com/LawnchairLauncher/lawnchair/tree/16-dev).
 
@@ -27,14 +27,14 @@ La fusion `ours` enregistre une relation historique avec l'upstream sans importe
 - **Écarté** : décision de non-portage pour le périmètre actuel de Prime, motif explicite. À rouvrir uniquement si le besoin produit change.
 - **Nouveau** ou **À confirmer / reporté** : uniquement temporaire pendant un nouvel audit, jamais une décision finale.
 
-La fermeture d'une ligne décrit la décision pour le changement upstream, pas une certification de bon fonctionnement sur tous appareils. Un portage doit conserver sa référence Prime et son état de validation. Les 19 « À intégrer » et 1 « À adapter » ne sont pas déclarés appliqués. Le portage du 28 décembre est documenté séparément ci-dessous.
+La fermeture d'une ligne décrit la décision pour le changement upstream, pas une certification de bon fonctionnement sur tous appareils. Un portage doit conserver sa référence Prime et son état de validation. Les 18 « À intégrer » et 1 « À adapter » ne sont pas déclarés appliqués. Le portage du 28 décembre est documenté séparément ci-dessous.
 
 ## Bilan — décision par commit
 
-- **Intégré** : 57
+- **Intégré** : 58
 - **Adapté** : 66
 - **Déjà présent** : 26
-- **À intégrer** : 19
+- **À intégrer** : 18
 - **À adapter** : 1
 - **Reporté** : 11
 - **Remplacé / annulé** : 31
@@ -42,7 +42,11 @@ La fermeture d'une ligne décrit la décision pour le changement upstream, pas u
 - **À confirmer / reporté** : 0
 - **Nouveau** : 0
 
-**234 références uniques, 203 décisions closes (dont 149 couvertes par Prime, 31 versions/patches remplacés ou annulés, 23 écartés), 31 références ouvertes dont 20 planifiées et 11 reportées.**
+**234 références uniques, 204 décisions closes (dont 150 couvertes par Prime, 31 versions/patches remplacés ou annulés, 23 écartés), 30 références ouvertes dont 19 planifiées et 11 reportées.**
+
+## Portage LeakCanary — 28 décembre 2026
+
+[1986830](https://github.com/bywilfried/Prime-launcher/commit/1986830f2492e7cb54aa5856b4043af3e9c5a38d) : seule version de Studio LeakCanary modifiée dans `gradle/libs.versions.toml` (1.0.0 → 1.1.0). Square LeakCanary 2.14 et configuration `debugImplementation` inchangés. TOML analysé avec `tomllib`, diff exact d'une ligne. Résolution Gradle, compilation debug/release et utilisation CLI sur appareil restent à confirmer. Aucun workflow déclenché manuellement.
 
 ## Contre-audit TOOLS — 28 décembre 2026
 
@@ -133,7 +137,7 @@ Validation : code réel des quatre wrappers extrait et testé avec stubs Java re
 - Les 88 anciens reports comprenaient 57 dépendances, 12 traductions et 19 changements fonctionnels. Décisions : 2 déjà présents, 29 remplacés/annulés, 2 écartés, 24 à intégrer, 22 à adapter, 9 reportés avec prérequis. Une traduction précédemment écartée en bloc est réouverte pour sélection des seules chaînes communes. Le dossier mono-app a été reclassé de « Déjà présent » en « À adapter » (réglage Prime confondu avec dossiers vides et chemins divergents). Plusieurs correctifs historiques ont été requalifiés en « Adapté » pour refléter le vrai point d'implémentation.
 - Limite : audit statique avec patches, références, code courant et dépendances déclarées ; pas d'APK nouvellement compilé pour ces changements, pas de tests instrumentés ni validation sur appareils Android 11–17 / profils / QuickSwitch. La résolution effective des dépendances proposées et les chaînes de traduction par clé seront vérifiées à l'exécution des lots.
 
-### Plan de travail ordonné (20 références encore planifiées ; état actualisé après contre-audit TOOLS)
+### Plan de travail ordonné (19 références encore planifiées ; état actualisé après portage LeakCanary)
 
 | Lot | Références | Validation et dépendances avant clôture |
 |---|---:|---|
@@ -151,7 +155,7 @@ Validation : code réel des quatre wrappers extrait et testé avec stubs Java re
 | DATA-DEPS | 3 | DataStore, JSON et Protobuf après MODELE ; migrations et anciennes sauvegardes. P2. |
 | UI-DEPS | 6 | Compose Material3/BOM et AndroidX, thèmes/écrans et Android 11+. P2. |
 | NET-DEPS | 2 | OkHttp et Smartspacer ; réseau opt-in et service absent. P3. |
-| TOOLS | 1 | ef2e1b9 Studio LeakCanary 1.1.0 : debug uniquement, CLI Android 10+, vérifier release sans dépendance. Sept montées de versions écartées ; correctif doublon baseline déjà couvert. P3. |
+| TOOLS | 0 | ef2e1b9 intégré ([1986830](https://github.com/bywilfried/Prime-launcher/commit/1986830f2492e7cb54aa5856b4043af3e9c5a38d)) : debug uniquement, CLI Android 10+, vérifier résolution release sans dépendance. Sept montées de versions écartées ; correctif doublon baseline déjà couvert. |
 
 Ne pas enchaîner des ports massifs : appliquer chaque lot sur une branche dédiée, compiler, tester et enregistrer le SHA Prime et les preuves. Les 22 références retenues lors de l'audit des 49 sont incluses dans ces lots et ne sont pas à compter deux fois.
 
@@ -333,7 +337,7 @@ Cinq des six correctifs P1 précédemment non confirmés sont déjà couverts fo
 | [35ff6e7](https://github.com/LawnchairLauncher/lawnchair/commit/35ff6e72213b5c74b36e26f6b17dd859d32107f8) | New Crowdin translations by GitHub Action (#7543) | Adapté | **Lot I18N** — Fusion sélective depuis l'état final b8504b8 : 8 ajouts, 149 remplacements, 0 déjà équivalents, 253 non repris (clés absentes, sens différent, traduction Prime conservée, anglais de secours, marque ou format non compatible), 3 fiches Fastlane non portées. Comptage par couple locale/clé dans le diff, recouvrements entre commits possibles. Portage [c187bb1](https://github.com/bywilfried/Prime-launcher/commit/c187bb15930b008a745429261f75d986b240eb28) ; XML validés, compilation et vérification visuelle à faire. |
 | [50e910b](https://github.com/LawnchairLauncher/lawnchair/commit/50e910b1b9fbf5790e619f2136f27debd1ec09a4) | fix(wallpaper): use One UI seed color when WallpaperColors is unavailable (#7522) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. Périmètre upstream : 1 fichier(s) — `prime/src/app/lawnchair/wallpaper/WallpaperManagerCompatVS.kt`. |
 | [d2f0c66](https://github.com/LawnchairLauncher/lawnchair/commit/d2f0c664475a17aa9eae3839f709bda9af133ce3) | fix: Don't query widget info that came with S on older devices (#7544) | Adapté | QuickstepWidgetPickerActivity garde ATLEAST_S ; WorkspaceItemProcessor garde champs API 31. Port 6d409eaa explicite. Périmètre upstream : 2 fichier(s) — `quickstep/src/com/android/launcher3/QuickstepWidgetPickerActivity.java`, `src/com/android/launcher3/model/WorkspaceItemProcessor.kt`. |
-| [ef2e1b9](https://github.com/LawnchairLauncher/lawnchair/commit/ef2e1b90ec5d05b47b972c1ec39727ec02369427) | fix(deps): update dependency com.android.tools.studio.leakcanary:leakcanary to v1.1.0 (#7556) | À intégrer | **Lot TOOLS** — Contre-audit du 28 décembre : Studio LeakCanary 1.0.0 → 1.1.0 : bénéfice concret pour diagnostic par Android CLI (surveillance et rapport de heap sur hôte, Android 10+). Prime possède déjà Square LeakCanary 2.14 et Studio LeakCanary dans debugImplementation ; conserver ce périmètre, ne pas ajouter de permission/service/écran ni de dependency release/F-Droid release. Vérifier démarrage debug, rapport sur Galaxy S10 Android 11 et absence dans release ; le portage reste à faire. [Documentation Android CLI](https://developer.android.com/tools/agents/android-cli/commands/profiler_leakcanary_start). |
+| [ef2e1b9](https://github.com/LawnchairLauncher/lawnchair/commit/ef2e1b90ec5d05b47b972c1ec39727ec02369427) | fix(deps): update dependency com.android.tools.studio.leakcanary:leakcanary to v1.1.0 (#7556) | Intégré | **Lot TOOLS** — Contre-audit du 28 décembre : Studio LeakCanary 1.0.0 → 1.1.0 : bénéfice concret pour diagnostic par Android CLI (surveillance et rapport de heap sur hôte, Android 10+). Prime possède déjà Square LeakCanary 2.14 et Studio LeakCanary dans debugImplementation ; conserver ce périmètre, ne pas ajouter de permission/service/écran ni de dependency release/F-Droid release. Vérifier démarrage debug, rapport sur Galaxy S10 Android 11 et absence dans release ; portage [1986830](https://github.com/bywilfried/Prime-launcher/commit/1986830f2492e7cb54aa5856b4043af3e9c5a38d), version TOML validée et périmètre debug inchangé ; compilation et test de diagnostic à faire. [Documentation Android CLI](https://developer.android.com/tools/agents/android-cli/commands/profiler_leakcanary_start). |
 | [be77137](https://github.com/LawnchairLauncher/lawnchair/commit/be771376432721d17a2fe4e0988a9773f13531fc) | fix(deps): update dependency com.google.errorprone:error_prone_annotations to v2.53.0 (#7557) | Remplacé / annulé | errorprone-annotations = "com.google.errorprone:error_prone_annotations:2.53.0" : version intermédiaire remplacée par 42ae7d4 (errorprone-annotations = "com.google.errorprone:error_prone_annotations:2.54.0"). Clôturé, traiter seulement le lot final ; cela ne signifie pas que la version finale est déjà installée. Périmètre upstream : 1 fichier(s) — `gradle/libs.versions.toml`. |
 | [78fc712](https://github.com/LawnchairLauncher/lawnchair/commit/78fc712160ff1be47bb8ba82e8f69b58a30804c5) | fix: Implement close in HeadlessWidgetsManager (#7555) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. Périmètre upstream : 1 fichier(s) — `prime/src/app/lawnchair/HeadlessWidgetsManager.kt`. |
 | [9ad38c1](https://github.com/LawnchairLauncher/lawnchair/commit/9ad38c1ddc148e09a1fc7b5f833b244b8014e7fa) | fix: Rebind widget provider changes instead of throwing Java ISE (#7559) | Intégré | 6d409eaa — SHA upstream explicitement référencé dans le commit de portage. Périmètre upstream : 1 fichier(s) — `prime/src/app/lawnchair/HeadlessWidgetsManager.kt`. |
