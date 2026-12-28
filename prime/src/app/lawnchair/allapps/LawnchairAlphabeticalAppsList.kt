@@ -248,9 +248,13 @@ class LawnchairAlphabeticalAppsList<T>(
             val customIndex = selectedTab.customOrder.withIndex().associate { it.value to it.index }
             fun customOrderIndex(key: String): Int =
                 customIndex[key] ?: Int.MAX_VALUE
+            fun folderAdapterItem(folder: app.lawnchair.prime.drawer.PrimeDrawerFolder, info: FolderInfo) =
+                AdapterItem.asFolder(info, listOf("prime", selectedTab.id, folder.id),
+                    listOf(selectedTab.visualOverrides, folder.visualOverrides))
+
             fun addFolders(folders: List<Triple<app.lawnchair.prime.drawer.PrimeDrawerFolder, FolderInfo, List<AppInfo>>>) {
-                folders.forEach { (_, folderInfo, _) ->
-                    mAdapterItems.add(AdapterItem.asFolder(folderInfo))
+                folders.forEach { (folder, folderInfo, _) ->
+                    mAdapterItems.add(folderAdapterItem(folder, folderInfo))
                     position++
                 }
             }
@@ -275,8 +279,8 @@ class LawnchairAlphabeticalAppsList<T>(
                 prepared.orderedItems.forEach { preparedItem ->
                     val folderId = preparedItem.folderId
                     if (folderId != null) {
-                        foldersById[folderId]?.let { (_, folderInfo, _) ->
-                            mAdapterItems.add(AdapterItem.asFolder(folderInfo))
+                        foldersById[folderId]?.let { (folder, folderInfo, _) ->
+                            mAdapterItems.add(folderAdapterItem(folder, folderInfo))
                             position++
                         }
                     } else {
@@ -322,7 +326,7 @@ class LawnchairAlphabeticalAppsList<T>(
                         app?.let { Triple(it.toComponentKey().toString(), it.title?.toString().orEmpty(), AdapterItem.asApp(it)) }
                     }
                     val projectedFolders = folderItems.map { (folder, folderInfo, _) ->
-                        Triple("folder:" + folder.id, folder.title, AdapterItem.asFolder(folderInfo))
+                        Triple("folder:" + folder.id, folder.title, folderAdapterItem(folder, folderInfo))
                     }
                     val mixedItems = (appItems + projectedFolders).sortedWith(
                         when (selectedTab.sortMode) {
@@ -378,7 +382,7 @@ class LawnchairAlphabeticalAppsList<T>(
                         title = category
                         apps.forEach { add(it) }
                     }
-                    mAdapterItems.add(AdapterItem.asFolder(folderInfo))
+                    mAdapterItems.add(AdapterItem.asFolder(folderInfo, listOf("automatic", category), null))
                 }
                 position++
             }
@@ -401,7 +405,8 @@ class LawnchairAlphabeticalAppsList<T>(
                         // folder is empty/removed immediately after the drop.
                         resolvedApps.forEach { add(it.makeWorkspaceItem(context)) }
                     }
-                    mAdapterItems.add(AdapterItem.asFolder(folderInfo))
+                    mAdapterItems.add(AdapterItem.asFolder(folderInfo, listOf("classic", folderEntry.id),
+                        PrimeFolderLongPressHelper.getVisualOverrides(context, folderInfo)))
                     position++
 
                     if (prefs.folderApps.get()) {

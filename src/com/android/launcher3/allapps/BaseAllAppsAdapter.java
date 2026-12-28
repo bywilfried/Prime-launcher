@@ -49,6 +49,9 @@ import com.android.launcher3.model.data.AppInfo;
 import com.android.launcher3.model.data.FolderInfo;
 import com.android.launcher3.views.ActivityContext;
 
+import java.util.Arrays;
+import java.util.Objects;
+
 import app.lawnchair.preferences.PreferenceManager;
 import app.lawnchair.allapps.LawnchairAlphabeticalAppsList;
 import app.lawnchair.prime.drawer.PrimeDrawerTabsRepository;
@@ -138,6 +141,8 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
 
         // LC-Feature: Folder support in All Apps
         public FolderInfo folderInfo = new FolderInfo();
+        private Object folderIdentity;
+        private DrawerFolderSnapshot folderSnapshot;
 
         /**
          * Factory method for AppIcon AdapterItem
@@ -156,8 +161,17 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
         }
 
         public static AdapterItem asFolder(FolderInfo folderInfo) {
+            return asFolder(folderInfo, Arrays.asList("legacy", folderInfo.id,
+                    folderInfo.id < 0 ? Objects.toString(folderInfo.title, "") : null), null);
+        }
+
+        /** Identity is supplied by the projection, not by a transient FolderInfo database id. */
+        public static AdapterItem asFolder(FolderInfo folderInfo, Object identity,
+                @Nullable Object visualState) {
             AdapterItem item = new AdapterItem(VIEW_TYPE_FOLDER);
             item.folderInfo = folderInfo;
+            item.folderIdentity = identity;
+            item.folderSnapshot = DrawerFolderSnapshot.capture(folderInfo, visualState);
             return item;
         }
 
@@ -169,7 +183,11 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
          * Returns true if the items represent the same object
          */
         public boolean isSameAs(AdapterItem other) {
-            return (other.viewType == viewType) && (other.getClass() == getClass());
+            if (other.viewType != viewType || other.getClass() != getClass()) return false;
+            if (viewType == VIEW_TYPE_FOLDER) {
+                return folderIdentity != null && Objects.equals(folderIdentity, other.folderIdentity);
+            }
+            return true;
         }
 
         /**
@@ -177,9 +195,8 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
          * as well. Returning true will prevent redrawing of thee item.
          */
         public boolean isContentSame(AdapterItem other) {
-            if (viewType == VIEW_TYPE_FOLDER && folderInfo != null && other.folderInfo != null) {
-                return java.util.Objects.equals(folderInfo.title, other.folderInfo.title)
-                        && folderInfo.getContents().equals(other.folderInfo.getContents());
+            if (viewType == VIEW_TYPE_FOLDER) {
+                return folderSnapshot != null && folderSnapshot.equals(other.folderSnapshot);
             }
             return itemInfo == null && other.itemInfo == null;
         }
@@ -305,14 +322,10 @@ public abstract class BaseAllAppsAdapter<T extends Context & ActivityContext> ex
                 AdapterItem adapterItem = mApps.getAdapterItems().get(position);
                 BubbleTextView icon = (BubbleTextView) holder.itemView;
                 icon.reset();
-                // Work/Private contexts already imply the profile; skip redundant user badges.
-                // Keep badges on home, search, and personal icons (including clones).
+                // Retain profile identification in every drawer mode, including reused
+                // holders and category pages. The bitmap drawable owns the single badge.
+                icon.setSkipUserBadge(false);
                 PrivateProfileManager privateProfileManager = mApps.getPrivateProfileManager();
-                boolean skipUserBadge = !mApps.hasSearchResults()
-                        && (mApps.isWorkAppsList()
-                                || (privateProfileManager != null
-                                        && privateProfileManager.isPrivateSpaceItem(adapterItem)));
-                icon.setSkipUserBadge(skipUserBadge);
                 // Set the effective Prime shape before binding so the normal icon is drawn
                 // directly with the correct view-local mask on its first frame.
                 applyPrimeTabIconShape(icon);

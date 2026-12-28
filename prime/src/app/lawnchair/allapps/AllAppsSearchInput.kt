@@ -69,6 +69,8 @@ import app.lawnchair.theme.effectiveThemeVariant
 import app.lawnchair.theme.color.tokens.ColorTokens
 import app.lawnchair.ui.theme.LawnchairTheme
 import app.lawnchair.util.ProvideLifecycleState
+import com.android.launcher3.DeviceProfile
+import com.android.launcher3.DeviceProfile.OnDeviceProfileChangeListener
 import com.android.launcher3.Insettable
 import com.android.launcher3.InvariantDeviceProfile.OnIDPChangeListener
 import com.android.launcher3.LauncherState
@@ -90,6 +92,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     FrameLayout(context, attrs),
     Insettable,
     OnIDPChangeListener,
+    OnDeviceProfileChangeListener,
     SearchUiManager,
     SearchCallback<AdapterItem>,
     AllAppsStore.OnUpdateListener,
@@ -126,6 +129,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             categoryBackHandler?.invoke()
             true
         }
+        input.removeCallbacks(showKeyboardRunnable)
         // Preserve the global query visually when entering category detail.
         // Subsequent edits are routed to the detail callback, not the compact list.
         (context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager)
@@ -139,6 +143,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         categoryBackHandler = null
         input.setOnBackKeyListener(searchBarController)
         savedQuery = null
+        input.removeCallbacks(showKeyboardRunnable)
         input.clearFocus()
         if (input.text?.toString() != previous) input.setText(previous)
     }
@@ -165,6 +170,12 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
     private var initialPaddingLeft: Int = 0
     private var initialPaddingRight: Int = 0
+    private var paddingAnimator: ValueAnimator? = null
+    private val showKeyboardRunnable = Runnable {
+        if (input.isAttachedToWindow && input.isShown && input.hasFocus() && !input.isResetting) {
+            input.showKeyboard()
+        }
+    }
     private var hideSearchBar = false
 
     override fun onFinishInflate() {
@@ -296,7 +307,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                             searchAlgorithm?.doZeroStateSearch(this@AllAppsSearchInput)
                         }
                         input.requestFocus()
-                        input.showKeyboard()
+                        postShowKeyboard()
                     },
                     onStartIconClick = if (shouldShowIcons) {
                         {
@@ -366,9 +377,6 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             }
         })
 
-        val currentPaddingLeft = initialPaddingLeft
-        val currentPaddingRight = initialPaddingRight
-
         // Activate zero search on tap
         @SuppressLint("ClickableViewAccessibility")
         input.setOnTouchListener { _, event ->
@@ -398,12 +406,14 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                         }
                     }
                     setDirectFocus(false)
+                    postShowKeyboard()
                 }
 
                 setBackgroundVisibility(false, 0f)
                 animateHintVisibility(false)
-                animatePadding(currentPaddingLeft / 2, currentPaddingRight / 2)
+                animatePadding(initialPaddingLeft / 2, initialPaddingRight / 2)
             } else {
+                input.removeCallbacks(showKeyboardRunnable)
                 setBackgroundVisibility(true, 1f)
                 animateHintVisibility(false)
                 if (prefs.searchResulRecentSuggestion.get()) {
@@ -412,7 +422,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
                 }
 
                 if (input.text.isNullOrEmpty()) {
-                    animatePadding(currentPaddingLeft, currentPaddingRight)
+                    animatePadding(initialPaddingLeft, initialPaddingRight)
                 }
                 focusedResultTitle = ""
                 input.setHint("")
@@ -441,7 +451,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
                 val isEmpty = it.isNullOrEmpty()
                 if (isEmpty && !input.hasFocus()) {
-                    animatePadding(currentPaddingLeft, currentPaddingRight)
+                    animatePadding(initialPaddingLeft, initialPaddingRight)
                 }
                 queryEmpty = isEmpty
                 if (!isEmpty) updateDrawerTabsSearchVisibility(true)
@@ -456,13 +466,15 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
         }
     }
 
-    private fun setupPadding() {
-        launcher.deviceProfile.let { dp ->
-            val padding = dp.getAllAppsIconStartMargin(context)
-            initialPaddingLeft = padding
-            initialPaddingRight = padding
-            setPadding(padding, paddingTop, padding, paddingBottom)
-        }
+    private fun setupPadding(dp: DeviceProfile = launcher.deviceProfile) {
+        paddingAnimator?.cancel()
+        paddingAnimator = null
+        val padding = dp.getAllAppsIconStartMargin(context)
+        initialPaddingLeft = padding
+        initialPaddingRight = padding
+        val active = ::input.isInitialized && (input.hasFocus() || !input.text.isNullOrEmpty())
+        val effectivePadding = if (active) padding / 2 else padding
+        setPadding(effectivePadding, paddingTop, effectivePadding, paddingBottom)
     }
 
     private fun animateHintVisibility(visible: Boolean) {
@@ -485,10 +497,13 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     private fun animatePadding(newPaddingLeft: Int, newPaddingRight: Int) {
+        paddingAnimator?.cancel()
+        paddingAnimator = null
         val currentPaddingLeft = paddingLeft
         val currentPaddingRight = paddingRight
+        if (currentPaddingLeft == newPaddingLeft && currentPaddingRight == newPaddingRight) return
 
-        ValueAnimator.ofFloat(0f, 1f).apply {
+        paddingAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 300
             interpolator = FastOutSlowInInterpolator()
             addUpdateListener { animation ->
@@ -526,6 +541,8 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         launcher.deviceProfile.inv.addOnChangeListener(this)
+        launcher.addOnDeviceProfileChangeListener(this)
+        setupPadding()
         if (::appsView.isInitialized) {
             appsView.appsStore?.addUpdateListener(this)
         }
@@ -533,13 +550,17 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     override fun onDetachedFromWindow() {
-        super.onDetachedFromWindow()
+        input.removeCallbacks(showKeyboardRunnable)
+        paddingAnimator?.cancel()
+        paddingAnimator = null
         launcher.deviceProfile.inv.removeOnChangeListener(this)
+        launcher.removeOnDeviceProfileChangeListener(this)
         if (::appsView.isInitialized) {
             appsView.appsStore?.removeUpdateListener(this)
         }
         input.viewTreeObserver.removeOnGlobalLayoutListener(this)
         setDirectFocus(false)
+        super.onDetachedFromWindow()
     }
 
     override fun onAppsUpdated() {
@@ -570,6 +591,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     }
 
     override fun resetSearch() {
+        input.removeCallbacks(showKeyboardRunnable)
         if (inCategorySearch) {
             categoryBackHandler?.invoke()
             return
@@ -579,6 +601,13 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
 
     override fun setDirectFocus(directFocus: Boolean) {
         isDirectFocus = directFocus
+    }
+
+    // Let the editor acquire focus before asking the IME to bind to it. Coalesce
+    // repeated taps and do not reopen the keyboard on a detached or reset field.
+    private fun postShowKeyboard() {
+        input.removeCallbacks(showKeyboardRunnable)
+        input.post(showKeyboardRunnable)
     }
 
     override fun preDispatchKeyEvent(event: KeyEvent) {
@@ -592,7 +621,7 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
             if (isKeyNotWhitespace) {
                 val gotKey = TextKeyListener.getInstance().onKeyDown(input, searchQueryBuilder, event.keyCode, event)
                 if (gotKey && searchQueryBuilder.isNotEmpty()) {
-                    searchBarController.focusSearchField()
+                    if (input.requestFocus()) postShowKeyboard()
                 }
             }
         }
@@ -688,6 +717,11 @@ class AllAppsSearchInput(context: Context, attrs: AttributeSet?) :
     private fun updateBgAlpha() {
         val fraction = bgAlphaAnimator.animatedFraction
         bgAlphaState = Utilities.mapRange(fraction, 0f, bgAlpha)
+    }
+
+    override fun onDeviceProfileChanged(dp: DeviceProfile) {
+        setupPadding(dp)
+        requestLayout()
     }
 
     override fun onIdpChanged(modelPropertiesChanged: Boolean) {
