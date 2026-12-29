@@ -22,7 +22,7 @@
 
 [Explore the source](https://github.com/bywilfried/Prime-launcher/tree/main) · [Releases](https://github.com/bywilfried/Prime-launcher/releases) · [Report an issue](https://github.com/bywilfried/Prime-launcher/issues) · [☕ Support development](https://buymeacoffee.com/bywilfried)
 
-[Other apps](https://apps.bywilfried.fr)
+[Verify APK](#apk-signature-verification) · [Privacy policy](docs/PRIVACY.md) · [Other apps](https://apps.bywilfried.fr)
 
 </div>
 
@@ -100,23 +100,25 @@ Development builds may contain experimental changes. Screenshots and feature des
 
 The shared version is defined in [`version.properties`](version.properties). Release builds display `vX.Y.Z`; development builds display `vX.Y.Z-dev buildNNNN`, using the GitHub Actions run number (at least four digits). The public version only changes when deliberately updated in that file. For local development, set `-PprimeBuildNumber=NNNN` to override the build number. Increase the numeric `VERSION_CODE` when releasing a new public version.
 
-## Verify an APK
+## APK signature verification
 
-To verify that an APK is signed with the expected certificate, compare its **SHA-256 signing certificate fingerprint** with the fingerprint published by the project.
+**Official release package:** `com.bywilfried.prime`
 
-**SHA-256 signing certificate fingerprint (provided release APK):**
+**SHA-256 signing certificate fingerprint:**
 
 ```text
 14:B0:D1:4C:A4:D8:85:DB:55:35:6D:E0:BD:D9:E1:72:91:58:CB:4C:48:B8:F3:7C:BA:2B:FA:D5:D0:E6:A8:0B
 ```
 
-This fingerprint was extracted from the signing certificate embedded in a supplied Prime Launcher release APK. Compare it with your downloaded APK before installation. The certificate fingerprint alone does not verify the APK's full contents.
-
-You can inspect an APK locally using Android SDK Build Tools:
+With the Android SDK Build Tools installed, check the signature of your downloaded APK (replace the example filename with its actual local filename):
 
 ```bash
-apksigner verify --print-certs Prime-Launcher-release.apk
+apksigner verify --verbose --print-certs "app.apk"
 ```
+
+Verify that the command succeeds and that the SHA-256 certificate digest matches the expected value above. The signing certificate fingerprint remains the same while the same signing key is used; the SHA-256 checksum of the APK file itself generally changes with each build. This fingerprint is for the official release package, not the F-Droid repository signing certificate. Debug builds may have different signing keys.
+
+Reference: [Published F-Droid catalogue manifest](https://github.com/bywilfried/fdroid-repo/blob/netlify/fdroid/repo/catalog-manifest.json) (v1.2.0).
 
 ## Open-source foundations and credits
 
