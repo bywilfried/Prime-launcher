@@ -8,10 +8,21 @@
 
 **An open-source Android launcher built for personalisation, control, and a home screen that feels like yours.**
 
+</div>
+
+<div align="center">
+
 [![Latest release](https://img.shields.io/github/v/release/bywilfried/Prime-launcher?label=Latest%20release)](https://github.com/bywilfried/Prime-launcher/releases/latest)
 [![Download APK](https://img.shields.io/badge/Download-APK-blue)](https://github.com/bywilfried/Prime-launcher/releases/latest)
+![Android 8.0+ (API 26)](https://img.shields.io/badge/Android-8.0%2B-3ddc84)
+[![License](https://img.shields.io/badge/License-Apache--2.0-blue)](LICENSE.txt)
+
+[![Add to Obtainium](https://img.shields.io/badge/Obtainium-Add%20app-3949ab)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/bywilfried/Prime-launcher)
+[![Add F-Droid / Neo Store repository](https://img.shields.io/badge/F--Droid%20%2F%20Neo%20Store-Add%20repository-287b45)](https://fdroid.link/#https://bywilfried-fdroid.netlify.app/fdroid/repo?fingerprint=45856715E3E255BF1C2347FD9AE9C6E660208785635F514634787F944B843C1F)
 
 [Explore the source](https://github.com/bywilfried/Prime-launcher/tree/main) · [Releases](https://github.com/bywilfried/Prime-launcher/releases) · [Report an issue](https://github.com/bywilfried/Prime-launcher/issues) · [☕ Support development](https://buymeacoffee.com/bywilfried)
+
+[Other apps](https://apps.bywilfried.fr)
 
 </div>
 
@@ -83,13 +94,9 @@ Prime Launcher is actively developed. Debug builds and diagnostic log export hel
 
 The official Prime Launcher logo is preserved as an editable vector at [`docs/prime/prime-logo.svg`](docs/prime/prime-logo.svg). It features the original roof-and-P motif, including its four square windows, on a dark blue One UI-style background.
 
-## Get Prime Launcher
+## Versioning
 
-Browse [GitHub Releases](https://github.com/bywilfried/Prime-launcher/releases) for published builds. The [main branch](https://github.com/bywilfried/Prime-launcher/tree/main) contains the current Prime Launcher source code.
-
-Check GitHub Releases for the latest published version; development builds may contain experimental changes. Screenshots and feature descriptions may reflect the current development branch.
-
-### Versioning
+Development builds may contain experimental changes. Screenshots and feature descriptions may reflect the current development branch.
 
 The shared version is defined in [`version.properties`](version.properties). Release builds display `vX.Y.Z`; development builds display `vX.Y.Z-dev buildNNNN`, using the GitHub Actions run number (at least four digits). The public version only changes when deliberately updated in that file. For local development, set `-PprimeBuildNumber=NNNN` to override the build number. Increase the numeric `VERSION_CODE` when releasing a new public version.
 
@@ -118,7 +125,3 @@ Prime Launcher is an independent fork built on the work of [Launcher3 (AOSP)](ht
 Third-party licences and acknowledgements remain available in the source tree and in **Settings → About → Third-party licences**.
 
 Prime Launcher is not an official Lawnchair or Google product.
-
-## Contributing and feedback
-
-Found a bug or have an idea? [Open an issue](https://github.com/bywilfried/Prime-launcher/issues) to share feedback or discuss an improvement.
