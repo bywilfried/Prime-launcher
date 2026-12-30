@@ -539,12 +539,6 @@ object PrimeSearchOverlay {
             }
             val columns = PrimeSearchResultPreferences.appsPerRow(launcher, preferenceSurface)
             val maxCount = columns * PrimeSearchResultPreferences.zeroStateRows(launcher, preferenceSurface)
-            val usableWidth = (if (floating) {
-                (launcher.resources.displayMetrics.widthPixels - (24 * density).toInt())
-                    .coerceAtMost((600 * density).toInt())
-            } else launcher.resources.displayMetrics.widthPixels) - inset * 2
-            val cellWidth = (usableWidth / columns)
-                .coerceAtLeast(1)
             // Always allocate the configured number of rows, even if a tab
             // has fewer apps (or none). This keeps the overlay height stable
             // while switching between Fréquentes, Récentes and Nouvelles.
@@ -568,7 +562,7 @@ object PrimeSearchOverlay {
             val displayedApps = ranked.take(maxCount)
             repeat(rows) { rowIndex ->
                 val apps = displayedApps.drop(rowIndex * columns).take(columns)
-                val row = LinearLayout(launcher).apply {
+                val row = PrimeSearchAppRow(launcher, columns).apply {
                     gravity = Gravity.CENTER_HORIZONTAL
                     minimumHeight = rowHeight
                 }
@@ -636,7 +630,7 @@ object PrimeSearchOverlay {
                     cell.addView(title, LinearLayout.LayoutParams(-1, titleHeight).apply {
                         topMargin = iconLabelGap
                     })
-                    row.addView(cell, LinearLayout.LayoutParams(cellWidth, rowHeight))
+                    row.addView(cell, LinearLayout.LayoutParams(-2, rowHeight))
                 }
             }
             zeroState.requestLayout()
@@ -1156,30 +1150,6 @@ object PrimeSearchOverlay {
             addView(detailReduce, LinearLayout.LayoutParams(-1, -2))
         }
         container.addView(detailPage, LinearLayout.LayoutParams(-1, 0, 1f))
-        // The expanded page has different horizontal insets from the compact card.
-        // Resize both app cells and their nested icon views to its real width.
-        // Restore the original compact geometry when returning.
-        fun sizeDetailAppGrid(card: LinearLayout, cellWidthPx: Int) {
-            for (rowIndex in 0 until card.childCount) {
-                val row = card.getChildAt(rowIndex) as? LinearLayout ?: continue
-                if (row.orientation != LinearLayout.HORIZONTAL) continue
-                for (cellIndex in 0 until row.childCount) {
-                    val cell = row.getChildAt(cellIndex) as? LinearLayout ?: continue
-                    val params = cell.layoutParams as? LinearLayout.LayoutParams ?: continue
-                    if (params.width != cellWidthPx) {
-                        params.width = cellWidthPx
-                        cell.layoutParams = params
-                    }
-                    val icon = cell.getChildAt(0) ?: continue
-                    val iconParams = icon.layoutParams as? LinearLayout.LayoutParams ?: continue
-                    if (iconParams.width != cellWidthPx) {
-                        iconParams.width = cellWidthPx
-                        icon.layoutParams = iconParams
-                    }
-                }
-            }
-        }
-        var compactAppCellWidth = 0
         var detailSessionId = 0L
         var detailSearchQuery = ""
         fun finishCloseDetail() {
@@ -1216,7 +1186,6 @@ object PrimeSearchOverlay {
             detailSearchTask = null
             detailSearchCategory = null
             detailSearchAlgorithm = null
-            compactAppCellWidth = 0
             detailCard = null
             detailParent = null
             detailOpen = false
@@ -1342,20 +1311,6 @@ object PrimeSearchOverlay {
             }
             detailHeading.visibility = if (heading != null) View.VISIBLE else View.GONE
             detailContent.addView(card, LinearLayout.LayoutParams(-1, -2))
-            if (category == PrimeSearchResultPreferences.Category.APPS) {
-                val firstRow = (0 until card.childCount).map { card.getChildAt(it) }
-                    .filterIsInstance<LinearLayout>()
-                    .firstOrNull { it.orientation == LinearLayout.HORIZONTAL && it.childCount > 0 }
-                compactAppCellWidth = firstRow?.getChildAt(0)?.layoutParams?.width ?: 0
-                detailContent.post {
-                    if (detailOpen && !detailClosing && detailCard === card &&
-                        detailOriginalChildren.any { it.parent === card } && card.width > 0) {
-                        val available = (card.width - card.paddingLeft - card.paddingRight).coerceAtLeast(1)
-                        val columns = PrimeSearchResultPreferences.appResultsColumns(launcher, preferenceSurface)
-                        sizeDetailAppGrid(card, (available / columns).coerceAtLeast(1))
-                    }
-                }
-            }
             originalDetailQuery = input.text.toString()
             // Opening shows the original category exactly as it appeared.
             // Editing the query starts an independent search instead of filtering it.
@@ -1864,23 +1819,8 @@ object PrimeSearchOverlay {
                 val columns = PrimeSearchResultPreferences.appResultsColumns(launcher, preferenceSurface)
                 val maxAppTiles = columns * PrimeSearchResultPreferences.appResultsRows(launcher, preferenceSurface)
                 var displayedAppTiles = 0
-                // Each row is centered independently. Fixed-width cells keep
-                // identical spacing whether the row has 1, 2 or 6 apps.
-                val gridWidth = (if (floating) {
-                    (launcher.resources.displayMetrics.widthPixels - (24 * density).toInt())
-                        .coerceAtMost((600 * density).toInt())
-                } else launcher.resources.displayMetrics.widthPixels) - inset * 2
-                // START/END align against the card's actual content area, not the
-                // wider overlay width. The results container adds 4dp on each side
-                // and the app card adds another 6dp on each side.
-                // Preserve the existing centered geometry unchanged.
+                // Measure cells against the actual row width in every presentation.
                 val appAlignment = PrimeSearchResultPreferences.appResultsAlignment(launcher, preferenceSurface)
-                val alignedGridWidth = if (appAlignment == PrimeSearchResultPreferences.AppResultsAlignment.CENTER) {
-                    gridWidth
-                } else {
-                    gridWidth - (20 * density).toInt()
-                }
-                val cellWidth = (alignedGridWidth / columns).coerceAtLeast(1)
                 // Match the zero-state Prime Search icon and label settings.
                 // This is local to the Prime overlay; drawer search is untouched.
                 val searchLabelLines = if (PrimeSearchResultPreferences.twoLineAppLabels(launcher, preferenceSurface)) 2 else 1
@@ -2078,8 +2018,7 @@ object PrimeSearchOverlay {
                     if (isAppIcon) {
                         displayedAppTiles++
                         if (appRow == null || appsInRow == columns) {
-                            appRow = LinearLayout(launcher).apply {
-                                orientation = LinearLayout.HORIZONTAL
+                            appRow = PrimeSearchAppRow(launcher, columns).apply {
                                 gravity = when (appAlignment) {
                                     PrimeSearchResultPreferences.AppResultsAlignment.CENTER -> Gravity.CENTER_HORIZONTAL
                                     PrimeSearchResultPreferences.AppResultsAlignment.LEFT -> Gravity.START
@@ -2100,7 +2039,7 @@ object PrimeSearchOverlay {
                     val resultView = view as? SearchResultView ?: return@forEach
                     if (isAppIcon) {
                         parent.addView(view, LinearLayout.LayoutParams(
-                            cellWidth, searchRowHeight,
+                            -2, searchRowHeight,
                         ))
                         appsInRow++
                     } else {
@@ -2427,7 +2366,7 @@ object PrimeSearchOverlay {
                                 gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                                 setPadding(0, searchCellTopPadding, 0, searchRowBottomPadding)
                             }
-                            cell.addView(icon, LinearLayout.LayoutParams(cellWidth, iconViewHeight))
+                            cell.addView(icon, LinearLayout.LayoutParams(-1, iconViewHeight))
                             val title = TextView(launcher).apply {
                                 text = appTitle
                                 textSize = 11f
@@ -2459,7 +2398,7 @@ object PrimeSearchOverlay {
                             }
                             cell.setOnClickListener { icon.performClick() }
                             title.setOnClickListener { icon.performClick() }
-                            parent.addView(cell, LinearLayout.LayoutParams(cellWidth, searchRowHeight))
+                            parent.addView(cell, LinearLayout.LayoutParams(-2, searchRowHeight))
                             enableNativeAppGestures(launcher, dialog, icon) {
                                 appTouchInProgress = it
                             }
@@ -2677,8 +2616,7 @@ object PrimeSearchOverlay {
                                 ?: return@forEach
                             val parent = if (isApp) {
                                 if (appRow == null || appsInRow == columns) {
-                                    appRow = LinearLayout(launcher).apply {
-                                        orientation = LinearLayout.HORIZONTAL
+                                    appRow = PrimeSearchAppRow(launcher, columns).apply {
                                         gravity = when (PrimeSearchResultPreferences.appResultsAlignment(launcher, preferenceSurface)) {
                                             PrimeSearchResultPreferences.AppResultsAlignment.CENTER -> Gravity.CENTER_HORIZONTAL
                                             PrimeSearchResultPreferences.AppResultsAlignment.LEFT -> Gravity.START
@@ -2693,8 +2631,7 @@ object PrimeSearchOverlay {
                             val view = inflater.inflate(layout, parent, false)
                             val resultView = view as? SearchResultView ?: return@forEach
                             if (isApp) {
-                                val width = ((card.width - card.paddingLeft - card.paddingRight) / columns).coerceAtLeast(1)
-                                parent.addView(view, LinearLayout.LayoutParams(width, -2))
+                                parent.addView(view, LinearLayout.LayoutParams(-2, -2))
                                 appsInRow++
                             } else parent.addView(view)
                             item.setRippleEffect(view)
@@ -2714,8 +2651,6 @@ object PrimeSearchOverlay {
                                 val row = parent as LinearLayout
                                 val position = row.indexOfChild(icon)
                                 row.removeView(icon)
-                                val cellWidth = ((card.width - card.paddingLeft - card.paddingRight) /
-                                    columns).coerceAtLeast(1)
                                 val cell = LinearLayout(launcher).apply {
                                     orientation = LinearLayout.VERTICAL
                                     gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
@@ -2737,7 +2672,7 @@ object PrimeSearchOverlay {
                                         false
                                     }
                                 }
-                                cell.addView(icon, LinearLayout.LayoutParams(cellWidth, iconViewHeight))
+                                cell.addView(icon, LinearLayout.LayoutParams(-1, iconViewHeight))
                                 val title = TextView(launcher).apply {
                                     text = label
                                     textSize = 11f
@@ -2752,7 +2687,7 @@ object PrimeSearchOverlay {
                                 cell.addView(title, LinearLayout.LayoutParams(-1, searchLabelHeight).apply {
                                     topMargin = searchIconLabelGap
                                 })
-                                row.addView(cell, position, LinearLayout.LayoutParams(cellWidth, searchRowHeight))
+                                row.addView(cell, position, LinearLayout.LayoutParams(-2, searchRowHeight))
                                 enableNativeAppGestures(launcher, dialog, icon) { appTouchInProgress = it }
                             } else if (isApp && view is com.android.launcher3.BubbleTextView) {
                                 enableNativeAppGestures(launcher, dialog, view) { appTouchInProgress = it }
