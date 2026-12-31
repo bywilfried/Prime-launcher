@@ -1332,4 +1332,8 @@
     <string name="settings_pick_a_page">Pick a setting from the menu</string>
     <string name="more_options">More options</string>
     <string name="back">Back</string>
+    <string name="prime_dynamic_clock_title">Dynamic clock icons</string>
+    <string name="prime_dynamic_clock_off">Disabled</string>
+    <string name="prime_dynamic_clock_minutes">Hours and minutes</string>
+    <string name="prime_dynamic_clock_seconds">Hours, minutes and seconds</string>
 </resources>

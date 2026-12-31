@@ -11,7 +11,6 @@ import android.content.Intent.ACTION_PACKAGE_CHANGED
 import android.content.Intent.ACTION_PACKAGE_REMOVED
 import android.content.Intent.ACTION_TIMEZONE_CHANGED
 import android.content.Intent.ACTION_TIME_CHANGED
-import android.content.Intent.ACTION_TIME_TICK
 import android.content.IntentFilter
 import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
@@ -68,6 +67,7 @@ class LawnchairIconProvider @Inject constructor(
 
     private val iconPackProvider = IconPackProvider.INSTANCE.get(context)
     private val overrideRepo = IconOverrideRepository.INSTANCE.get(context)
+    private val nativeClockProvider = NativeClockIconProvider(context)
 
     private val iconPack
         get() = iconPackProvider.getIconPack(iconPackPref.get())?.apply { loadBlocking() }
@@ -143,6 +143,23 @@ class LawnchairIconProvider @Inject constructor(
         }
     }
 
+    private fun getNativeIcon(
+        info: PackageItemInfo,
+        appInfo: ApplicationInfo,
+        component: ComponentName?,
+        dpi: Int,
+    ): Drawable {
+        val mode = prefs.dynamicClockMode.get()
+        nativeClockProvider.load(component, info as? ActivityInfo, appInfo, dpi, mode)?.let { return it }
+        // The configured system clock is supported by upstream package-level metadata.
+        // Respect Prime's mode instead of allowing the superclass to animate it unconditionally.
+        if (appInfo.packageName == mClock?.packageName) {
+            ClockDrawableWrapper.forPackage(context, appInfo.packageName, dpi, mode)?.let { return it }
+            return loadPackageIconWithFallback(info, appInfo, dpi)
+        }
+        return super.getIcon(info, appInfo, dpi)
+    }
+
     override fun getIcon(
         info: PackageItemInfo,
         appInfo: ApplicationInfo,
@@ -168,19 +185,19 @@ class LawnchairIconProvider @Inject constructor(
             iconEntry.resolveDynamicCalendar(getDay())
         } else iconEntry
         val iconPackIcon = iconPackEntry?.let { iconPackProvider.getDrawable(it, iconDpi, user) }
-        val base = iconPackIcon ?: super.getIcon(info, appInfo, iconDpi)
+        val base = iconPackIcon ?: getNativeIcon(info, appInfo, componentName, iconDpi)
         // Explicit surface requests must not depend on the workspace switch.
         // The shared cache keeps its original workspace policy.
         if (surfaceTheme == false || (surfaceTheme == null && !themedIconsEnabled)) return base
 
         // Obtain the system icon only when we need its monochrome or dynamic layer.
-        val systemIcon = if (iconPackIcon != null) super.getIcon(info, appInfo, iconDpi) else base
+        val systemIcon = if (iconPackIcon != null) getNativeIcon(info, appInfo, componentName, iconDpi) else base
         // Preserve the clock's extender/animation on Android versions supporting it.
-        if (base is ClockDrawableWrapper && (surfaceTheme == null ||
-                (Utilities.ATLEAST_T && base.monochrome != null))) return base
+        if (base is ClockDrawableWrapper && (surfaceTheme == null || base.monochrome != null)) return base
 
         val isCalendar = packageName == mCalendar?.packageName || iconEntry?.type == IconType.Calendar
-        val isClock = packageName == mClock?.packageName ||
+        val isClock = base is ClockDrawableWrapper || systemIcon is ClockDrawableWrapper ||
+            packageName == mClock?.packageName ||
             iconEntry?.let { iconPackProvider.getClockMetadata(it) } != null
         val nativeMono = runCatching {
             when {
@@ -257,6 +274,7 @@ class LawnchairIconProvider @Inject constructor(
             "tip=${themedIconSourcePref.get()}," +
             "ti=${prefs.themedIcons.get()}," +
             "dti=${prefs.drawerThemedIcons.get()}," +
+            "native-clock-v1=${prefs.dynamicClockMode.get()}," +
             "fm=${prefs.forceIconMonochrome.get()}," +
             "mono-v2=${prefs.prioritizeThemedIconPack.get()}:" +
             (if (anyThemedSurface) runCatching { ThemedIconDrawable.getColors(context).joinToString(",") }.getOrDefault("") else "") + "," +
@@ -397,7 +415,6 @@ class LawnchairIconProvider @Inject constructor(
 
         init {
             val filter = IntentFilter(ACTION_TIMEZONE_CHANGED)
-            filter.addAction(ACTION_TIME_TICK)
             filter.addAction(ACTION_TIME_CHANGED)
             filter.addAction(ACTION_DATE_CHANGED)
             context.registerReceiver(this, filter, null, handler)
@@ -405,18 +422,9 @@ class LawnchairIconProvider @Inject constructor(
 
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
-                ACTION_TIMEZONE_CHANGED, ACTION_TIME_CHANGED, ACTION_TIME_TICK -> {
-                    context.getSystemService<UserManager>()?.userProfiles?.forEach { user ->
-                        iconPack.getClocks().forEach { componentName ->
-                            callback.onAppIconChanged(
-                                componentName.packageName,
-                                user,
-                            )
-                        }
-                    }
-                }
-
-                ACTION_DATE_CHANGED -> {
+                // Clock drawables read the current local time themselves. Only calendars
+                // need an icon-cache refresh when the date or time zone changes.
+                ACTION_TIMEZONE_CHANGED, ACTION_TIME_CHANGED, ACTION_DATE_CHANGED -> {
                     context.getSystemService<UserManager>()?.userProfiles?.forEach { user ->
                         iconPack.getCalendars().forEach { componentName ->
                             callback.onAppIconChanged(componentName.packageName, user)

@@ -36,29 +36,34 @@ object ThemedIconCompat {
         val iconIds = intArrayOf(activityInfo.icon, activityInfo.applicationInfo.icon)
         for (id in iconIds.distinct()) {
             if (id == 0) continue
-            try {
-                resources.getXml(id).use { parser ->
-                    while (parser.eventType != XmlPullParser.START_TAG &&
-                        parser.eventType != XmlPullParser.END_DOCUMENT
-                    ) parser.next()
-                    if (parser.name != "adaptive-icon") return@use
-                    val outerDepth = parser.depth
-                    while (parser.next() != XmlPullParser.END_DOCUMENT) {
-                        if (parser.eventType == XmlPullParser.END_TAG && parser.depth <= outerDepth) break
-                        if (parser.eventType == XmlPullParser.START_TAG &&
-                            parser.depth == outerDepth + 1 && parser.name == "monochrome"
-                        ) {
-                            // Reference and inline vector/shape XML are both valid.
-                            parseMonochrome(resources, parser)?.let { return it }
-                            break
-                        }
+            getThemedIcon(resources, id)?.let { return it }
+        }
+        return null
+    }
+
+    /** Also used by native clock metadata, whose adaptive resource differs from the static icon. */
+    @SuppressLint("UseCompatLoadingForDrawables")
+    fun getThemedIcon(resources: Resources, id: Int): Drawable? {
+        try {
+            resources.getXml(id).use { parser ->
+                while (parser.eventType != XmlPullParser.START_TAG &&
+                    parser.eventType != XmlPullParser.END_DOCUMENT
+                ) parser.next()
+                if (parser.name != "adaptive-icon") return@use
+                val outerDepth = parser.depth
+                while (parser.next() != XmlPullParser.END_DOCUMENT) {
+                    if (parser.eventType == XmlPullParser.END_TAG && parser.depth <= outerDepth) break
+                    if (parser.eventType == XmlPullParser.START_TAG &&
+                        parser.depth == outerDepth + 1 && parser.name == "monochrome"
+                    ) {
+                        return parseMonochrome(resources, parser)
                     }
                 }
-            } catch (_: Resources.NotFoundException) {
-                // Bitmap and missing resources have no XML monochrome layer.
-            } catch (e: Exception) {
-                Log.d(TAG, "No usable monochrome layer for ${activityInfo.packageName}: ${e.javaClass.simpleName}")
             }
+        } catch (_: Resources.NotFoundException) {
+            // Bitmap and missing resources have no XML monochrome layer.
+        } catch (e: Exception) {
+            Log.d(TAG, "No usable monochrome layer: ${e.javaClass.simpleName}")
         }
         return null
     }

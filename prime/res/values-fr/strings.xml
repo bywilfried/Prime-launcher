@@ -940,4 +940,8 @@
     <string name="prime_glass_reflections">Reflets</string>
     <string name="prime_glass_rim">Intensité des bordures lumineuses</string>
     <string name="prime_glass_depth">Effet de profondeur</string>
+    <string name="prime_dynamic_clock_title">Icônes d’horloge dynamiques</string>
+    <string name="prime_dynamic_clock_off">Désactivées</string>
+    <string name="prime_dynamic_clock_minutes">Heures et minutes</string>
+    <string name="prime_dynamic_clock_seconds">Heures, minutes et secondes</string>
 </resources>

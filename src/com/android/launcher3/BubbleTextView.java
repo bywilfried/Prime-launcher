@@ -224,6 +224,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                     + "|" + prefs.getDrawerThemedIcons().get()
                     + "|" + prefs.getPrioritizeThemedIconPack().get()
                     + "|" + prefs.getForceIconMonochrome().get()
+                    + "|" + prefs.getDynamicClockMode().get()
                     + (useTheme
                             ? "|" + java.util.Arrays.toString(
                                     com.android.launcher3.icons.mono.ThemedIconDrawable.getColors(context))
@@ -1191,7 +1192,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     public void onVisibilityAggregated(boolean isVisible) {
         super.onVisibilityAggregated(isVisible);
         if (mIcon != null) {
-            mIcon.setVisible(isVisible, false);
+            mIcon.setVisible(isVisible && mIsIconVisible, false);
         }
     }
 
@@ -1923,7 +1924,7 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                         + " sourceBitmapId=" + (item == null ? "none"
                                 : System.identityHashCode(item.bitmap.icon)));
         if (mIcon != null) {
-            mIcon.setVisible(getWindowVisibility() == VISIBLE && isShown(), false);
+            mIcon.setVisible(mIsIconVisible && getWindowVisibility() == VISIBLE && isShown(), false);
             mIcon.setHoverScaleEnabledForDisplay(mDisplay != DISPLAY_TASKBAR);
         }
     }
@@ -1931,6 +1932,9 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
     @Override
     public void setIconVisible(boolean visible) {
         mIsIconVisible = visible;
+        if (mIcon != null) {
+            mIcon.setVisible(visible && getWindowVisibility() == VISIBLE && isShown(), false);
+        }
         if (!mIsIconVisible) {
             resetIconScale();
         }

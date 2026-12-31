@@ -70,6 +70,8 @@ class PreferenceManager @Inject constructor(
         Unit
     }
 
+    // 0 = fixed icon, 1 = hours/minutes, 2 = hours/minutes/seconds.
+    val dynamicClockMode = IntPref("prime_dynamic_clock_mode", 2, reloadIcons)
     val iconPackPackage = StringPref("pref_iconPackPackage", "", reloadIcons)
     val themedIconPackPackage = StringPref("pref_themedIconPackPackage", "", reloadIcons)
     val prioritizeThemedIconPack = BoolPref("prime_prioritize_themed_icon_pack", false, reloadIcons)

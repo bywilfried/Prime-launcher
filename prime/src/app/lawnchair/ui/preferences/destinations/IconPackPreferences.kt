@@ -131,6 +131,7 @@ fun IconPackPreferences(
     val tintIconpack = prefs.tintIconPackBackgrounds.getAdapter()
     val forceMonochromeAdapter = prefs.forceIconMonochrome.getAdapter()
     val themedPriorityAdapter = prefs.prioritizeThemedIconPack.getAdapter()
+    val clockModeAdapter = prefs.dynamicClockMode.getAdapter()
 
     PreferenceLayout(
         label = stringResource(id = R.string.icon_style_label),
@@ -222,6 +223,17 @@ fun IconPackPreferences(
                                 adapter = iconPackAdapter,
                                 false,
                             )
+                            PreferenceGroup {
+                                ListPreference(
+                                    adapter = clockModeAdapter,
+                                    label = stringResource(R.string.prime_dynamic_clock_title),
+                                    entries = listOf(
+                                        ListPreferenceEntry(0) { stringResource(R.string.prime_dynamic_clock_off) },
+                                        ListPreferenceEntry(1) { stringResource(R.string.prime_dynamic_clock_minutes) },
+                                        ListPreferenceEntry(2) { stringResource(R.string.prime_dynamic_clock_seconds) },
+                                    ),
+                                )
+                            }
                         }
 
                         1 -> {

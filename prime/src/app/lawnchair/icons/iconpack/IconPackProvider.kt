@@ -2,6 +2,9 @@ package app.lawnchair.icons.iconpack
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Process
@@ -10,6 +13,7 @@ import app.lawnchair.icons.ClockMetadata
 import app.lawnchair.icons.CustomAdaptiveIconDrawable
 import app.lawnchair.icons.picker.IconEntry
 import app.lawnchair.icons.shouldTransparentBGIcons
+import app.lawnchair.preferences.PreferenceManager
 import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppComponent
 import com.android.launcher3.dagger.LauncherAppSingleton
@@ -55,23 +59,19 @@ class IconPackProvider @Inject constructor(
         val clockMetadata =
             if (user == Process.myUserHandle()) iconPack.getClock(iconEntry) else null
         try {
-            if (clockMetadata != null) {
-                val clockDrawable: ClockDrawableWrapper =
-                    ClockDrawableWrapper.forMeta(Build.VERSION.SDK_INT, clockMetadata) {
-                        drawable
-                    }
-
-                return if (context.shouldTransparentBGIcons()) {
-                    clockDrawable.foreground
-                } else {
-                    CustomAdaptiveIconDrawable(
-                        clockDrawable.background,
-                        clockDrawable.foreground,
-                    )
-                }
+            val mode = PreferenceManager.getInstance(context).dynamicClockMode.get()
+            if (clockMetadata != null && mode != ClockDrawableWrapper.MODE_OFF) {
+                val artwork = if (context.shouldTransparentBGIcons() && drawable is AdaptiveIconDrawable) {
+                    CustomAdaptiveIconDrawable(ColorDrawable(Color.TRANSPARENT), drawable.foreground)
+                } else drawable
+                val clockDrawable = ClockDrawableWrapper.forMeta(
+                    Build.VERSION.SDK_INT, clockMetadata, { artwork }, mode,
+                )
+                // Do not unwrap the Extender: it is what animates the cached bitmap.
+                if (clockDrawable != null) return clockDrawable
             }
-        } catch (t: Throwable) {
-            // Ignore
+        } catch (_: RuntimeException) {
+            // Malformed third-party clock artwork falls back to its ordinary drawable.
         }
 
         return drawable
