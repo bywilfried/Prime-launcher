@@ -114,39 +114,6 @@ class LawnchairShortcutActivity : ComponentActivity() {
         }
     }
 
-    /**
-     * Preserve an app-provided adaptive shortcut icon when Android exposes one.
-     * Other shortcut drawables keep the existing Prime rendering path.
-     */
-    private fun nativeAdaptiveShortcutIcon(
-        context: Context,
-        config: GestureHandlerConfig,
-    ): android.graphics.drawable.AdaptiveIconDrawable? {
-        val openApp = config as? GestureHandlerConfig.OpenApp ?: return null
-        val target = openApp.target as?
-            app.lawnchair.gestures.handlers.OpenAppTarget.Shortcut ?: return null
-        val launcherApps = context.getSystemService(android.content.pm.LauncherApps::class.java)
-            ?: return null
-        return runCatching {
-            val info = launcherApps.getShortcuts(
-                android.content.pm.LauncherApps.ShortcutQuery().apply {
-                    setPackage(target.packageName)
-                    setShortcutIds(listOf(target.id))
-                    setQueryFlags(
-                        android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC or
-                            android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
-                            android.content.pm.LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED,
-                    )
-                },
-                target.user,
-            )?.firstOrNull() ?: return@runCatching null
-            launcherApps.getShortcutIconDrawable(
-                info,
-                context.resources.displayMetrics.densityDpi,
-            ) as? android.graphics.drawable.AdaptiveIconDrawable
-        }.getOrNull()
-    }
-
     private fun isAppShortcutAction(config: GestureHandlerConfig): Boolean =
         config is GestureHandlerConfig.OpenApp &&
             config.target is app.lawnchair.gestures.handlers.OpenAppTarget.Shortcut
@@ -221,24 +188,25 @@ class LawnchairShortcutActivity : ComponentActivity() {
                     user = Process.myUserHandle()
                 }
                 LauncherIcons.obtain(appContext).use { icons ->
-                    val glyph = config.getIcon(appContext).loadDrawable(appContext)
-                    if (glyph != null) {
-                        val adaptive = nativeAdaptiveShortcutIcon(appContext, config)
-                            ?: android.graphics.drawable.AdaptiveIconDrawable(
+                    val shape = PreferenceManager2.getInstance(appContext).iconShape.firstCached()
+                    val rendered = PrimeActionShortcutIcon.render(appContext, config, info.user, shape)
+                    if (rendered != null) {
+                        info.bitmap = rendered
+                    } else {
+                        val glyph = config.getIcon(appContext).loadDrawable(appContext)
+                        if (glyph != null) {
+                            val adaptive = android.graphics.drawable.AdaptiveIconDrawable(
                                 android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE),
                                 android.graphics.drawable.InsetDrawable(glyph, iconInsetFor(config)),
                             )
-                        // Only Prime-generated action shortcuts use icon-shape
-                        // foreground fitting. Never modify AppWidgetHostView or
-                        // third-party RemoteViews, even for 1x1 widgets.
-                        val shape = PreferenceManager2.getInstance(appContext)
-                            .iconShape.firstCached()
-                        info.bitmap = if (shape != null) {
-                            icons.createPrimeIconBitmap(adaptive, info.user, shape)
-                        } else {
-                            icons.createBadgedIconBitmap(
-                                adaptive, BaseIconFactory.IconOptions(),
-                            )
+                            // Only Prime-generated actions use this icon path.
+                            info.bitmap = if (shape != null) {
+                                icons.createPrimeIconBitmap(adaptive, info.user, shape)
+                            } else {
+                                icons.createBadgedIconBitmap(
+                                    adaptive, BaseIconFactory.IconOptions(),
+                                )
+                            }
                         }
                     }
                 }
@@ -261,18 +229,20 @@ class LawnchairShortcutActivity : ComponentActivity() {
             action = START_ACTION
             putExtra(EXTRA_HANDLER, GestureHandlerConfig.toString(selectedHandler))
         }
-        val icon = selectedHandler.getWorkspaceIcon(context).loadDrawable(context)
         val size = (context.resources.displayMetrics.density * 96).toInt().coerceAtLeast(1)
         val shape = PreferenceManager2.getInstance(context).iconShape.firstCached()
-        val bitmap = if (icon != null && shape != null) {
+        val rendered = PrimeActionShortcutIcon.render(context, selectedHandler, Process.myUserHandle(), shape)
+        val icon = if (rendered == null) selectedHandler.getWorkspaceIcon(context).loadDrawable(context) else null
+        val bitmap = if (rendered != null) {
+            rendered.icon
+        } else if (icon != null && shape != null) {
             // Legacy ACTION_CREATE_SHORTCUT results also need the same fitted
             // foreground as directly added Prime actions.
             LauncherIcons.obtain(context).use { icons ->
-                val adaptive = nativeAdaptiveShortcutIcon(context, selectedHandler)
-                    ?: android.graphics.drawable.AdaptiveIconDrawable(
-                        android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE),
-                        android.graphics.drawable.InsetDrawable(icon, iconInsetFor(selectedHandler)),
-                    )
+                val adaptive = android.graphics.drawable.AdaptiveIconDrawable(
+                    android.graphics.drawable.ColorDrawable(android.graphics.Color.WHITE),
+                    android.graphics.drawable.InsetDrawable(icon, iconInsetFor(selectedHandler)),
+                )
                 icons.createPrimeIconBitmap(adaptive, Process.myUserHandle(), shape).icon
             }
         } else {
@@ -308,7 +278,10 @@ class LawnchairShortcutActivity : ComponentActivity() {
         )
             .apply {
                 setShortLabel(selectedHandler.getDisplayLabel(context))
-                setIcon(selectedHandler.getWorkspaceIcon(context))
+                val shape = PreferenceManager2.getInstance(context).iconShape.firstCached()
+                val rendered = PrimeActionShortcutIcon.render(context, selectedHandler, Process.myUserHandle(), shape)
+                setIcon(rendered?.let { android.graphics.drawable.Icon.createWithBitmap(it.icon) }
+                    ?: selectedHandler.getWorkspaceIcon(context))
                 setIntent(
                     Intent(context, RunHandlerActivity::class.java).apply {
                         action = START_ACTION

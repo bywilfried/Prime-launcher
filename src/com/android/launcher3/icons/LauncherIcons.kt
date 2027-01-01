@@ -66,6 +66,7 @@ internal constructor(
 ) : BaseIconFactory(context, idp.fillResIconDpi, idp.iconBitmapSize), AutoCloseable {
 
     private var primeIconShape: IconShape? = null
+    private var preserveActionShortcutArtwork = false
 
     init {
         mThemeController = themeManager.themeController
@@ -102,12 +103,12 @@ internal constructor(
      * adaptive artwork, dynamic/themed icons, icon packs and uncertain candidates.
      */
     protected override fun normalizeAndWrapToAdaptiveIcon(icon: Drawable?, outScale: FloatArray): Drawable? {
-        val adapted = icon?.let { smartLegacyAdaptiveIcon(it) }
+        val adapted = if (preserveActionShortcutArtwork) null else icon?.let { smartLegacyAdaptiveIcon(it) }
         return super.normalizeAndWrapToAdaptiveIcon(adapted ?: icon, outScale)
     }
 
     override fun wrapToAdaptiveIcon(icon: Drawable): AdaptiveIconDrawable =
-        smartLegacyAdaptiveIcon(icon) ?: super.wrapToAdaptiveIcon(icon)
+        (if (preserveActionShortcutArtwork) null else smartLegacyAdaptiveIcon(icon)) ?: super.wrapToAdaptiveIcon(icon)
 
     /** Runs the exact detector for a selected source without touching the launcher cache. */
     fun inspectSmartIcon(icon: Drawable, shape: IconShape, user: UserHandle): String = withPrimeIconShape(shape) {
@@ -285,6 +286,39 @@ internal constructor(
             // The common normalizer still honours the existing automatic-adaptive preference.
             if (drawable is AdaptiveIconDrawable) drawable else wrapToAdaptiveIcon(drawable)
         }
+
+    /**
+     * App-provided shortcut artwork is not a launcher glyph. Keep native adaptive
+     * layers, or fill the mask once for a confidently identified bitmap tile.
+     * This path is exclusive to Prime-generated app shortcuts.
+     */
+    fun createPrimeActionShortcutBitmap(drawable: Drawable, user: UserHandle, shape: IconShape?): BitmapInfo {
+        val source = if (shape == null) {
+            prepareActionShortcutDrawable(drawable)
+        } else {
+            withPrimeIconShape(shape) { prepareActionShortcutDrawable(drawable) }
+        }
+        // Do not run legacy detection a second time on the native or newly
+        // fitted adaptive artwork during BaseIconFactory normalization.
+        val previous = preserveActionShortcutArtwork
+        preserveActionShortcutArtwork = true
+        return try {
+            if (shape == null) {
+                createBadgedIconBitmap(source, BaseIconFactory.IconOptions().setUser(getUserInfo(user)))
+            } else {
+                createPrimeIconBitmap(source, user, shape)
+            }
+        } finally {
+            preserveActionShortcutArtwork = previous
+        }
+    }
+
+    private fun prepareActionShortcutDrawable(drawable: Drawable): Drawable {
+        if (drawable is AdaptiveIconDrawable) return drawable
+        return smartLegacyAdaptiveIcon(drawable)
+            ?: runCatching { PrimeShortcutArtwork.fullBleedBitmap(drawable) }.getOrNull()?.let { createShapedAdaptiveIcon(it) }
+            ?: super.wrapToAdaptiveIcon(drawable)
+    }
 
     /** Rasterizes an adaptive icon with the Prime mask replacing the system/Lawnchair mask. */
     fun createPrimeIconBitmap(drawable: Drawable, user: UserHandle, shape: IconShape): BitmapInfo =

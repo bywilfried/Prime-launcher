@@ -352,11 +352,10 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                     return null;
                 }
             }
-            // Prime action shortcuts have ITEM_TYPE_SHORTCUT, which is also
-            // unsupported by Utilities.getFullDrawable(). Recreate the original
-            // glyph from the stored action configuration rather than fitting
-            // the already-masked bitmap (which would shrink its white background).
-            if (source == null && info instanceof WorkspaceItemInfo action
+            // App-provided Prime Actions must use the same original shortcut artwork
+            // as creation, even when getFullDrawable returned an already-masked icon.
+            BitmapInfo actionBitmap = null;
+            if (info instanceof WorkspaceItemInfo action
                     && action.intent != null && action.intent.getComponent() != null
                     && "app.lawnchair.gestures.ui.RunHandlerActivity".equals(
                             action.intent.getComponent().getClassName())
@@ -364,25 +363,38 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
                 String encoded = action.intent.getStringExtra(
                         "app.lawnchair.EXTRA_HANDLER");
                 if (encoded != null) {
-                    Drawable glyph = app.lawnchair.gestures.config.GestureHandlerConfig.Companion
-                            .fromString(encoded).getWorkspaceIcon(launcher).loadDrawable(launcher);
-                    if (glyph != null) {
-                        source = new AdaptiveIconDrawable(
-                                new ColorDrawable(android.graphics.Color.WHITE),
-                                new android.graphics.drawable.InsetDrawable(glyph, 0.20f));
+                    var config = app.lawnchair.gestures.config.GestureHandlerConfig.Companion
+                            .fromString(encoded);
+                    if (app.lawnchair.gestures.ui.PrimeActionShortcutIcon.appliesTo(config)) {
+                        actionBitmap = app.lawnchair.gestures.ui.PrimeActionShortcutIcon.render(
+                                launcher, config, info.user, shape);
+                        // If the original shortcut is unavailable, preserve its stored icon
+                        // instead of replacing it with a generic action glyph.
+                        if (actionBitmap == null) return null;
+                    } else if (source == null) {
+                        Drawable glyph = config.getWorkspaceIcon(launcher).loadDrawable(launcher);
+                        if (glyph != null) {
+                            source = new AdaptiveIconDrawable(
+                                    new ColorDrawable(android.graphics.Color.WHITE),
+                                    new android.graphics.drawable.InsetDrawable(glyph, 0.20f));
+                        }
                     }
                 }
             }
-            if (source == null) {
+            if (source == null && actionBitmap == null) {
                 traceIcon(info, shape, "no-source", null, null);
                 return null;
             }
 
             final BitmapInfo primeBitmap;
-            try (LauncherIcons launcherIcons = LauncherIcons.obtain(launcher)) {
-                source = launcherIcons.preparePrimeIconForShape(source, shape);
-                primeBitmap = launcherIcons.createPrimeIconBitmap(
-                        source, info.user, shape);
+            if (actionBitmap != null) {
+                primeBitmap = actionBitmap;
+            } else {
+                try (LauncherIcons launcherIcons = LauncherIcons.obtain(launcher)) {
+                    source = launcherIcons.preparePrimeIconForShape(source, shape);
+                    primeBitmap = launcherIcons.createPrimeIconBitmap(
+                            source, info.user, shape);
+                }
             }
             // Do not put an in-flight render into a different preference mode's cache.
             if (renderKey != null && renderKey.equals(key(launcher, info, shape, iconSize, useTheme))) {
