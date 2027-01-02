@@ -27,6 +27,7 @@ import com.android.launcher3.widget.LauncherWidgetHolder.FLAG_STATE_IS_NORMAL
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -141,6 +142,112 @@ class LauncherWidgetHolderTest {
         widgetHolder.stopListening()
         ListenableAppWidgetHost.widgetHolderExecutor.submit {}.get()
         assertFalse(widgetHolder.isListening)
+    }
+
+    @Test
+    fun failedListeningRecoversWithoutRecreatingHealthyWidgets() {
+        val host = RetryHost(1)
+        val holder = RetryHolder(host)
+        try {
+            val healthy = mock(ListenableHostView::class.java)
+            val pending = mock(PendingAppWidgetHostView::class.java)
+            holder.mViews[1] = healthy
+            holder.mViews[2] = pending
+
+            holder.startListening()
+            drainWidgetExecutor()
+            assertFalse(holder.isListening)
+            assertEquals(1, host.starts)
+            assertEquals(500L, holder.retryDelay)
+            verify(pending, times(0)).reInflate()
+
+            holder.runRetry()
+            drainWidgetExecutor()
+            assertTrue(holder.isListening)
+            assertEquals(2, host.starts)
+            assertSame(healthy, holder.mViews[1])
+            verify(pending, times(1)).reInflate()
+        } finally {
+            holder.destroy()
+        }
+    }
+
+    @Test
+    fun stoppingCancelsDelayedListeningRetry() {
+        val host = RetryHost(1)
+        val holder = RetryHolder(host)
+        try {
+            holder.startListening()
+            drainWidgetExecutor()
+            assertEquals(1, host.starts)
+            holder.stopListening()
+            drainWidgetExecutor()
+            holder.runRetry()
+            drainWidgetExecutor()
+
+            assertEquals(1, host.starts)
+            assertFalse(holder.isListening)
+        } finally {
+            holder.destroy()
+        }
+    }
+
+    @Test
+    fun repeatedListeningFailureIsBounded() {
+        val host = RetryHost(3)
+        val holder = RetryHolder(host)
+        try {
+            holder.startListening()
+            drainWidgetExecutor()
+            holder.runRetry()
+            drainWidgetExecutor()
+            assertEquals(1000L, holder.retryDelay)
+            holder.runRetry()
+            drainWidgetExecutor()
+
+            assertEquals(3, host.starts)
+            assertFalse(holder.isListening)
+            assertNull(holder.retry)
+            assertNull(holder.mListenRequest.get())
+        } finally {
+            holder.destroy()
+        }
+    }
+
+    private fun drainWidgetExecutor() {
+        ListenableAppWidgetHost.widgetHolderExecutor.submit {}.get()
+        getInstrumentation().waitForIdleSync()
+    }
+
+    private class RetryHost(private val failures: Int) :
+        LauncherAppWidgetHost(getInstrumentation().targetContext, APP_WIDGET_ID) {
+
+        var starts = 0
+
+        override fun startListening() {
+            starts++
+            if (starts <= failures) throw IllegalStateException("test listening failure")
+        }
+
+        override fun stopListening() = Unit
+    }
+
+    private class RetryHolder(host: RetryHost) :
+        LauncherWidgetHolder(ActivityContextWrapper(getInstrumentation().targetContext), host) {
+
+        var retry: Runnable? = null
+        var retryDelay = 0L
+
+        override fun scheduleListeningRetry(retry: Runnable, delayMillis: Long) {
+            this.retry = retry
+            retryDelay = delayMillis
+        }
+
+        fun runRetry() {
+            val action = checkNotNull(retry)
+            retry = null
+            ListenableAppWidgetHost.widgetHolderExecutor.execute(action)
+        }
     }
 
     companion object {

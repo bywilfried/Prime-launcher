@@ -76,6 +76,8 @@ import app.lawnchair.LawnchairAppWidgetHostView;
 public class LauncherWidgetHolder {
 
     private static final String TAG = "LauncherWidgetHolder";
+    private static final int MAX_LISTEN_RETRIES = 2;
+    private static final long LISTEN_RETRY_DELAY_MS = 500;
 
     public static final int APPWIDGET_HOST_ID = 1024;
 
@@ -137,27 +139,59 @@ public class LauncherWidgetHolder {
             return;
         }
         final Object request = new Object();
-        mListenRequest.set(request);
+        if (!mListenRequest.compareAndSet(null, request)) {
+            return;
+        }
+        getWidgetHolderExecutor().execute(() -> startListeningInternal(request, 0));
+    }
 
-        getWidgetHolderExecutor().execute(() -> {
-            try {
-                mWidgetHost.startListening();
-            } catch (Exception e) {
-                if (!Utilities.isBinderSizeError(e)) {
-                    Log.e(TAG, "RuntimeException 1");
-                    mListenRequest.compareAndSet(request, null);
+    @WorkerThread
+    private void startListeningInternal(Object request, int attempt) {
+        // A delayed retry must never restart an old/stopped/destroyed holder.
+        if (mListenRequest.get() != request) {
+            return;
+        }
+        try {
+            mWidgetHost.startListening();
+        } catch (Exception e) {
+            if (!Utilities.isBinderSizeError(e)) {
+                Log.w(TAG, "Widget host startListening failed (attempt "
+                        + (attempt + 1) + "/" + (MAX_LISTEN_RETRIES + 1) + ")", e);
+                if (mListenRequest.get() != request) {
                     return;
                 }
-                // We're willing to let this slide. The exception is being caused by the list of
-                // RemoteViews which is being passed back. The startListening relationship will
-                // have been established by this point, and we will end up populating the
-                // widgets upon bind anyway. See issue 14255011 for more context.
+                setListeningFlag(false);
+                if (attempt < MAX_LISTEN_RETRIES) {
+                    scheduleListeningRetry(() -> startListeningInternal(request, attempt + 1),
+                            LISTEN_RETRY_DELAY_MS * (1L << attempt));
+                } else {
+                    mListenRequest.compareAndSet(request, null);
+                }
+                return;
             }
-        // TODO: Investigate why widgetHost.startListening() always return non-empty updates
-            setListeningFlag(true);
-
-            MAIN_EXECUTOR.execute(this::updateDeferredView);
+            // The binder relationship is already established when returning the
+            // pending RemoteViews exceeds the transaction size (issue 14255011).
+            Log.w(TAG, "Widget host listening; pending update exceeded binder size", e);
+        }
+        if (mListenRequest.get() != request) {
+            return;
+        }
+        setListeningFlag(true);
+        if (attempt != 0) {
+            Log.i(TAG, "Widget host listening recovered after " + attempt + " retries");
+        }
+        MAIN_EXECUTOR.execute(() -> {
+            if (mListenRequest.get() == request && isListening()) {
+                // Only deferred placeholders are inflated. Healthy existing views
+                // keep their content and are not recreated by the recovery.
+                updateDeferredView();
+            }
         });
+    }
+
+    @VisibleForTesting
+    void scheduleListeningRetry(Runnable retry, long delayMillis) {
+        getWidgetHolderExecutor().getHandler().postDelayed(retry, delayMillis);
     }
 
     /** Update any views which have been deferred because the host was not listening */
@@ -209,6 +243,7 @@ public class LauncherWidgetHolder {
      * Called when the launcher is destroyed
      */
     public void destroy() {
+        mListenRequest.set(null);
         try {
             MAIN_EXECUTOR.submit(() -> {
                 clearViews();

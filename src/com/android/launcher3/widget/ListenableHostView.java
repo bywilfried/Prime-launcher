@@ -16,7 +16,11 @@
 
 package com.android.launcher3.widget;
 
+import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
+
 import android.content.Context;
+import android.os.Looper;
+import android.util.Log;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.RemoteViews;
 
@@ -36,6 +40,20 @@ public class ListenableHostView extends LauncherAppWidgetHostView {
 
     @Override
     public void updateAppWidget(RemoteViews remoteViews) {
+        // AppWidgetHost.startListening can replay cached updates synchronously
+        // on the holder executor, notably on older Android versions. Keep view
+        // mutations and update listeners on the UI thread, not the binder executor.
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            MAIN_EXECUTOR.execute(() -> {
+                try {
+                    updateAppWidget(remoteViews);
+                } catch (RuntimeException e) {
+                    Log.w("ListenableHostView", "Widget update replay failed, id="
+                            + getAppWidgetId(), e);
+                }
+            });
+            return;
+        }
         super.updateAppWidget(remoteViews);
         mUpdateListeners.forEach(Runnable::run);
     }
